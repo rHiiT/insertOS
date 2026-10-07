@@ -36,6 +36,7 @@ O OrangeOS é um **derivado do [Onion OS](https://github.com/OnionUI/Onion)**, c
 - Licença: **GNU GPL v3.0** (ver [`LICENSE`](LICENSE)), herdada do Onion.
 - Componentes de terceiros mantêm as próprias licenças (ver `third-party/` e `lib/`).
 - Fonte [Departure Mono](https://departuremono.com) de Helena Zhang, sob a SIL Open Font License 1.1 (ver `static/build/.tmp_update/res/fonts/DepartureMono-OFL.txt`).
+- Ícones do [Lucide](https://lucide.dev), sob a licença ISC (ver `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`).
 - A ideia de biblioteca como mídia física se inspira no frontend [Socket](https://retrododo.com/socket-is-a-upcoming-emulator-front-end-that-priortises-cartridge-art/), de Depmots. Nenhum asset do Socket é usado.
 
 O OrangeOS não é afiliado ao Onion, à Miyoo nem à Nintendo.

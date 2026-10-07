@@ -1,7 +1,7 @@
 # Sistema visual — Launcher do OrangeOS
 
-> Status: **proposta v0** (2026-10-07), aguardando confirmação. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
-> Mockup: [`biblioteca-v0.png`](biblioteca-v0.png), gerado por [`mockup-biblioteca.py`](mockup-biblioteca.py).
+> Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Referência visual: [`biblioteca-v1.png`](biblioteca-v1.png), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a proposta anterior, com neutros quentes e laranja.
 
 ## Personalidade
 
@@ -10,9 +10,9 @@
 | Escolha | Decisão |
 |---|---|
 | Fonte | Departure Mono (pixel, monoespaçada, SIL OFL) |
-| Cor | Neutros quentes (puxados para laranja), laranja de marca, uma cor por sistema |
+| Cor | Neutros zinc, ação primária branca, uma cor por sistema |
 | Raio | **0**: canto reto é coerente com o pixel; os cartuchos trazem a própria forma na arte |
-| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render |
+| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render. Sobre o fundo zinc quase preto, ela pesa pouco; a separação vem do contraste do cartucho |
 
 ## Tipografia
 
@@ -30,35 +30,63 @@ A fonte só é nítida em **múltiplos de 11 px**. Medido em 640×480 (tela de ~
 
 ## Cor
 
+Duas camadas: **primitivos** (a escala) e **semânticos** (a função). O código só usa os semânticos; trocar de paleta é mudar para onde eles apontam.
+
 ### Primitivos
 
-| Token | Hex | Contraste sobre `bg` |
+Escala zinc do shadcn/ui e cores de status do Tailwind (ambos MIT): `BRANCO`, `ZINC_50` `#FAFAFA`, `ZINC_100` `#F4F4F5`, `ZINC_200` `#E4E4E7`, `ZINC_300` `#D4D4D8`, `ZINC_400` `#A1A1AA`, `ZINC_500` `#71717A`, `ZINC_700` `#3F3F46`, `ZINC_800` `#27272A`, `ZINC_900` `#18181B`, `ZINC_925` `#0F0F11`, `ZINC_950` `#09090B`; status `VERDE/AMBAR/VERMELHO_400` e `_600`.
+
+### Semânticos por tema
+
+O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativo (`tema_t` em `tokens.h`). Trocar de tema não toca nas telas.
+
+| Token | shadcn | Escuro (padrão) | Claro | Uso |
+|---|---|---|---|---|
+| `COR_FUNDO` | `background` | `ZINC_950` | `BRANCO` | fundo da tela |
+| `COR_SUPERFICIE` | `card` | `ZINC_925` | `BRANCO` | barras de abas e de legenda |
+| `COR_BORDA` | `border` | `ZINC_800` | `ZINC_200` | linha de 2 px entre barras e fundo |
+| `COR_DESTAQUE` | `accent` | `ZINC_800` | `ZINC_100` | item selecionado em lista (Ajustes) |
+| `COR_TEXTO` | `foreground` | `ZINC_50` | `ZINC_950` | nome do jogo, aba ativa, ações |
+| `COR_TEXTO_SECUNDARIO` | `muted-foreground` | `ZINC_400` | `ZINC_500` | abas inativas, contagem, tecla secundária |
+| `COR_TEXTO_DESABILITADO` | `input` | `ZINC_700` | `ZINC_300` | dicas L1/R1 (decorativo) |
+| `COR_ACAO` | `primary` | `ZINC_50` | `ZINC_900` | botão da ação principal |
+| `COR_ACAO_TEXTO` | `primary-foreground` | `ZINC_900` | `ZINC_50` | letra sobre a ação |
+| `COR_SOMBRA` | — | preto | `ZINC_300` | sombra dura do cartucho em foco |
+| `COR_SUCESSO` / `COR_AVISO` / `COR_PERIGO` | `success` / `warning` / `danger` | tons 400 | tons 600 | status (ainda sem uso); sempre com ícone ou texto |
+
+**Contraste medido** (WCAG; AA pede 4,5:1 para texto):
+
+| Par | Escuro | Claro |
 |---|---|---|
-| `neutral-950` | `#161210` | — |
-| `neutral-900` | `#241D19` | — |
-| `neutral-600` | `#5E5249` | 2,46 (só decorativo/desabilitado) |
-| `neutral-400` | `#A89A8C` | 6,80 |
-| `neutral-100` | `#F3E9DD` | 15,52 |
-| `orange-500` | `#FF8A1F` | 7,90 |
-| `sys-gb` | `#9BBC0F` | 8,50 (verde da tela do Game Boy original) |
-| `sys-gbc` | `#1FB5AC` | 7,33 (azul-petróleo, cor de carcaça do GBC) |
-| `sys-gba` | `#7B6CF0` | 4,65 (índigo do GBA de lançamento) |
-| `sys-pico8` | `#FF77A8` | 7,50 (rosa da paleta oficial do PICO-8) |
+| texto sobre fundo | 19,1:1 | 19,9:1 |
+| secundário sobre fundo | 7,8:1 | 4,8:1 |
+| texto sobre destaque | 14,3:1 | 18,1:1 |
+| letra da ação sobre a ação | 17,0:1 | 17,0:1 |
 
-### Semânticos
+`card` e `background` quase não se distinguem no escuro e são iguais no claro: as barras dependem da borda, como os cards do shadcn.
 
-| Token | Aponta para | Uso |
+Os cartuchos vizinhos se **misturam 55% com o fundo** (`VIZINHO_MISTURA`): recuam para o preto no escuro e para o branco no claro. A sombra e os vizinhos guardam cor do tema, por isso `aplicar_tema` refaz a sombra dos moldes e esvazia o cache de cartuchos.
+
+### Cor dos sistemas
+
+Identidade de cada console, só no sublinhado da aba ativa, igual nos dois temas. No claro o sublinhado tem contraste baixo (GBC 2,5:1), mas não é o único sinal: a aba ativa também troca a cor do texto. Cores: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
+
+## Ícones
+
+[Lucide](https://lucide.dev) (licença ISC, `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`), versão fixa em `tools/gerar_icones.py`.
+
+- **Estilo:** o SVG é rasterizado em 24 px e o alfa passa por um limiar, sem meio-tom, para casar com a Departure Mono. Ícone grande (48 px) é o de 24 ampliado 2× por vizinho mais próximo.
+- **Cor:** cada PNG é uma máscara branca; o launcher pinta com o token na hora (`desenhar_icone`) e guarda a versão pintada até a cor mudar. Um arquivo serve aos dois temas.
+- **Só os usados** entram no repositório. Para adicionar: incluir o nome em `ICONES` no gerador e rodar `python3 -I tools/gerar_icones.py res/icones` (requer `rsvg-convert`).
+
+| Ícone | Onde | Cor |
 |---|---|---|
-| `color-bg` | `neutral-950` | fundo da tela (~60%) |
-| `color-surface` | `neutral-900` | barras superior e inferior |
-| `color-text` | `neutral-100` | nome do jogo, aba ativa, ações |
-| `color-text-secondary` | `neutral-400` | abas inativas, posição, bateria |
-| `color-text-disabled` | `neutral-600` | dicas L1/R1, decorativo |
-| `color-action` | `orange-500` | botão da ação primária (A) — **só ela** |
-| `color-on-action` | `neutral-950` | texto sobre o laranja (7,90:1) |
-| `color-system` | `sys-*` do sistema atual | sublinhado da aba ativa, detalhes da pilha |
+| `moon` / `sun` | Ajustes › Tema (escuro / claro) | `COR_TEXTO` |
+| `battery-full` / `-medium` / `-low` | barra superior, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
+| `battery-warning` | barra superior, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
+| `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
 
-Todas as combinações de texto passam **WCAG AA**. `sys-gba` sobre `color-surface` dá 4,15: serve para texto grande e para o sublinhado, não para texto de 22 px.
+Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 
 ## Espaço
 
@@ -67,6 +95,7 @@ Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · 
 Grade da tela:
 - barra superior: 48 px (`space-12`); barra inferior: 44 px;
 - margem lateral: 16 px (`space-4`);
+- abas de sistema centralizadas na barra, 32 px (`space-8`) entre elas;
 - cartucho em foco centralizado na área livre; vizinhos a 32 px dele.
 
 ## Profundidade
@@ -76,7 +105,7 @@ Grade da tela:
 | `elevation-0` | sem sombra | vizinhos, barras |
 | `elevation-1` | sombra sólida `#0B0908`, deslocada 8 px para baixo e para a direita | cartucho em foco |
 
-Vizinhos ficam **escurecidos a 45%** de brilho, em variante **pré-renderizada** no cache. Assim não há mistura de transparência em tempo real.
+Vizinhos ficam **misturados 55% com o fundo** (`VIZINHO_MISTURA`), em variante **pré-renderizada** no cache. Assim não há mistura de transparência em tempo real.
 
 ## Movimento
 

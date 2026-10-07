@@ -1,6 +1,6 @@
 // Botoes do Miyoo Mini como teclas SDL (mesmo mapa de src/common/system/keymap_sw.h).
 // No PC o prototipo responde as mesmas teclas: espaco = A, Ctrl esq. = B,
-// E/T = L1/R1, Tab/Backspace = L2/R2, Enter = Start.
+// Shift esq. = X, E/T = L1/R1, Tab/Backspace = L2/R2, Enter = Start.
 #ifndef ORANGE_KEYMAP_H__
 #define ORANGE_KEYMAP_H__
 
@@ -12,6 +12,8 @@
 #define BTN_RIGHT SDLK_RIGHT
 #define BTN_A SDLK_SPACE
 #define BTN_B SDLK_LCTRL
+#define BTN_X SDLK_LSHIFT
+#define BTN_Y SDLK_LALT
 #define BTN_L1 SDLK_e
 #define BTN_R1 SDLK_t
 #define BTN_L2 SDLK_TAB

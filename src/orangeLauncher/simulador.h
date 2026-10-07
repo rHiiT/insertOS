@@ -3,7 +3,7 @@
 //
 //   ORANGE_ESCALA=2            janela 1280x960 (ampliacao inteira, sem borrar)
 //   ORANGE_CONTROLE=1          le o primeiro controle e traduz para os botoes do Miyoo
-//   ORANGE_CONTROLE_MAPA=...   troca o mapa, ex.: "A=1,B=0,L1=4,R1=5,START=7,MENU=8"
+//   ORANGE_CONTROLE_MAPA=...   troca o mapa, ex.: "A=1,B=0,L1=4,R1=5,X=3,START=7,MENU=8"
 //   ORANGE_CONTROLE_DEBUG=1    imprime o numero de cada botao/eixo apertado
 //
 // Mapa padrao: controle estilo Xbox no Linux (driver xpad). A posicao fisica
@@ -26,13 +26,14 @@ typedef enum { SB_A,
                SB_B,
                SB_L1,
                SB_R1,
+               SB_X,
                SB_START,
                SB_MENU,
                NUM_SB } sim_botao_t;
 
-static const char *SIM_NOMES[NUM_SB] = {"A", "B", "L1", "R1", "START", "MENU"};
-static const SDLKey SIM_TECLAS[NUM_SB] = {BTN_A, BTN_B, BTN_L1, BTN_R1, BTN_START, BTN_MENU};
-static int sim_mapa[NUM_SB] = {1, 0, 4, 5, 7, 8};
+static const char *SIM_NOMES[NUM_SB] = {"A", "B", "L1", "R1", "X", "START", "MENU"};
+static const SDLKey SIM_TECLAS[NUM_SB] = {BTN_A, BTN_B, BTN_L1, BTN_R1, BTN_X, BTN_START, BTN_MENU};
+static int sim_mapa[NUM_SB] = {1, 0, 4, 5, 3, 7, 8}; // X do Miyoo = Y do Xbox (em cima)
 static const int SIM_EIXO_L2 = 2, SIM_EIXO_R2 = 5;
 
 static int sim_escala = 1;
