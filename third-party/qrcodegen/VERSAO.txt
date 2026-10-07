@@ -1,0 +1,2 @@
+QR Code generator 1.8.0 (MIT), https://github.com/nayuki/QR-Code-generator/releases/tag/v1.8.0
+Licenca no cabecalho de qrcodegen.h.

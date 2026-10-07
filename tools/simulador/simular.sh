@@ -29,12 +29,15 @@ LAUNCHER_SRC="$RAIZ/src/orangeLauncher"
 FONTE="$RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf"
 CMD="$CACHE/cmd_to_run.sh"
 
+# Launcher e orangeServidor (tela Conectar celular)
 compilar_launcher() {
     if docker image inspect orangeos-dev:latest > /dev/null 2>&1; then
         docker run --rm -u "$(id -u):$(id -g)" -v "$RAIZ":/workspace -v "$CACHE":/out \
-            -w /workspace/src/orangeLauncher orangeos-dev:latest make -s BUILD_DIR=/out
+            -w /workspace/src orangeos-dev:latest \
+            sh -c 'make -s -C orangeLauncher BUILD_DIR=/out && make -s -C orangeServidor BUILD_DIR=/out'
     elif command -v sdl-config > /dev/null; then
         make -s -C "$LAUNCHER_SRC" BUILD_DIR="$CACHE"
+        make -s -C "$RAIZ/src/orangeServidor" BUILD_DIR="$CACHE"
     else
         echo "Para compilar o launcher: construa a imagem dev (make dev-image) ou" >&2
         echo "instale libsdl1.2-dev libsdl-ttf2.0-dev libsdl-image1.2-dev." >&2
@@ -47,7 +50,8 @@ compilar_launcher
 while true; do
     rm -f "$CMD"
     ORANGE_ESCALA=${ORANGE_ESCALA:-2} ORANGE_CONTROLE=${ORANGE_CONTROLE:-1} ORANGE_BATERIA=${ORANGE_BATERIA:-76} \
-        ORANGE_SAVES="$DADOS/saves" \
+        ORANGE_SAVES="$DADOS/saves" ORANGE_CONECTAR="$RAIZ/tools/simulador/conectar.sh" \
+        ORANGE_SERVIDOR="$CACHE/orangeServidor" ORANGE_ROMS="$ROMS" ORANGE_RAIZ="$RAIZ" ORANGE_DADOS="$DADOS" \
         "$CACHE/orangeLauncher" \
         "$ROMS" "$LAUNCHER_SRC/res" "$FONTE" "$CMD" \
         "$DADOS/estado.txt" "$DADOS/recentes.json" > /dev/null || true
