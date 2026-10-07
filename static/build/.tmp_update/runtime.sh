@@ -197,7 +197,16 @@ check_main_ui() {
     fi
 }
 
+orange_launcher=$sysdir/bin/orangeLauncher
+
+# O OrangeOS usa o proprio launcher no lugar do MainUI. Para voltar ao
+# MainUI (diagnostico): touch $sysdir/config/.useStockMainUI
 launch_main_ui() {
+    if [ -x "$orange_launcher" ] && [ ! -f $sysdir/config/.useStockMainUI ]; then
+        launch_orange_launcher
+        return
+    fi
+
     log "\n:: Launch MainUI"
 
     cd $sysdir
@@ -237,6 +246,33 @@ launch_main_ui() {
 
     $sysdir/bin/freemma
     mv -f /tmp/cmd_to_run.sh $sysdir/cmd_to_run.sh
+
+    set_prev_state "mainui"
+}
+
+launch_orange_launcher() {
+    log "\n:: Launch OrangeLauncher"
+
+    cd $sysdir
+
+    # Mesma lista que o MainUI usaria: oculta quando "Mostrar recentes" esta desligado
+    if [ -f $sysdir/config/.showRecents ]; then
+        recents=$recentlist
+    else
+        recents=$recentlist_hidden
+    fi
+
+    "$orange_launcher" \
+        /mnt/SDCARD/Roms \
+        $sysdir/res \
+        $sysdir/res/fonts/DepartureMono-Regular.otf \
+        /tmp/cmd_to_run.sh \
+        $sysdir/config/orangeLauncher.state \
+        "$recents" 2>&1 > /dev/null
+
+    # Libera a memoria de video antes do jogo, como depois do MainUI
+    $sysdir/bin/freemma
+    mv -f /tmp/cmd_to_run.sh $sysdir/cmd_to_run.sh 2> /dev/null
 
     set_prev_state "mainui"
 }

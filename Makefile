@@ -84,6 +84,7 @@ $(CACHE)/.setup:
 		$(SRC_DIR)/tweaks \
 		$(SRC_DIR)/randomGamePicker \
 		$(SRC_DIR)/easter \
+		$(SRC_DIR)/orangeLauncher \
 		-depth -type d -name res -exec cp -r {}/. $(BUILD_DIR)/.tmp_update/res/ \;
 	@find \
 		$(SRC_DIR)/packageManager \
@@ -142,6 +143,7 @@ core: $(CACHE)/.setup
 	@cd $(SRC_DIR)/tree && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/pippi && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/cpuclock && BUILD_DIR=$(BIN_DIR) make
+	@cd $(SRC_DIR)/orangeLauncher && BUILD_DIR=$(BIN_DIR) make
 
 # Build dependencies for installer
 	@mkdir -p $(INSTALLER_DIR)/bin

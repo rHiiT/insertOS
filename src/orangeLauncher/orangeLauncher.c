@@ -5,7 +5,11 @@
 // desenha os cartuchos com label gerado e, ao inserir, grava o comando do
 // jogo e encerra (contrato do MainUI com o runtime.sh do Onion).
 //
-// Uso: orangeLauncher <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado]
+// Uso: orangeLauncher <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]
+//
+// No aparelho, quem chama e o runtime.sh (launch_orange_launcher): o comando
+// vai para /tmp/cmd_to_run.sh e o jogo entra no topo da lista de recentes
+// do Onion, lida pelo GameSwitcher.
 
 #include <ctype.h>
 #include <dirent.h>
@@ -539,6 +543,60 @@ static void apresentar(void)
     SDL_Flip(video);
 }
 
+// --------------------------------------------------------------- recentes
+
+// Escreve `s` como string JSON (com aspas) em `out`, de tamanho `n`.
+static void json_string(char *out, size_t n, const char *s)
+{
+    size_t k = 0;
+    out[k++] = '"';
+    for (; *s && k + 8 < n; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            out[k++] = '\\';
+            out[k++] = c;
+        }
+        else if (c < 0x20)
+            k += snprintf(out + k, n - k, "\\u%04x", c);
+        else
+            out[k++] = c;
+    }
+    out[k++] = '"';
+    out[k] = '\0';
+}
+
+// A lista do Onion tem um JSON por linha, o mais recente primeiro
+// (remove_last_recent_entry.sh apaga a linha 1). Grava num temporario e
+// renomeia, para nao deixar a lista pela metade se a energia cair.
+static void registrar_recente(const char *arquivo, const char *nome, const char *rom, const char *launch)
+{
+    if (!arquivo)
+        return;
+    char tmp[MAX_CAMINHO + 8];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", arquivo);
+    FILE *out = fopen(tmp, "w");
+    if (!out)
+        return;
+    // `j_rom` tambem e a agulha da deduplicacao: escapado como na linha e
+    // entre aspas, para "Tetris.gb" nao casar com "Tetris.gbc".
+    char j_nome[MAX_NOME * 2 + 8], j_rom[MAX_CAMINHO * 2 + 8], j_launch[MAX_CAMINHO * 2 + 8];
+    json_string(j_nome, sizeof(j_nome), nome);
+    json_string(j_rom, sizeof(j_rom), rom);
+    json_string(j_launch, sizeof(j_launch), launch);
+    fprintf(out, "{\"label\":%s,\"rompath\":%s,\"imgpath\":\"\",\"launch\":%s,\"type\":5}\n", j_nome, j_rom, j_launch);
+    const char *agulha = j_rom;
+    FILE *in = fopen(arquivo, "r");
+    if (in) {
+        char linha[MAX_CAMINHO * 4];
+        while (fgets(linha, sizeof(linha), in))
+            if (!strstr(linha, agulha)) // o jogo sobe para o topo em vez de duplicar
+                fputs(linha, out);
+        fclose(in);
+    }
+    fclose(out);
+    rename(tmp, arquivo);
+}
+
 // -------------------------------------------------------------------- main
 
 typedef enum { ANIM_NENHUMA,
@@ -576,11 +634,13 @@ static SDLKey tecla_roteiro(char c)
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "uso: %s <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado]\n", argv[0]);
+        fprintf(stderr, "uso: %s <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]\n",
+                argv[0]);
         return 2;
     }
     const char *arq_cmd = argc > 4 ? argv[4] : NULL;
     const char *arq_estado = argc > 5 ? argv[5] : NULL;
+    const char *arq_recentes = argc > 6 ? argv[6] : NULL;
     Uint32 t_inicio = SDL_GetTicks();
 
     SDL_Init(SDL_INIT_VIDEO);
@@ -777,13 +837,19 @@ int main(int argc, char **argv)
 
     if (inserido) {
         jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
-        char cmd[MAX_CAMINHO * 2 + 64];
-        snprintf(cmd, sizeof(cmd), "\"/mnt/SDCARD/Emu/%s/launch.sh\" \"%s\"\n", SISTEMAS[sistema].emu, j->caminho);
+        char launch[MAX_CAMINHO];
+        snprintf(launch, sizeof(launch), "/mnt/SDCARD/Emu/%s/launch.sh", SISTEMAS[sistema].emu);
+        // Mesmo formato do GameSwitcher (gs_history.h): o runtime.sh extrai
+        // o launch.sh e a ROM pelas aspas.
+        char cmd[MAX_CAMINHO * 2 + 96];
+        snprintf(cmd, sizeof(cmd), "LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so \"%s\" \"%s\"\n", launch,
+                 j->caminho);
         FILE *f = arq_cmd ? fopen(arq_cmd, "w") : NULL;
         if (f) {
             fputs(cmd, f);
             fclose(f);
         }
+        registrar_recente(arq_recentes, j->nome, j->caminho, launch);
         printf("%s", cmd);
     }
 
