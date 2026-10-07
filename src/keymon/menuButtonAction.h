@@ -159,12 +159,6 @@ void action_MainUI_contextMenu(void)
     quietMainUI();
 }
 
-void action_MainUI_gameSwitcher(void)
-{
-    set_gameSwitcher();
-    kill_mainUI();
-}
-
 void action_MainUI_resumeGame(void)
 {
     set_resumeGame();
@@ -187,16 +181,6 @@ static void _saveAndQuitRetroArch(bool quickSwitch)
     terminate_retroarch();
 }
 
-void action_RA_gameSwitcher(void)
-{
-    if (exists("/mnt/SDCARD/.tmp_update/.runGameSwitcher"))
-        return;
-    set_gameSwitcher();
-    retroarch_pause();
-    system("(gameSwitcher --overlay && touch /tmp/state_changed) &");
-    system_state_update();
-}
-
 void action_RA_exitToMenu(void)
 {
     _saveAndQuitRetroArch(false);
@@ -210,14 +194,6 @@ void action_RA_quickSwitch(void)
 void action_RA_toggleMenu(void)
 {
     retroarch_toggleMenu();
-}
-
-void action_drastic_gameSwitcher(void)
-{
-    enableSavingMessage();
-    screenshot_system();
-    set_gameSwitcher();
-    terminate_drastic();
 }
 
 void action_drastic_exitToMenu(void)
@@ -237,9 +213,6 @@ void action_drastic_quickSwitch(void)
 void activate_MainUI_action(int action_id)
 {
     switch (action_id) {
-    case 1:
-        action_MainUI_gameSwitcher();
-        break;
     case 2:
         action_MainUI_resumeGame();
         break;
@@ -251,9 +224,7 @@ void activate_MainUI_action(int action_id)
 void activate_RA_action(int action_id)
 {
     switch (action_id) {
-    case 1:
-        action_RA_gameSwitcher();
-        break;
+    case 1: // era o GameSwitcher, que saiu do OrangeOS: keymap.json antigo volta a biblioteca
     case 2:
         action_RA_exitToMenu();
         break;
@@ -271,9 +242,7 @@ void activate_RA_action(int action_id)
 void activate_drastic_action(int action_id)
 {
     switch (action_id) {
-    case 1:
-        action_drastic_gameSwitcher();
-        break;
+    case 1: // era o GameSwitcher, que saiu do OrangeOS
     case 2:
         action_drastic_exitToMenu();
         break;
@@ -388,6 +357,10 @@ bool menuButtonAction(uint32_t val, bool comboKey)
             menu_long_press_timeout = 300;
         }
         else {
+            // No jogo, segura a entrada enquanto o MENU estiver apertado: o
+            // botao do atalho (MENU + CIMA, MENU + R1...) nao chega ao jogo.
+            if (system_state == MODE_GAME)
+                keyinput_disable();
             menu_long_press_timeout = 700;
         }
         menu_last_pressed = getMilliseconds();
@@ -404,6 +377,7 @@ bool menuButtonAction(uint32_t val, bool comboKey)
     else if (val == RELEASED) {
         if (menu_ignore_next) {
             menu_ignore_next = false;
+            keyinput_enable();
             return comboKey;
         }
 

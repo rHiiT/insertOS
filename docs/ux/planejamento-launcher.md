@@ -112,7 +112,9 @@ Quem quer muitos sistemas, shaders, overclock e controle fino de cada core. O On
 | A | Inserir (jogar) | |
 | B | Durante a animação: cancela | Na biblioteca não faz nada (raiz) |
 | Start | Abre Ajustes | |
-| Menu | Durante o jogo: menu do Onion (mantido) | Na biblioteca: sem função no MVP |
+| Menu | Sem função sozinho | No jogo: salva e volta à biblioteca |
+| Menu + A | Ajustes do RetroArch | |
+| Menu + ↑ / ↓ / R1 | Brilho / screenshot (sistema) | Lista completa em [`atalhos.md`](atalhos.md) |
 | ↑ / ↓ | Livre no MVP | Reservado (ex.: favoritos no futuro) |
 
 ### Fluxo de tarefas

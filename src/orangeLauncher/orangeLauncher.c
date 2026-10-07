@@ -605,7 +605,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -676,6 +676,9 @@ int main(int argc, char **argv)
     int sistema_de = sistema, dir_sistema = 0;
     char letra[8] = "";
     bool sair = false, inserido = false, primeiro_quadro = true;
+    // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
+    // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o RetroArch.
+    bool menu_apertado = false, abrir_retroarch = false;
 
     // medicao de desempenho
     Uint32 quadros = 0, soma_ms = 0, pior_ms = 0, t_relatorio = SDL_GetTicks();
@@ -688,8 +691,9 @@ int main(int argc, char **argv)
         bool ocioso = anim == ANIM_NENHUMA && SDL_GetTicks() >= letra_ate && !primeiro_quadro;
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
-            e.type = SDL_KEYDOWN;
-            e.key.keysym.sym = tecla_roteiro(*roteiro++);
+            char c = *roteiro++;
+            e.type = c == 'm' ? SDL_KEYUP : SDL_KEYDOWN;
+            e.key.keysym.sym = c == 'M' || c == 'm' ? BTN_MENU : tecla_roteiro(c);
             SDL_PushEvent(&e);
         }
         else if (ocioso && captura) {
@@ -701,9 +705,22 @@ int main(int argc, char **argv)
             do {
                 if (ev.type == SDL_QUIT)
                     sair = true;
-                if (ev.type != SDL_KEYDOWN || vazio)
+                if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.sym == BTN_MENU) {
+                    menu_apertado = ev.type == SDL_KEYDOWN;
+                    continue;
+                }
+                if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
+                if (menu_apertado) {
+                    if (k == BTN_A && anim == ANIM_NENHUMA) {
+                        abrir_retroarch = true;
+                        sair = true;
+                    }
+                    continue;
+                }
+                if (vazio)
+                    continue;
                 if (anim == ANIM_INSERIR) {
                     if (k == BTN_B) { // cancela
                         anim = ANIM_NENHUMA;
@@ -834,6 +851,17 @@ int main(int argc, char **argv)
 
     if (!vazio)
         salvar_estado(arq_estado, sistema);
+
+    if (abrir_retroarch) {
+        // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do
+        // startup_app=2 do runtime.sh, que roda a partir de /mnt/SDCARD/RetroArch.
+        FILE *f = arq_cmd ? fopen(arq_cmd, "w") : NULL;
+        if (f) {
+            fputs("LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so ./retroarch -v\n", f);
+            fclose(f);
+        }
+        printf("retroarch\n");
+    }
 
     if (inserido) {
         jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
