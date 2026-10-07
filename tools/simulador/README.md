@@ -1,0 +1,43 @@
+# Simulador de mesa
+
+O launcher do OrangeOS rodando no PC, numa janela 2×, para testes de UX e UI. Não roda jogos: ao inserir um cartucho, o terminal mostra o jogo que abriria e o launcher volta, como no retorno de um jogo no aparelho.
+
+```sh
+tools/simulador/simular.sh /caminho/das/roms
+```
+
+As ROMs podem ser arquivos vazios: o launcher só lê nome e extensão. Para uma biblioteca pronta, com nomes reais nos 4 sistemas:
+
+```sh
+tools/simulador/roms-exemplo.sh ~/orangeos-roms
+tools/simulador/simular.sh ~/orangeos-roms
+```
+
+O launcher é compilado na imagem `orangeos-dev` (`make dev-image`) ou, se ela não existir, com o SDL 1.2 do sistema. Estado e recentes ficam em `~/.local/share/orangeos-simulador/`; apague a pasta para simular o primeiro uso.
+
+## Controles
+
+| Miyoo | Teclado | Controle (estilo Xbox) |
+|---|---|---|
+| Direcional | Setas | D-pad ou analógico esquerdo |
+| A | Espaço | B (botão da direita) |
+| B | Ctrl esquerdo | A (botão de baixo) |
+| L1 / R1 | E / T | LB / RB |
+| L2 / R2 | Tab / Backspace | LT / RT |
+| START | Enter | Start |
+| MENU | Esc | Guide (botão central) |
+
+O mapa do controle segue a **posição** dos botões: o A do Miyoo fica à direita, como o B do Xbox.
+
+Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `ORANGE_CONTROLE_MAPA`, por exemplo `ORANGE_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,START=7,MENU=8"`.
+
+## Variáveis
+
+| Variável | Padrão no simulador | Efeito |
+|---|---|---|
+| `ORANGE_ESCALA` | `2` | Ampliação inteira da janela (640×480 × escala) |
+| `ORANGE_CONTROLE` | `1` | Lê o primeiro controle conectado |
+
+## Limites
+
+O simulador valida navegação, visual, animação e atalhos. Não substitui o aparelho: a tela de 3,5", o tamanho dos botões e o desempenho real só se avaliam no Miyoo.

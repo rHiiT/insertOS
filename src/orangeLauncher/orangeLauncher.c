@@ -26,6 +26,7 @@
 #include <SDL/SDL_ttf.h>
 
 #include "keymap.h"
+#include "simulador.h"
 #include "tokens.h"
 
 #define MAX_JOGOS 2048
@@ -539,7 +540,10 @@ static void desenhar_vazio(void)
 
 static void apresentar(void)
 {
-    SDL_BlitSurface(screen, NULL, video, NULL);
+    if (sim_escala > 1)
+        sim_ampliar(screen, video);
+    else
+        SDL_BlitSurface(screen, NULL, video, NULL);
     SDL_Flip(video);
 }
 
@@ -644,11 +648,17 @@ int main(int argc, char **argv)
     Uint32 t_inicio = SDL_GetTicks();
 
     SDL_Init(SDL_INIT_VIDEO);
+    sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
     SDL_EnableKeyRepeat(300, 50);
     TTF_Init();
-    video = SDL_SetVideoMode(640, 480, 32, SDL_HWSURFACE);
-    screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
+    SDL_WM_SetCaption("OrangeOS", NULL);
+    video = SDL_SetVideoMode(640 * sim_escala, 480 * sim_escala, 32, SDL_HWSURFACE);
+    if (sim_escala > 1) // mesmo formato de pixel da janela: a ampliacao copia direto
+        screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
+                                      video->format->Bmask, 0);
+    else
+        screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_title = TTF_OpenFont(argv[3], TIPO_TITLE);
@@ -691,7 +701,7 @@ int main(int argc, char **argv)
 
     while (!sair) {
         SDL_Event ev;
-        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro;
+        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir();
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
             char c = *roteiro++;
@@ -700,7 +710,7 @@ int main(int argc, char **argv)
             SDL_PushEvent(&e);
         }
         else if (ocioso && captura) {
-            SDL_SaveBMP(screen, captura);
+            SDL_SaveBMP(video, captura); // o que a janela mostra, ja ampliado
             break;
         }
         // Parado, o launcher dorme ate o proximo botao: CPU livre e menos bateria.
@@ -708,6 +718,8 @@ int main(int argc, char **argv)
             do {
                 if (ev.type == SDL_QUIT)
                     sair = true;
+                if (sim_traduzir(&ev))
+                    continue;
                 if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.sym == BTN_MENU) {
                     menu_apertado = ev.type == SDL_KEYDOWN;
                     continue;
@@ -853,8 +865,9 @@ int main(int argc, char **argv)
             quadros = soma_ms = pior_ms = 0;
             t_relatorio = SDL_GetTicks();
         }
-        // ritmo de ~60 qps enquanto algo se move na tela (animacao ou letra do salto)
-        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate) && ms < 16)
+        // ritmo de ~60 qps enquanto algo se move na tela (animacao, letra do salto
+        // ou direcional do controle segurado no simulador)
+        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN) && ms < 16)
             SDL_Delay(16 - ms);
     }
 
