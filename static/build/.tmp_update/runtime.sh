@@ -482,8 +482,26 @@ force_retroarch_cfg() {
     # Enable network commands in RetroArch
     # OrangeOS: jogo como no console original, sem hotkeys do RetroArch.
     # Reaplicado a cada jogo porque o MENU+A da biblioteca abre os ajustes do RA.
+    # Imagem pixel perfect: escala inteira, sem filtro, proporcao do core
+    # (GB/GBC/PICO-8 em 3x, GBA em 2x). As bordas recebem o fundo desfocado que
+    # o launcher gera ao inserir o cartucho (/tmp/orange_fundo.cfg, overlay);
+    # sem ele (bordas pretas nos Ajustes), nenhum overlay.
+    if [ -f /tmp/orange_fundo.cfg ]; then
+        overlay=/tmp/orange_fundo.cfg
+    else
+        overlay=""
+    fi
     cat > /tmp/onion_ra_patch.cfg <<- EOM
 network_cmd_enable = "true"
+video_scale_integer = "true"
+video_scale_integer_overscale = "false"
+video_smooth = "false"
+video_dingux_ipu_filter_type = "2"
+aspect_ratio_index = "22"
+input_overlay = "$overlay"
+input_overlay_enable = "true"
+input_overlay_opacity = "1.000000"
+input_overlay_hide_in_menu = "true"
 input_enable_hotkey_btn = "nul"
 input_menu_toggle_btn = "nul"
 input_fps_toggle_btn = "nul"

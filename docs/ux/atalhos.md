@@ -51,7 +51,7 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 | A ou → em Conectar celular | Abre a tela Conectar celular |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro; guardado no arquivo de estado do launcher) e **Conectar celular**.
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, e **Conectar celular**.
 
 ## Em Conectar celular
 

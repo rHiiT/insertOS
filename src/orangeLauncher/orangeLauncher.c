@@ -64,6 +64,8 @@ static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 static TTF_Font *fonte_body, *fonte_display;
 static SDL_Surface *video, *screen;
 static SDL_Surface *fundo_grade; // fundo do tema com a grade de pontos, feito em aplicar_tema
+// Bordas em volta do jogo: fundo desfocado da capa (padrao) ou pretas. Ver gerar_fundo_jogo.
+static bool bordas_desfoque = true;
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -190,7 +192,7 @@ static void montar_pilhas(void)
 // ------------------------------------------------------------------ estado
 
 // Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>"
-// e "tema\t<escuro|claro>".
+// "tema\t<escuro|claro>" e "bordas\t<desfoque|pretas>".
 static int carregar_estado(const char *arquivo)
 {
     int sistema = -1;
@@ -202,6 +204,10 @@ static int carregar_estado(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
+        if (tab && strncmp(linha, "bordas\t", 7) == 0) {
+            bordas_desfoque = strcmp(tab + 1, "pretas") != 0;
+            continue;
+        }
         if (tab && strncmp(linha, "tema\t", 5) == 0) {
             tema = strcmp(tab + 1, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
             continue;
@@ -229,6 +235,7 @@ static void salvar_estado(const char *arquivo, int sistema)
         return;
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
+    fprintf(f, "bordas\t%s\n", bordas_desfoque ? "desfoque" : "pretas");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -631,6 +638,7 @@ typedef enum {
     IC_CELULAR,
     IC_WIFI,
     IC_CONECTADO,
+    IC_BORDAS,
     NUM_ICONES
 } icone_t;
 
@@ -645,6 +653,7 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/smartphone-24.png",
     "icones/wifi-24.png",
     "icones/circle-check-24.png",
+    "icones/frame-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -963,9 +972,10 @@ static void desenhar_vazio(void)
 
 // Ajustes: lista de itens. O tema troca na hora; Conectar celular abre a tela.
 typedef enum { AJ_TEMA,
+               AJ_BORDAS,
                AJ_CONECTAR,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Conectar celular"};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular"};
 
 static void desenhar_ajustes(int selecionado)
 {
@@ -978,13 +988,16 @@ static void desenhar_ajustes(int selecionado)
         if (i == selecionado)
             retangulo_cortado(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA, COR_DESTAQUE);
         int x = MARGEM + PILULA_PADDING;
-        icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : tema == &TEMA_ESCURO ? IC_LUA
-                                                                          : IC_SOL;
+        icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : i == AJ_BORDAS     ? IC_BORDAS
+                                                 : tema == &TEMA_ESCURO ? IC_LUA
+                                                                        : IC_SOL;
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
         texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x + 24 + ESPACO_2, cy, false);
         char valor[64];
         if (i == AJ_CONECTAR)
             snprintf(valor, sizeof(valor), ">");
+        else if (i == AJ_BORDAS)
+            snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
         else
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
@@ -1386,6 +1399,198 @@ static void recarregar_biblioteca(const char *roms, const char *arq_capas)
     esvaziar_cache();
 }
 
+// ------------------------------------------------------ fundo do jogo
+//
+// No jogo, o RetroArch mostra a imagem em escala inteira (pixel perfect) e
+// sobram bordas. Em vez de preto, o launcher gera ao inserir o cartucho um
+// fundo desfocado com as cores da capa: a capa reduzida a FUNDO_CELULAS
+// pontos (media de cada area), ampliada de forma suave para 640x480,
+// escurecida, com um buraco transparente exatamente onde o jogo aparece. O
+// RetroArch o desenha como overlay (runtime.sh, force_retroarch_cfg). Feito
+// uma vez por jogo: custo zero durante o jogo.
+
+// Area do jogo na tela com escala inteira, centralizada pelo RetroArch:
+// GB/GBC 160x144 em 3x, GBA 240x160 em 2x (3x passaria de 640), PICO-8 128x128 em 3x.
+static const SDL_Rect AREA_JOGO[NUM_SISTEMAS] = {
+    {80, 24, 480, 432},
+    {80, 24, 480, 432},
+    {80, 80, 480, 320},
+    {128, 48, 384, 384},
+};
+
+static Uint32 crc_png(Uint32 crc, const Uint8 *p, size_t n)
+{
+    static Uint32 tabela[256];
+    if (!tabela[1])
+        for (Uint32 i = 0; i < 256; i++) {
+            Uint32 c = i;
+            for (int k = 0; k < 8; k++)
+                c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            tabela[i] = c;
+        }
+    crc = ~crc;
+    while (n--)
+        crc = tabela[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
+    return ~crc;
+}
+
+static void png_be32(Uint8 *p, Uint32 v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+
+static void png_bloco(FILE *f, const char *tipo, const Uint8 *dados, Uint32 n)
+{
+    Uint8 cab[8];
+    png_be32(cab, n);
+    memcpy(cab + 4, tipo, 4);
+    fwrite(cab, 1, 8, f);
+    if (n)
+        fwrite(dados, 1, n, f);
+    Uint8 fim[4];
+    png_be32(fim, crc_png(crc_png(0, (const Uint8 *)tipo, 4), dados, n));
+    fwrite(fim, 1, 4, f);
+}
+
+// PNG RGBA sem compressao (blocos "stored" do deflate): o SDL 1.2 so grava
+// BMP, e o overlay precisa de transparencia. 1,2 MB em /tmp (memoria), lido
+// uma vez pelo RetroArch.
+static bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
+{
+    size_t linha = (size_t)w * 4 + 1, cru = linha * h;
+    size_t blocos = (cru + 65534) / 65535;
+    size_t n = 2 + cru + blocos * 5 + 4;
+    Uint8 *z = malloc(n);
+    if (!z)
+        return false;
+    size_t k = 0;
+    z[k++] = 0x78; // zlib, janela de 32 KiB, sem dicionario
+    z[k++] = 0x01;
+    Uint32 a = 1, b = 0; // adler32 dos dados crus
+    size_t restante = cru, pos = 0;
+    while (restante > 0) {
+        Uint16 len = restante > 65535 ? 65535 : (Uint16)restante;
+        z[k++] = restante == len; // ultimo bloco
+        z[k++] = len & 0xFF;
+        z[k++] = len >> 8;
+        z[k++] = ~len & 0xFF;
+        z[k++] = (Uint16)~len >> 8;
+        for (Uint16 i = 0; i < len; i++, pos++) {
+            size_t y = pos / linha, x = pos % linha;
+            Uint8 v = x == 0 ? 0 : rgba[y * w * 4 + x - 1]; // filtro 0 em cada linha
+            z[k++] = v;
+            a = (a + v) % 65521;
+            b = (b + a) % 65521;
+        }
+        restante -= len;
+    }
+    png_be32(z + k, b << 16 | a);
+    k += 4;
+
+    FILE *f = fopen(arquivo, "wb");
+    if (!f) {
+        free(z);
+        return false;
+    }
+    static const Uint8 assinatura[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    fwrite(assinatura, 1, 8, f);
+    Uint8 ihdr[13] = {0};
+    png_be32(ihdr, w);
+    png_be32(ihdr + 4, h);
+    ihdr[8] = 8; // bits por canal
+    ihdr[9] = 6; // RGBA
+    png_bloco(f, "IHDR", ihdr, 13);
+    png_bloco(f, "IDAT", z, k);
+    png_bloco(f, "IEND", NULL, 0);
+    bool ok = fclose(f) == 0;
+    free(z);
+    return ok;
+}
+
+// Canais em int: com Uint32, "destino - origem" negativo dava a volta.
+static Uint32 misturar(Uint32 a, Uint32 b, double t)
+{
+    int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+    int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+    int r = ar + (int)((br - ar) * t), g = ag + (int)((bg - ag) * t), bl = ab + (int)((bb - ab) * t);
+    return (Uint32)r << 16 | (Uint32)g << 8 | (Uint32)bl;
+}
+
+static const Uint32 COR_SISTEMA[NUM_SISTEMAS] = {COR_SYS_GB, COR_SYS_GBC, COR_SYS_GBA, COR_SYS_PICO8};
+
+// Gera <pasta>/orange_fundo.png e .cfg (overlay do RetroArch) para o jogo; com
+// bordas pretas, apaga os dois. Pasta: ORANGE_FUNDO ou /tmp.
+static void gerar_fundo_jogo(const jogo_t *j)
+{
+    const char *pasta = getenv("ORANGE_FUNDO");
+    char png[MAX_CAMINHO], cfg[MAX_CAMINHO];
+    snprintf(png, sizeof(png), "%s/orange_fundo.png", pasta ? pasta : "/tmp");
+    snprintf(cfg, sizeof(cfg), "%s/orange_fundo.cfg", pasta ? pasta : "/tmp");
+    remove(png);
+    remove(cfg);
+    if (!bordas_desfoque || !j)
+        return;
+
+    // Cores de base: a capa reduzida a FUNDO_CELULAS pontos ou, sem capa, a
+    // cor do label gerado indo para a cor do sistema
+    Uint32 cel[FUNDO_CELULAS_H][FUNDO_CELULAS_W];
+    SDL_Surface *capa = carregar_capa(j, j->capa);
+    SDL_Surface *mini = capa ? escalar_preencher(capa, FUNDO_CELULAS_W, FUNDO_CELULAS_H) : NULL;
+    for (int y = 0; y < FUNDO_CELULAS_H; y++)
+        for (int x = 0; x < FUNDO_CELULAS_W; x++) {
+            if (mini) {
+                Uint8 r, g, b;
+                SDL_GetRGB(((Uint32 *)((Uint8 *)mini->pixels + y * mini->pitch))[x], mini->format, &r, &g, &b);
+                cel[y][x] = (Uint32)r << 16 | (Uint32)g << 8 | b;
+            }
+            else
+                cel[y][x] = misturar(cor_label(j->nome), COR_SISTEMA[j->sistema],
+                                     (double)(x + y) / (FUNDO_CELULAS_W + FUNDO_CELULAS_H - 2));
+        }
+    if (mini)
+        SDL_FreeSurface(mini);
+    if (capa)
+        SDL_FreeSurface(capa);
+
+    // Ampliacao bilinear para 640x480, escurecida para nao competir com o jogo
+    Uint8 *rgba = malloc(640 * 480 * 4);
+    if (!rgba)
+        return;
+    SDL_Rect area = AREA_JOGO[j->sistema];
+    for (int y = 0; y < 480; y++) {
+        double fy = (y + 0.5) * FUNDO_CELULAS_H / 480 - 0.5;
+        int y0 = fy < 0 ? 0 : (int)fy, y1 = y0 + 1 < FUNDO_CELULAS_H ? y0 + 1 : y0;
+        double ty = fy < 0 ? 0 : fy - y0;
+        for (int x = 0; x < 640; x++) {
+            Uint8 *px = rgba + (y * 640 + x) * 4;
+            if (x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h) {
+                px[0] = px[1] = px[2] = px[3] = 0; // buraco: o jogo aparece aqui
+                continue;
+            }
+            double fx = (x + 0.5) * FUNDO_CELULAS_W / 640 - 0.5;
+            int x0 = fx < 0 ? 0 : (int)fx, x1 = x0 + 1 < FUNDO_CELULAS_W ? x0 + 1 : x0;
+            double tx = fx < 0 ? 0 : fx - x0;
+            Uint32 c = misturar(misturar(cel[y0][x0], cel[y0][x1], tx), misturar(cel[y1][x0], cel[y1][x1], tx), ty);
+            c = misturar(c, PRETO, FUNDO_ESCURECER);
+            px[0] = c >> 16;
+            px[1] = c >> 8;
+            px[2] = c;
+            px[3] = 255;
+        }
+    }
+    bool ok = salvar_png(png, rgba, 640, 480);
+    free(rgba);
+    FILE *f = ok ? fopen(cfg, "w") : NULL;
+    if (f) {
+        fprintf(f, "overlays = 1\noverlay0_overlay = \"orange_fundo.png\"\noverlay0_full_screen = true\n"
+                   "overlay0_normalized = true\noverlay0_descs = 0\n");
+        fclose(f);
+    }
+}
+
 // -------------------------------------------------------------------- main
 
 typedef enum { ANIM_NENHUMA,
@@ -1580,6 +1785,8 @@ int main(int argc, char **argv)
                         ajuste_sel--;
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_BORDAS)
+                        bordas_desfoque = !bordas_desfoque;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
@@ -1818,6 +2025,7 @@ int main(int argc, char **argv)
             fputs("LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so ./retroarch -v\n", f);
             fclose(f);
         }
+        gerar_fundo_jogo(NULL); // ajustes do RA sem jogo: sem fundo
         printf("retroarch\n");
     }
 
@@ -1836,6 +2044,7 @@ int main(int argc, char **argv)
             fclose(f);
         }
         registrar_recente(arq_recentes, j->nome, j->caminho, launch);
+        gerar_fundo_jogo(j);
         printf("%s", cmd);
     }
 
