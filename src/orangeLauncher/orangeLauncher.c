@@ -672,6 +672,9 @@ int main(int argc, char **argv)
 
     anim_t anim = ANIM_NENHUMA;
     Uint32 anim_t0 = 0, anim_dur = 0, letra_ate = 0;
+    // A letra do salto precisa de um quadro final sem ela antes do launcher
+    // dormir; sem isso o ultimo quadro (com a letra) ficava na tela.
+    bool letra_na_tela = false;
     double pos_de = foco_pilha[sistema], pos = pos_de;
     int sistema_de = sistema, dir_sistema = 0;
     char letra[8] = "";
@@ -688,7 +691,7 @@ int main(int argc, char **argv)
 
     while (!sair) {
         SDL_Event ev;
-        bool ocioso = anim == ANIM_NENHUMA && SDL_GetTicks() >= letra_ate && !primeiro_quadro;
+        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro;
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
             char c = *roteiro++;
@@ -771,6 +774,7 @@ int main(int argc, char **argv)
                     pos = alvo;
                     snprintf(letra, sizeof(letra), "%c", toupper((unsigned char)jogos[pilha[sistema][alvo]].nome[0]));
                     letra_ate = SDL_GetTicks() + LETRA_DURACAO;
+                    letra_na_tela = true;
                 }
                 else if (k == BTN_A) {
                     anim = ANIM_INSERIR;
@@ -814,8 +818,13 @@ int main(int argc, char **argv)
             }
             desenhar_abas(sistema);
             desenhar_legenda();
-            if (SDL_GetTicks() < letra_ate)
+            letra_na_tela = SDL_GetTicks() < letra_ate;
+            if (letra_na_tela) {
+                // fundo escuro: a letra branca sobre o texto do label ficava ilegivel
+                SDL_Rect fundo = {320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO};
+                SDL_FillRect(screen, &fundo, mapear(screen, COR_NEUTRAL_900));
                 texto(fonte_display, letra, COR_NEUTRAL_100, 320, CARTUCHO_CY, true);
+            }
         }
         apresentar();
 
