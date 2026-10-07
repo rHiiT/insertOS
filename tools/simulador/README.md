@@ -25,12 +25,13 @@ O launcher é compilado na imagem `orangeos-dev` (`make dev-image`) ou, se ela n
 | L1 / R1 | E / T | LB / RB |
 | L2 / R2 | Tab / Backspace | LT / RT |
 | X | Shift esquerdo | Y (botão de cima) |
+| Y | Alt esquerdo | X (botão da esquerda) |
 | START | Enter | Start |
 | MENU | Esc | Guide (botão central) |
 
 O mapa do controle segue a **posição** dos botões: o A do Miyoo fica à direita, como o B do Xbox.
 
-Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `ORANGE_CONTROLE_MAPA`, por exemplo `ORANGE_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,X=3,START=7,MENU=8"`.
+Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `ORANGE_CONTROLE_MAPA`, por exemplo `ORANGE_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,X=3,Y=2,START=7,MENU=8"`.
 
 ## Variáveis
 
@@ -38,6 +39,7 @@ Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada bo
 |---|---|---|
 | `ORANGE_ESCALA` | `2` | Ampliação inteira da janela (640×480 × escala) |
 | `ORANGE_CONTROLE` | `1` | Lê o primeiro controle conectado |
+| `ORANGE_SAVES` | `~/.local/share/orangeos-simulador/saves` | Pasta de saves/estados que "Apagar jogo e saves" limpa (no aparelho, `/mnt/SDCARD/Saves/CurrentProfile`) |
 | `ORANGE_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `ORANGE_BATERIA=7` |
 
 ## Limites

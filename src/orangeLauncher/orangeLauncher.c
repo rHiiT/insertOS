@@ -865,10 +865,12 @@ static void retangulo_cortado(int x, int y, int w, int h, Uint32 cor)
     SDL_FillRect(screen, &b, c);
 }
 
-static void pilula(int x, int y, int w, int h, bool cheia)
+// `cheia`: cor de preenchimento (COR_ACAO na acao principal, COR_PERIGO na
+// destrutiva) ou 0 para pilula de contorno.
+static void pilula(int x, int y, int w, int h, Uint32 cheia)
 {
     if (cheia) {
-        retangulo_cortado(x, y, w, h, COR_ACAO);
+        retangulo_cortado(x, y, w, h, cheia);
         return;
     }
     retangulo_cortado(x, y, w, h, COR_BORDA);
@@ -922,7 +924,7 @@ static int largura_item(const item_t *it)
 // Pilula com uma fileira de itens. `x` e a borda esquerda, o centro ou a
 // borda direita, conforme a ancora. Dentro da pilula preenchida, botoes e
 // texto invertem as cores (o fundo da pilula vira a letra).
-static void chip(int x, int cy, ancora_t ancora, bool cheia, const item_t *itens, int n)
+static void chip(int x, int cy, ancora_t ancora, Uint32 cheia, const item_t *itens, int n)
 {
     int w = 2 * PILULA_PADDING + (n - 1) * PILULA_ESPACO;
     for (int i = 0; i < n; i++)
@@ -934,7 +936,7 @@ static void chip(int x, int cy, ancora_t ancora, bool cheia, const item_t *itens
     pilula(x, cy - PILULA_ALTURA / 2, w, PILULA_ALTURA, cheia);
 
     Uint32 cor_texto = cheia ? COR_ACAO_TEXTO : COR_TEXTO;
-    Uint32 botao_fundo = cheia ? COR_ACAO_TEXTO : COR_ACAO, botao_frente = cheia ? COR_ACAO : COR_ACAO_TEXTO;
+    Uint32 botao_fundo = cheia ? COR_ACAO_TEXTO : COR_ACAO, botao_frente = cheia ? cheia : COR_ACAO_TEXTO;
     int cx = x + PILULA_PADDING;
     for (int i = 0; i < n; i++) {
         const item_t *it = &itens[i];
@@ -994,14 +996,14 @@ static void desenhar_topo(const char *centro, bool com_gatilhos)
     char hora[8];
     hora_atual(hora, sizeof(hora));
     item_t relogio[] = {{IT_TEXTO, hora, 0, 0}};
-    chip(MARGEM, TOPO_CY, ANCORA_ESQ, false, relogio, 1);
+    chip(MARGEM, TOPO_CY, ANCORA_ESQ, 0, relogio, 1);
 
     if (centro) {
         item_t sis[] = {{IT_GATILHO, "L", 0, 0}, {IT_TEXTO, centro, 0, 0}, {IT_GATILHO, "R", 0, 0}};
         if (com_gatilhos)
-            chip(320, TOPO_CY, ANCORA_CENTRO, false, sis, 3);
+            chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 3);
         else
-            chip(320, TOPO_CY, ANCORA_CENTRO, false, &sis[1], 1);
+            chip(320, TOPO_CY, ANCORA_CENTRO, 0, &sis[1], 1);
     }
 
     // Bateria: icone + numero; abaixo do limite, cor de perigo (nunca so a cor)
@@ -1015,19 +1017,19 @@ static void desenhar_topo(const char *centro, bool com_gatilhos)
                                                               : IC_BATERIA_BAIXA;
         Uint32 cor = alerta ? COR_PERIGO : 0;
         item_t bat[] = {{IT_ICONE, NULL, ic, cor}, {IT_TEXTO, pct, 0, cor}};
-        chip(640 - MARGEM, TOPO_CY, ANCORA_DIR, false, bat, 2);
+        chip(640 - MARGEM, TOPO_CY, ANCORA_DIR, 0, bat, 2);
     }
 }
 
 // Acoes no canto inferior: primeira a esquerda, segunda a direita.
-static void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, bool cheia_esq, const char *botao_dir,
+static void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32 cheia_esq, const char *botao_dir,
                            const char *rotulo_dir)
 {
     item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
     chip(MARGEM, BASE_CY, ANCORA_ESQ, cheia_esq, esq, 2);
     if (botao_dir) {
         item_t dir[] = {{IT_BOTAO, botao_dir, 0, 0}, {IT_TEXTO, rotulo_dir, 0, 0}};
-        chip(640 - MARGEM, BASE_CY, ANCORA_DIR, false, dir, 2);
+        chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, dir, 2);
     }
 }
 
@@ -1064,7 +1066,7 @@ static void desenhar_nome(int s, int dx)
     int max = 640 - 2 * MARGEM - 2 * PILULA_PADDING - BOTAO_TAM - PILULA_ESPACO;
     quebrar(fonte_body, jogos[pilha[s][foco_pilha[s]]].nome, max, linha, 1);
     item_t nome[] = {{IT_BOTAO, "A", 0, 0}, {IT_TEXTO, linha[0], 0, 0}};
-    chip(320 + dx, NOME_CY, ANCORA_CENTRO, true, nome, 2);
+    chip(320 + dx, NOME_CY, ANCORA_CENTRO, COR_ACAO, nome, 2);
 }
 
 static void desenhar_vazio(void)
@@ -1074,7 +1076,7 @@ static void desenhar_vazio(void)
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
     texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 230, true);
     texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 260, true);
-    desenhar_acoes("X", "Ajustes", false, NULL, NULL);
+    desenhar_acoes("X", "Ajustes", 0, NULL, NULL);
 }
 
 // Ajustes: lista de itens com valor; por enquanto so o tema.
@@ -1100,7 +1102,7 @@ static void desenhar_ajustes(int selecionado)
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
     }
-    desenhar_acoes("A", "Alterar", true, "B", "Voltar");
+    desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
 
 static void apresentar(void)
@@ -1180,6 +1182,230 @@ static Uint32 tique_do_relogio(Uint32 intervalo, void *param)
     return (60 - localtime(&agora)->tm_sec) * 1000;
 }
 
+// ------------------------------------------------------- opcoes do jogo (Y)
+
+// Escolha de capa por jogo: "<caminho da ROM>\t<auto|gerada|jogo|cartao>".
+// So guarda o que difere de AUTO.
+static void carregar_capas(const char *arquivo)
+{
+    FILE *f = arquivo ? fopen(arquivo, "r") : NULL;
+    if (!f)
+        return;
+    char linha[MAX_CAMINHO + 32];
+    while (fgets(linha, sizeof(linha), f)) {
+        linha[strcspn(linha, "\n")] = '\0';
+        char *tab = strrchr(linha, '\t');
+        if (!tab)
+            continue;
+        *tab = '\0';
+        for (int i = 0; i < num_jogos; i++)
+            if (strcmp(jogos[i].caminho, linha) == 0)
+                for (int c = 0; c < NUM_CAPAS; c++)
+                    if (strcmp(CAPA_CHAVE[c], tab + 1) == 0)
+                        jogos[i].capa = c;
+    }
+    fclose(f);
+}
+
+static void salvar_capas(const char *arquivo)
+{
+    FILE *f = arquivo ? fopen(arquivo, "w") : NULL;
+    if (!f)
+        return;
+    for (int i = 0; i < num_jogos; i++)
+        if (jogos[i].capa != CAPA_AUTO)
+            fprintf(f, "%s\t%s\n", jogos[i].caminho, CAPA_CHAVE[jogos[i].capa]);
+    fclose(f);
+}
+
+static void esvaziar_cache(void)
+{
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        for (int i = 0; i < JANELA_CACHE; i++)
+            liberar_cache(&cache[s][i]);
+}
+
+// Proxima capa disponivel para o jogo, na direcao `dir`.
+static capa_t proxima_capa(const jogo_t *j, capa_t atual, int dir)
+{
+    for (int k = 1; k <= NUM_CAPAS; k++) {
+        capa_t c = (atual + dir * k + NUM_CAPAS * 2) % NUM_CAPAS;
+        if (capa_disponivel(j, c))
+            return c;
+    }
+    return atual;
+}
+
+// Tira a ROM da lista de recentes do Onion (mesmo formato de registrar_recente).
+static void remover_recente(const char *arquivo, const char *rom)
+{
+    if (!arquivo)
+        return;
+    char agulha[MAX_CAMINHO * 2 + 8], tmp[MAX_CAMINHO + 8], linha[MAX_CAMINHO * 4];
+    json_string(agulha, sizeof(agulha), rom);
+    snprintf(tmp, sizeof(tmp), "%s.tmp", arquivo);
+    FILE *in = fopen(arquivo, "r");
+    if (!in)
+        return;
+    FILE *out = fopen(tmp, "w");
+    if (!out) {
+        fclose(in);
+        return;
+    }
+    while (fgets(linha, sizeof(linha), in))
+        if (!strstr(linha, agulha))
+            fputs(linha, out);
+    fclose(in);
+    fclose(out);
+    rename(tmp, arquivo);
+}
+
+// Saves e estados do RetroArch: <pasta>/{saves,states}/<core>/<nome>.<ext>
+// (Onion separa por core). Apaga os arquivos que comecam por "<nome>.".
+// Limite herdado do RA: jogos com o mesmo nome no mesmo core (Tetris.gb e
+// Tetris.gbc, ambos no Gambatte) ja dividem o mesmo save.
+static void apagar_saves(const jogo_t *j)
+{
+    const char *base_saves = getenv("ORANGE_SAVES");
+    if (!base_saves)
+        base_saves = "/mnt/SDCARD/Saves/CurrentProfile";
+    const char *barra = strrchr(j->caminho, '/');
+    char prefixo[MAX_CAMINHO];
+    snprintf(prefixo, sizeof(prefixo), "%s", barra ? barra + 1 : j->caminho);
+    char *ext = strstr(prefixo, ".p8.png");
+    if (!ext)
+        ext = strrchr(prefixo, '.');
+    if (ext)
+        ext[1] = '\0'; // mantem o ponto: "Tetris." nao casa com "Tetris DX."
+    size_t n = strlen(prefixo);
+
+    const char *tipos[] = {"saves", "states"};
+    for (int t = 0; t < 2; t++) {
+        char pasta[MAX_CAMINHO];
+        snprintf(pasta, sizeof(pasta), "%s/%s", base_saves, tipos[t]);
+        DIR *d = opendir(pasta);
+        if (!d)
+            continue;
+        struct dirent *core;
+        while ((core = readdir(d))) {
+            if (core->d_name[0] == '.')
+                continue;
+            char sub[MAX_CAMINHO * 2];
+            snprintf(sub, sizeof(sub), "%s/%s", pasta, core->d_name);
+            DIR *ds = opendir(sub);
+            if (!ds)
+                continue;
+            struct dirent *e;
+            while ((e = readdir(ds)))
+                if (strncmp(e->d_name, prefixo, n) == 0) {
+                    char alvo[MAX_CAMINHO * 3];
+                    snprintf(alvo, sizeof(alvo), "%s/%s", sub, e->d_name);
+                    remove(alvo);
+                }
+            closedir(ds);
+        }
+        closedir(d);
+    }
+}
+
+// Apaga o jogo do cartao (ROM, imagem da Imgs, recentes e, se pedido, saves)
+// e refaz as pilhas. O foco fica na mesma posicao: o proximo jogo assume.
+static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const char *arq_capas)
+{
+    char img[MAX_CAMINHO * 2];
+    caminho_imagem(&jogos[idx], img, sizeof(img));
+    remove(jogos[idx].caminho);
+    remove(img);
+    if (com_saves)
+        apagar_saves(&jogos[idx]);
+    remover_recente(arq_recentes, jogos[idx].caminho);
+
+    memmove(&jogos[idx], &jogos[idx + 1], (num_jogos - idx - 1) * sizeof(jogo_t));
+    num_jogos--;
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        tam_pilha[s] = 0;
+    montar_pilhas();
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        if (foco_pilha[s] >= tam_pilha[s])
+            foco_pilha[s] = tam_pilha[s] > 0 ? tam_pilha[s] - 1 : 0;
+    esvaziar_cache();
+    salvar_capas(arq_capas);
+}
+
+// Cartucho em foco com a capa atual do jogo, para a previa das Opcoes.
+static SDL_Surface *montar_previa(int s, const jogo_t *j)
+{
+    SDL_Surface *capa = carregar_capa(j, j->capa);
+    SDL_Surface *p = compor_foco(s, j->nome, capa);
+    if (capa)
+        SDL_FreeSurface(capa);
+    return p;
+}
+
+typedef enum { OP_CAPA,
+               OP_APAGAR,
+               NUM_OPCOES } opcao_t;
+
+// Opcoes: cartucho com a previa da capa a esquerda, lista a direita.
+static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
+{
+    jogo_t *j = &jogos[pilha[s][foco_pilha[s]]];
+    desenhar_fundo();
+    desenhar_topo("Opções", false);
+
+    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC,
+                       CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
+    SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
+    blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+    char nome[1][MAX_NOME];
+    quebrar(fonte_body, j->nome, OPCOES_LISTA_X - MARGEM - 2 * PILULA_PADDING, nome, 1);
+    item_t rotulo[] = {{IT_TEXTO, nome[0], 0, 0}};
+    chip(OPCOES_CARTUCHO_CX, NOME_CY, ANCORA_CENTRO, 0, rotulo, 1);
+
+    const char *rotulos[NUM_OPCOES] = {"Capa", "Apagar jogo"};
+    for (int i = 0; i < NUM_OPCOES; i++) {
+        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
+        int cy = y + AJUSTES_LINHA / 2;
+        if (i == (int)sel)
+            retangulo_cortado(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA, COR_DESTAQUE);
+        Uint32 cor = i == OP_APAGAR ? COR_PERIGO : COR_TEXTO;
+        texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
+        if (i == OP_CAPA) {
+            char valor[64];
+            snprintf(valor, sizeof(valor), "< %s >", CAPA_ROTULO[j->capa]);
+            texto(fonte_body, valor, i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
+                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+        }
+    }
+    if (sel == OP_APAGAR)
+        desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
+    else
+        desenhar_acoes("A", "Salvar", COR_ACAO, "B", "Voltar");
+}
+
+// Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
+// cima das Opcoes ela cortava o cartucho e a lista, e numa acao destrutiva
+// nao pode haver duvida sobre o que se confirma.
+static void desenhar_confirmar(const jogo_t *j, bool com_saves)
+{
+    desenhar_fundo();
+    desenhar_topo("Apagar", false);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    pilula(x, y, w, h, 0);
+    texto(fonte_body, "Apagar este jogo?", COR_TEXTO, 320, y + 36, true);
+    char nome[1][MAX_NOME];
+    quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
+    texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
+    int ly = y + 104;
+    retangulo_cortado(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA, COR_DESTAQUE);
+    texto(fonte_body, "Saves também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
+    const char *valor = com_saves ? "< Sim >" : "< Não >";
+    texto(fonte_body, valor, COR_TEXTO, x + w - 2 * PILULA_PADDING - largura_texto(fonte_body, valor),
+          ly + AJUSTES_LINHA / 2, false);
+    texto(fonte_body, "Não dá para desfazer.", COR_PERIGO, 320, y + h - 22, true);
+    desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Cancelar");
+}
+
 // -------------------------------------------------------------------- main
 
 typedef enum { ANIM_NENHUMA,
@@ -1188,7 +1414,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -1211,6 +1437,8 @@ static SDLKey tecla_roteiro(char c)
         return BTN_B;
     case 'x':
         return BTN_X;
+    case 'y':
+        return BTN_Y;
     case 'u':
         return BTN_UP;
     case 'd':
@@ -1230,6 +1458,13 @@ int main(int argc, char **argv)
     const char *arq_cmd = argc > 4 ? argv[4] : NULL;
     const char *arq_estado = argc > 5 ? argv[5] : NULL;
     const char *arq_recentes = argc > 6 ? argv[6] : NULL;
+    // escolhas de capa ficam ao lado do estado: "<estado>.capas"
+    char arq_capas_buf[MAX_CAMINHO + 8];
+    const char *arq_capas = NULL;
+    if (arq_estado) {
+        snprintf(arq_capas_buf, sizeof(arq_capas_buf), "%s.capas", arq_estado);
+        arq_capas = arq_capas_buf;
+    }
     Uint32 t_inicio = SDL_GetTicks();
 
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
@@ -1263,6 +1498,7 @@ int main(int argc, char **argv)
     time_t agora = time(NULL);
     SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
 
+    carregar_capas(arq_capas);
     int sistema = carregar_estado(arq_estado);
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
@@ -1284,6 +1520,12 @@ int main(int argc, char **argv)
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
+    // Y abre as Opcoes do jogo em foco; a capa muda ao vivo na previa e so
+    // e gravada no A. Apagar passa por uma confirmacao.
+    bool em_opcoes = false, confirmando = false, com_saves = false;
+    opcao_t opcao_sel = OP_CAPA;
+    capa_t capa_original = CAPA_AUTO;
+    SDL_Surface *previa = NULL;
 
     // medicao de desempenho
     Uint32 quadros = 0, soma_ms = 0, pior_ms = 0, t_relatorio = SDL_GetTicks();
@@ -1335,6 +1577,62 @@ int main(int argc, char **argv)
                         ajuste_sel++;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                    continue;
+                }
+                if (em_opcoes) {
+                    int idx = pilha[sistema][foco_pilha[sistema]];
+                    jogo_t *j = &jogos[idx];
+                    bool fechar = false;
+                    if (confirmando) {
+                        if (k == BTN_LEFT || k == BTN_RIGHT)
+                            com_saves = !com_saves;
+                        else if (k == BTN_B)
+                            confirmando = false;
+                        else if (k == BTN_A) {
+                            apagar_jogo(idx, com_saves, arq_recentes, arq_capas);
+                            confirmando = false;
+                            fechar = true;
+                            vazio = num_jogos == 0;
+                            if (!vazio && tam_pilha[sistema] == 0)
+                                sistema = proximo_sistema(sistema, 1);
+                            pos = foco_pilha[sistema];
+                        }
+                    }
+                    else if (k == BTN_B || k == BTN_Y) {
+                        j->capa = capa_original;
+                        fechar = true;
+                    }
+                    else if (k == BTN_UP && opcao_sel > 0)
+                        opcao_sel--;
+                    else if (k == BTN_DOWN && opcao_sel < NUM_OPCOES - 1)
+                        opcao_sel++;
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT) && opcao_sel == OP_CAPA) {
+                        j->capa = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
+                        SDL_FreeSurface(previa);
+                        previa = montar_previa(sistema, j);
+                    }
+                    else if (k == BTN_A && opcao_sel == OP_CAPA) {
+                        salvar_capas(arq_capas);
+                        esvaziar_cache();
+                        fechar = true;
+                    }
+                    else if (k == BTN_A && opcao_sel == OP_APAGAR) {
+                        confirmando = true;
+                        com_saves = false;
+                    }
+                    if (fechar) {
+                        em_opcoes = false;
+                        SDL_FreeSurface(previa);
+                        previa = NULL;
+                    }
+                    continue;
+                }
+                if (k == BTN_Y && anim == ANIM_NENHUMA && !vazio) {
+                    jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
+                    capa_original = j->capa;
+                    opcao_sel = OP_CAPA;
+                    previa = montar_previa(sistema, j);
+                    em_opcoes = true;
                     continue;
                 }
                 if (k == BTN_X && anim == ANIM_NENHUMA) {
@@ -1412,6 +1710,12 @@ int main(int argc, char **argv)
         if (em_ajustes) {
             desenhar_ajustes(ajuste_sel);
         }
+        else if (em_opcoes && confirmando) {
+            desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
+        }
+        else if (em_opcoes) {
+            desenhar_opcoes(sistema, opcao_sel, previa);
+        }
         else if (vazio) {
             desenhar_vazio();
         }
@@ -1440,11 +1744,11 @@ int main(int argc, char **argv)
                 desenhar_nome(sistema, 0);
             }
             desenhar_topo(SISTEMAS[sistema].rotulo, true);
-            desenhar_acoes("X", "Ajustes", false, NULL, NULL);
+            desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
             letra_na_tela = SDL_GetTicks() < letra_ate;
             if (letra_na_tela) {
                 // pilula atras da letra: sobre o texto do label ela ficava ilegivel
-                pilula(320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO, false);
+                pilula(320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO, 0);
                 texto(fonte_display, letra, COR_TEXTO, 320, CARTUCHO_CY, true);
             }
         }

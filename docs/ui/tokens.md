@@ -72,6 +72,10 @@ Os cartuchos vizinhos desbotam para o fundo (ver Profundidade): recuam para o pr
 
 No layout v2 os sistemas aparecem pela sigla na pílula do topo, sem cor própria. Os tokens `COR_SYS_*` continuam em `tokens.h` para uso futuro.
 
+## Capas
+
+O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio jogo (PICO-8: `.p8.png` em (16, 24), ou a seção `__label__` do `.p8`), a imagem do cartão (`<pasta da ROM>/Imgs/<nome>.png`) e, sem nenhuma, o label gerado. A imagem é recortada pelo centro para preencher a janela e reduzida pela média dos pixels, uma vez por cartucho. A escolha manual (Opções do jogo) fica em `<estado>.capas`.
+
 ## Ícones
 
 [Lucide](https://lucide.dev) (licença ISC, `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`), versão fixa em `tools/gerar_icones.py`.
@@ -107,6 +111,7 @@ Grade da tela (layout v2):
 |---|---|---|
 | Pílula de **contorno** | borda 2 px `COR_BORDA`, miolo `COR_SUPERFICIE`, canto cortado | informação e ações secundárias (relógio, sistema, bateria, Ajustes, Voltar) |
 | Pílula **preenchida** | fundo `COR_ACAO`, texto `COR_ACAO_TEXTO` | a ação principal da tela (nome do jogo com A; Alterar) |
+| Pílula **destrutiva** | fundo `COR_PERIGO`, texto `COR_ACAO_TEXTO` | ação que apaga algo (Apagar jogo); sempre numa tela de confirmação própria |
 | Botão **A/B/X/Y** | círculo de pixel, 22 px (`BOTAO_TAM`) | botões de ação do console |
 | Gatilho **L/R** | retângulo de canto cortado, 22 px | botões de ombro |
 
