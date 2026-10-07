@@ -1,25 +1,29 @@
-# Prototipo do launcher. No PC: `make`. No aparelho: `make CROSS_COMPILE=arm-linux-gnueabihf-`
-# dentro da toolchain do Onion (`make toolchain` na raiz).
+# Launcher do OrangeOS.
+# No build do SO, a raiz chama `BUILD_DIR=<bin> make` dentro da toolchain do Onion
+# (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
 CFLAGS += -Wall -Wextra
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
 
 TARGET = orangeLauncher
+BUILD_DIR ?= .
 FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 
-$(TARGET): orangeLauncher.c tokens.h keymap.h
-	$(CC) $(CFLAGS) -o $@ orangeLauncher.c $(LDLIBS)
+all: $(BUILD_DIR)/$(TARGET)
+
+$(BUILD_DIR)/$(TARGET): orangeLauncher.c tokens.h keymap.h
+	$(CC) $(CFLAGS) -o $@ orangeLauncher.c $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
 res:
 	python3 -I tools/gerar_cartuchos.py res
 
 # Roda no PC com uma pasta de ROMs de exemplo.
-run: $(TARGET)
-	./$(TARGET) $(ROMS) res $(FONTE) /tmp/orange_cmd.sh /tmp/orange_estado.txt
+run: $(BUILD_DIR)/$(TARGET)
+	$(BUILD_DIR)/$(TARGET) $(ROMS) res $(FONTE) /tmp/orange_cmd.sh /tmp/orange_estado.txt /tmp/orange_recentes.json
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(BUILD_DIR)/$(TARGET)
 
-.PHONY: res run clean
+.PHONY: all res run clean

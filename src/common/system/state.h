@@ -20,7 +20,8 @@ typedef enum system_state_e {
     MODE_GAME,
     MODE_APPS,
     MODE_ADVMENU,
-    MODE_DRASTIC
+    MODE_DRASTIC,
+    MODE_LAUNCHER // orangeLauncher, o launcher do OrangeOS no lugar do MainUI
 } SystemState;
 static SystemState system_state = MODE_UNKNOWN;
 static pid_t system_state_pid = 0;
@@ -43,6 +44,16 @@ bool check_isRetroArch(void)
     }
     free(cmd);
     return rc;
+}
+
+bool check_isLauncher(void)
+{
+    pid_t pid;
+    if (!exists(CMD_TO_RUN_PATH) && (pid = process_searchpid("orangeLauncher")) != 0) {
+        system_state_pid = pid;
+        return true;
+    }
+    return false;
 }
 
 bool check_isMainUI(void)
@@ -92,6 +103,8 @@ void system_state_update(void)
         system_state = MODE_SWITCHER;
     else if (check_isRetroArch())
         system_state = MODE_GAME;
+    else if (check_isLauncher())
+        system_state = MODE_LAUNCHER;
     else if (check_isMainUI())
         system_state = MODE_MAIN_UI;
     else if (check_isAdvMenu())
@@ -114,6 +127,9 @@ void system_state_update(void)
         break;
     case MODE_APPS:
         print_debug("System state: Apps");
+        break;
+    case MODE_LAUNCHER:
+        print_debug("System state: OrangeLauncher");
         break;
     default:
         print_debug("System state: Unknown");

@@ -36,6 +36,8 @@ bool __get_path_recent(char *path_out)
         strcat(path_out, "GameSwitcher");
     else if (system_state == MODE_MAIN_UI)
         strcat(path_out, "MainUI");
+    else if (system_state == MODE_LAUNCHER)
+        strcat(path_out, "OrangeLauncher");
     else if ((system_state == MODE_GAME || system_state == MODE_APPS) && exists(CMD_TO_RUN_PATH)) {
         FILE *fp;
         char cmd[STR_MAX];

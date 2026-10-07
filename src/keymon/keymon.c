@@ -227,6 +227,10 @@ void deepsleep(void)
     if (system_state == MODE_MAIN_UI) {
         kill_mainUI();
     }
+    else if (system_state == MODE_LAUNCHER) {
+        // SIGTERM vira SDL_QUIT: o launcher salva o estado e sai sozinho
+        kill(system_state_pid, SIGTERM);
+    }
     else if (system_state == MODE_SWITCHER) {
         kill(system_state_pid, SIGTERM);
     }
