@@ -78,6 +78,12 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 .ok { color: var(--sucesso); }
 .erro { color: var(--perigo); }
 #aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 12px 16px; background: var(--acao); color: var(--acao-texto); }
+.sgdb { margin-top: 12px; }
+.grades { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.grades button { padding: 0; min-height: 0; background: var(--destaque); aspect-ratio: 1; overflow: hidden; }
+.grades.largas button { aspect-ratio: 460 / 215; }
+.grades img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.resultados button { width: 100%; justify-content: space-between; margin-top: 8px; text-align: left; }
 #pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
 </style>
 </head>
@@ -154,6 +160,13 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
         </div>
       </div>
     </div>
+    <div class="linha"><button class="cortado btn-sgdb" hidden>Buscar no SteamGridDB</button></div>
+    <div class="sgdb" hidden>
+      <form class="linha form-sgdb"><input class="cortado termo" autocomplete="off" required><button class="primario cortado" style="flex:none">Buscar</button></form>
+      <p class="sec msg-sgdb"></p>
+      <div class="resultados"></div>
+      <div class="grades"></div>
+    </div>
     <h2>Saves</h2>
     <div class="saves"></div>
     <div class="linha">
@@ -170,7 +183,7 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const CAPAS = { auto: "Automática", gerada: "Gerada", jogo: "Do jogo", cartao: "Do cartão" };
-let biblioteca = null, sistemaAtual = null, aberto = null;
+let biblioteca = null, sistemaAtual = null, aberto = null, temChave = false;
 
 function aviso(texto) {
   const a = $("#aviso");
@@ -224,6 +237,7 @@ $$("nav button").forEach(b => b.addEventListener("click", () => {
 
 async function carregar() {
   try { biblioteca = await api("/api/biblioteca"); } catch (e) { return; }
+  try { temChave = !!(await api("/api/ajustes")).sgdb; } catch (e) { temChave = false; }
   const total = biblioteca.sistemas.reduce((n, s) => n + s.jogos.length, 0);
   $("#estado").textContent = total + (total === 1 ? " jogo" : " jogos");
   if (!sistemaAtual || !biblioteca.sistemas.some(s => s.chave === sistemaAtual && s.jogos.length))
@@ -292,6 +306,8 @@ function detalhe(sis, j) {
     } catch (err) { aviso(err.message || "Não deu para ler a imagem."); }
   };
 
+  buscaCapa(d, sis, j);
+
   const saves = $(".saves", d);
   if (!j.saves.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
   for (const s of j.saves) {
@@ -333,6 +349,71 @@ function detalhe(sis, j) {
     } catch (err) { aviso(err.message); }
   };
   return d;
+}
+
+// Capas do SteamGridDB: busca pelo nome, escolhe o jogo, toca na capa.
+// Tudo passa pelo console (a chave fica nele); a imagem escolhida vem pelo
+// console tambem e segue o mesmo caminho de "Enviar imagem".
+function buscaCapa(d, sis, j) {
+  const botao = $(".btn-sgdb", d), painel = $(".sgdb", d), msg = $(".msg-sgdb", d);
+  const resultados = $(".resultados", d), grades = $(".grades", d);
+  botao.hidden = !temChave;
+  grades.classList.toggle("largas", sis.chave === "gba");
+  $(".termo", d).value = j.nome;
+  botao.onclick = () => { painel.hidden = !painel.hidden; if (!painel.hidden) $(".form-sgdb", d).requestSubmit(); };
+
+  $(".form-sgdb", d).onsubmit = async e => {
+    e.preventDefault();
+    resultados.replaceChildren(); grades.replaceChildren();
+    msg.textContent = "Buscando...";
+    try {
+      const r = await api("/api/sgdb/buscar?termo=" + encodeURIComponent($(".termo", d).value));
+      const jogos = (r.data || []).slice(0, 8);
+      msg.textContent = jogos.length ? "Qual destes é o jogo?" : "Nada encontrado. Tente outro nome.";
+      for (const g of jogos) {
+        const b = document.createElement("button");
+        b.className = "cortado";
+        b.innerHTML = "<span></span><small></small>";
+        b.firstChild.textContent = g.name;
+        b.lastChild.textContent = g.release_date ? new Date(g.release_date * 1000).getFullYear() : "";
+        b.onclick = () => grades_(g);
+        resultados.append(b);
+      }
+      if (jogos.length === 1) grades_(jogos[0]);
+    } catch (err) { msg.textContent = err.message; }
+  };
+
+  async function grades_(g) {
+    resultados.replaceChildren();
+    msg.textContent = `Capas de ${g.name}...`;
+    try {
+      const r = await api(`/api/sgdb/grades?id=${g.id}&sistema=${sis.chave}`);
+      const capas = (r.data || []).slice(0, 24);
+      msg.textContent = capas.length ? "Toque na capa para usar." : "Este jogo ainda não tem capas neste formato.";
+      grades.replaceChildren(...capas.map(c => {
+        const b = document.createElement("button");
+        b.className = "cortado";
+        const img = document.createElement("img");
+        img.src = c.thumb; img.alt = ""; img.loading = "lazy";
+        b.append(img);
+        b.onclick = () => aplicar(c.url);
+        return b;
+      }));
+    } catch (err) { msg.textContent = err.message; }
+  }
+
+  async function aplicar(url) {
+    msg.textContent = "Baixando a capa...";
+    try {
+      const r = await fetch("/api/sgdb/imagem?url=" + encodeURIComponent(url));
+      if (!r.ok) throw new Error(await r.text());
+      const fd = new FormData();
+      fd.append("imagem", await reduzir(await r.blob()), "capa.png");
+      await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
+      aviso("Capa aplicada.");
+      await carregar();
+    } catch (err) { msg.textContent = err.message || "Não deu para usar esta capa."; }
+  }
 }
 
 // A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG
