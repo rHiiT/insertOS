@@ -1107,10 +1107,19 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
                        CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
     blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
-    char nome[1][MAX_NOME];
-    quebrar(fonte_body, j->nome, OPCOES_LISTA_X - MARGEM - 2 * PILULA_PADDING, nome, 1);
-    item_t rotulo[] = {{IT_TEXTO, nome[0], 0, 0}};
-    chip(OPCOES_CARTUCHO_CX, NOME_CY, ANCORA_CENTRO, 0, rotulo, 1);
+    // Nome em ate 2 linhas: a pilula cresce para baixo, o topo fica onde a
+    // pilula de uma linha comeca. Centrada no cartucho, ela nao passa da margem.
+    char nome[2][MAX_NOME];
+    int n = quebrar(fonte_body, j->nome, 2 * (OPCOES_CARTUCHO_CX - MARGEM - PILULA_PADDING), nome, 2);
+    int w = 0;
+    for (int i = 0; i < n; i++)
+        if (largura_texto(fonte_body, nome[i]) > w)
+            w = largura_texto(fonte_body, nome[i]);
+    w += 2 * PILULA_PADDING;
+    int topo = NOME_CY - PILULA_ALTURA / 2;
+    pilula(OPCOES_CARTUCHO_CX - w / 2, topo, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
+    for (int i = 0; i < n; i++)
+        texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 
     const char *rotulos[NUM_OPCOES] = {"Capa", "Apagar jogo"};
     for (int i = 0; i < NUM_OPCOES; i++) {
@@ -1127,10 +1136,11 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
                   640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
         }
     }
+    // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
     else
-        desenhar_acoes("A", "Salvar", COR_ACAO, "B", "Voltar");
+        desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
 
 // Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
@@ -1720,11 +1730,10 @@ int main(int argc, char **argv)
     int ajuste_sel = 0;
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
-    // Y abre as Opcoes do jogo em foco; a capa muda ao vivo na previa e so
-    // e gravada no A. Apagar passa por uma confirmacao.
+    // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
+    // muda a previa e e gravada. Apagar passa por uma confirmacao.
     bool em_opcoes = false, confirmando = false, com_saves = false;
     opcao_t opcao_sel = OP_CAPA;
-    capa_t capa_original = CAPA_AUTO;
     SDL_Surface *previa = NULL;
 
     // medicao de desempenho
@@ -1827,23 +1836,21 @@ int main(int argc, char **argv)
                             pos = foco_pilha[sistema];
                         }
                     }
-                    else if (k == BTN_B || k == BTN_Y) {
-                        j->capa = capa_original;
+                    else if (k == BTN_B || k == BTN_Y)
                         fechar = true;
-                    }
                     else if (k == BTN_UP && opcao_sel > 0)
                         opcao_sel--;
                     else if (k == BTN_DOWN && opcao_sel < NUM_OPCOES - 1)
                         opcao_sel++;
-                    else if ((k == BTN_LEFT || k == BTN_RIGHT) && opcao_sel == OP_CAPA) {
-                        j->capa = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
-                        SDL_FreeSurface(previa);
-                        previa = montar_previa(sistema, j);
-                    }
-                    else if (k == BTN_A && opcao_sel == OP_CAPA) {
-                        salvar_capas(arq_capas, jogos, num_jogos);
-                        esvaziar_cache();
-                        fechar = true;
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPA) {
+                        capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
+                        if (nova != j->capa) {
+                            j->capa = nova;
+                            salvar_capas(arq_capas, jogos, num_jogos);
+                            esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
+                            SDL_FreeSurface(previa);
+                            previa = montar_previa(sistema, j);
+                        }
                     }
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
@@ -1858,7 +1865,6 @@ int main(int argc, char **argv)
                 }
                 if (k == BTN_Y && anim == ANIM_NENHUMA && !vazio) {
                     jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
-                    capa_original = j->capa;
                     opcao_sel = OP_CAPA;
                     previa = montar_previa(sistema, j);
                     em_opcoes = true;

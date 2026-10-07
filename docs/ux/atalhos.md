@@ -66,9 +66,11 @@ O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 | Atalho | Ação |
 |---|---|
 | ↑ / ↓ | Capa / Apagar jogo |
-| ← / → | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`), com prévia no cartucho |
-| A | Na Capa: salva. Em Apagar: abre a confirmação |
-| B ou Y | Volta sem salvar |
+| ← / → ou A | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
+| A em Apagar jogo | Abre a confirmação |
+| B ou Y | Volta à biblioteca (a capa escolhida já está valendo) |
+
+O nome do jogo aparece em até 2 linhas sob o cartucho.
 
 Confirmação de apagar: ← / → liga "Saves também"; **A apaga** (botão em `COR_PERIGO`), B cancela. Apaga a ROM, a imagem da `Imgs`, a entrada nos recentes e, se pedido, os arquivos `<nome>.*` em `Saves/CurrentProfile/{saves,states}/<core>/`.
 
