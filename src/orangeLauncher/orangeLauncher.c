@@ -468,10 +468,19 @@ static void desenhar_abas(int sistema)
     texto(fonte_body, "L1", COR_TEXTO_DESABILITADO, ESPACO_4, BARRA_TOPO / 2, false);
     texto(fonte_body, "R1", COR_TEXTO_DESABILITADO, 640 - ESPACO_4 - largura_texto(fonte_body, "R1"), BARRA_TOPO / 2,
           false);
-    int x = 84;
+    // Abas centralizadas: soma a largura das visiveis (sistema sem jogos some)
+    int total = 0, visiveis = 0;
     for (int s = 0; s < NUM_SISTEMAS; s++) {
         if (tam_pilha[s] == 0)
-            continue; // sistema sem jogos some das abas
+            continue;
+        total += largura_texto(fonte_body, SISTEMAS[s].rotulo);
+        visiveis++;
+    }
+    total += (visiveis - 1) * ESPACO_8;
+    int x = (640 - total) / 2;
+    for (int s = 0; s < NUM_SISTEMAS; s++) {
+        if (tam_pilha[s] == 0)
+            continue;
         int w = largura_texto(fonte_body, SISTEMAS[s].rotulo);
         texto(fonte_body, SISTEMAS[s].rotulo, s == sistema ? COR_TEXTO : COR_TEXTO_SECUNDARIO, x, BARRA_TOPO / 2,
               false);
@@ -479,7 +488,7 @@ static void desenhar_abas(int sistema)
             SDL_Rect sub = {x - ESPACO_1, BARRA_TOPO - 4, w + ESPACO_2, 4};
             SDL_FillRect(screen, &sub, mapear(screen, SISTEMAS[s].cor));
         }
-        x += w + 36;
+        x += w + ESPACO_8;
     }
 }
 

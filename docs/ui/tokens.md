@@ -71,6 +71,7 @@ Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · 
 Grade da tela:
 - barra superior: 48 px (`space-12`); barra inferior: 44 px;
 - margem lateral: 16 px (`space-4`);
+- abas de sistema centralizadas na barra, 32 px (`space-8`) entre elas;
 - cartucho em foco centralizado na área livre; vizinhos a 32 px dele.
 
 ## Profundidade

@@ -106,13 +106,14 @@ def tela(sistema, jogos, foco, moldes, meta, f22, f33):
     d.rectangle([0, 46, 640, 47], fill=BORDA)
     d.text((16, 13), "L1", font=f22, fill=DIS)
     d.text((596, 13), "R1", font=f22, fill=DIS)
-    x = 84
+    total = sum(d.textlength(r, font=f22) for r, _ in SISTEMA.values()) + (len(SISTEMA) - 1) * 32
+    x = (640 - total) // 2  # abas centralizadas
     for chave, (rotulo, cor) in SISTEMA.items():
         w = d.textlength(rotulo, font=f22)
         d.text((x, 13), rotulo, font=f22, fill=TXT if chave == sistema else SEC)
         if chave == sistema:
             d.rectangle([x - 4, 44, x + w + 4, 47], fill=cor)
-        x += w + 36
+        x += w + 32
 
     centro_y = 200
     m = meta[sistema]

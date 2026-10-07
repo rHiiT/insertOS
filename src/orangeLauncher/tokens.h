@@ -40,6 +40,7 @@
 #define ESPACO_1 4
 #define ESPACO_2 8
 #define ESPACO_4 16
+#define ESPACO_8 32
 
 // borda: 2 px, um pixel da fonte em 22 px
 #define BORDA 2
