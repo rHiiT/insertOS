@@ -3,7 +3,8 @@
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
-CFLAGS += -Wall -Wextra
+CFLAGS += -Wall -Wextra -I$(QRCODEGEN)
+QRCODEGEN = ../../third-party/qrcodegen
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
 
 TARGET = orangeLauncher
@@ -12,9 +13,9 @@ FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 
 all: $(BUILD_DIR)/$(TARGET)
 
-$(BUILD_DIR)/$(TARGET): orangeLauncher.c tokens.h keymap.h simulador.h
+$(BUILD_DIR)/$(TARGET): orangeLauncher.c biblioteca.c biblioteca.h tokens.h keymap.h simulador.h $(QRCODEGEN)/qrcodegen.c
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ orangeLauncher.c $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ orangeLauncher.c biblioteca.c $(QRCODEGEN)/qrcodegen.c $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
 res:

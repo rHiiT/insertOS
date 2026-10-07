@@ -38,6 +38,8 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
 
+Com a biblioteca vazia, **A** abre Conectar celular e **X** os Ajustes.
+
 Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screenshot sem trocar de sistema.
 
 ## Nos Ajustes (X)
@@ -46,9 +48,18 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
 | ← / → ou A | Altera o valor do item (ex.: Tema Escuro ↔ Claro, aplicado na hora) |
+| A ou → em Conectar celular | Abre a tela Conectar celular |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro). Guardado no arquivo de estado do launcher.
+Itens hoje: **Tema** (escuro, padrão, ou claro; guardado no arquivo de estado do launcher) e **Conectar celular**.
+
+## Em Conectar celular
+
+| Atalho | Ação |
+|---|---|
+| B | Fecha: desliga o Wi-Fi e volta (relê a biblioteca se o celular mudou algo) |
+
+O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 
 ## Nas Opções do jogo (Y)
 

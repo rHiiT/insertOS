@@ -11,6 +11,8 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 | Caminho | O que é |
 |---|---|
 | `src/orangeLauncher/` | Launcher novo (C + SDL 1.2), que substitui o `MainUI` |
+| `src/orangeServidor/` | Servidor da tela "Conectar celular": página para o celular enviar jogos, trocar capas e gerenciar saves |
+| `tools/simulador/` | Simulador de mesa: o launcher no PC, para testes de UX e UI |
 | `docs/ux/` | Planejamento de UX: personas, fluxo, wireframes, decisões |
 | `docs/ui/` | Sistema visual: tokens, mockups |
 | `static/build/.tmp_update/res/fonts/` | Fonte Departure Mono (SIL OFL) |
@@ -37,6 +39,7 @@ O OrangeOS é um **derivado do [Onion OS](https://github.com/OnionUI/Onion)**, c
 - Componentes de terceiros mantêm as próprias licenças (ver `third-party/` e `lib/`).
 - Fonte [Departure Mono](https://departuremono.com) de Helena Zhang, sob a SIL Open Font License 1.1 (ver `static/build/.tmp_update/res/fonts/DepartureMono-OFL.txt`).
 - Ícones do [Lucide](https://lucide.dev), sob a licença ISC (ver `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`).
+- Servidor HTTP [CivetWeb](https://github.com/civetweb/civetweb) 1.16 e gerador de QR code [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) 1.8.0 de Project Nayuki, ambos sob a licença MIT (ver `third-party/civetweb/` e `third-party/qrcodegen/`; as licenças vão para o cartão em `.tmp_update/res/licencas/`).
 - A ideia de biblioteca como mídia física se inspira no frontend [Socket](https://retrododo.com/socket-is-a-upcoming-emulator-front-end-that-priortises-cartridge-art/), de Depmots. Nenhum asset do Socket é usado.
 
 O OrangeOS não é afiliado ao Onion, à Miyoo nem à Nintendo.

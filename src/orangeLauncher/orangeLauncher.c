@@ -14,60 +14,28 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <math.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <SDL/SDL.h>
 #include <SDL/SDL_image.h>
 #include <SDL/SDL_ttf.h>
 
+#include "biblioteca.h"
 #include "keymap.h"
+#include "qrcodegen.h"
 #include "simulador.h"
 #include "tokens.h"
 
-#define MAX_JOGOS 2048
-#define MAX_CAMINHO 512
-#define MAX_NOME 128
 #define JANELA_CACHE 7 // foco, 2 vizinhos visiveis e 2 de folga de cada lado
-
-typedef enum { SIS_GB,
-               SIS_GBC,
-               SIS_GBA,
-               SIS_PICO8,
-               NUM_SISTEMAS } sistema_t;
-
-typedef struct {
-    const char *chave;
-    const char *rotulo;
-    const char *emu; // pasta do emulador no SD do Onion
-    Uint32 cor;
-} sistema_info_t;
-
-static const sistema_info_t SISTEMAS[NUM_SISTEMAS] = {
-    {"gb", "GB", "GB", COR_SYS_GB},
-    {"gbc", "GBC", "GBC", COR_SYS_GBC},
-    {"gba", "GBA", "GBA", COR_SYS_GBA},
-    {"pico8", "PICO-8", "PICO", COR_SYS_PICO8},
-};
-
-// De onde vem a imagem do label (ver "capas").
-typedef enum { CAPA_AUTO,
-               CAPA_GERADA,
-               CAPA_JOGO,
-               CAPA_CARTAO,
-               NUM_CAPAS } capa_t;
-
-typedef struct {
-    char caminho[MAX_CAMINHO];
-    char nome[MAX_NOME];
-    sistema_t sistema;
-    capa_t capa; // escolha de quem usa; AUTO por padrao
-} jogo_t;
 
 typedef struct {
     SDL_Surface *foco, *foco_sombra, *vizinho;
@@ -202,80 +170,7 @@ static int quebrar(TTF_Font *f, const char *s, int w, char linhas[][MAX_NOME], i
     return n + 1;
 }
 
-// -------------------------------------------------------------------- scan
-
-static int sistema_por_extensao(const char *nome)
-{
-    size_t n = strlen(nome);
-    // `.p8.png` e extensao dupla: `.png` sozinho nao e jogo
-    if (n > 7 && strcasecmp(nome + n - 7, ".p8.png") == 0)
-        return SIS_PICO8;
-    const char *ext = strrchr(nome, '.');
-    if (!ext)
-        return -1;
-    if (strcasecmp(ext, ".gb") == 0)
-        return SIS_GB;
-    if (strcasecmp(ext, ".gbc") == 0)
-        return SIS_GBC;
-    if (strcasecmp(ext, ".gba") == 0)
-        return SIS_GBA;
-    if (strcasecmp(ext, ".p8") == 0)
-        return SIS_PICO8;
-    return -1;
-}
-
-// Nome limpo provisorio: sem extensao, sem tags "(USA)" / "[!]", "_" vira espaco.
-// A versao final deve usar o libgamename do Onion.
-static void nome_limpo(const char *arquivo, char *saida)
-{
-    snprintf(saida, MAX_NOME, "%.*s", MAX_NOME - 1, arquivo); // nome longo e cortado de proposito
-    char *p = strstr(saida, ".p8.png");
-    if (!p)
-        p = strrchr(saida, '.');
-    if (p)
-        *p = '\0';
-    for (char *c = saida; *c; c++) {
-        if (*c == '(' || *c == '[') {
-            *c = '\0';
-            break;
-        }
-        if (*c == '_')
-            *c = ' ';
-    }
-    size_t n = strlen(saida);
-    while (n > 0 && isspace((unsigned char)saida[n - 1]))
-        saida[--n] = '\0';
-}
-
-static void escanear(const char *pasta, int profundidade)
-{
-    DIR *d = opendir(pasta);
-    if (!d)
-        return;
-    struct dirent *e;
-    while ((e = readdir(d)) && num_jogos < MAX_JOGOS) {
-        if (e->d_name[0] == '.')
-            continue;
-        char caminho[MAX_CAMINHO];
-        snprintf(caminho, sizeof(caminho), "%s/%s", pasta, e->d_name);
-        struct stat st;
-        if (stat(caminho, &st) != 0)
-            continue;
-        if (S_ISDIR(st.st_mode)) {
-            if (profundidade > 0)
-                escanear(caminho, profundidade - 1);
-            continue;
-        }
-        int s = sistema_por_extensao(e->d_name);
-        if (s < 0)
-            continue;
-        jogo_t *j = &jogos[num_jogos++];
-        snprintf(j->caminho, sizeof(j->caminho), "%s", caminho);
-        nome_limpo(e->d_name, j->nome);
-        j->sistema = s;
-    }
-    closedir(d);
-}
+// --------------------------------------------------------------- pilhas
 
 static int comparar_nome(const void *a, const void *b)
 {
@@ -404,9 +299,6 @@ static void tingir_degrade(SDL_Surface *s, Uint32 rgb, lado_t lado)
 // O label do cartucho pode vir de tres fontes. AUTO usa a melhor disponivel:
 // a do proprio jogo (so PICO-8), a imagem do cartao (pasta Imgs, como o
 // scraper do Onion grava) e, sem nenhuma, o label gerado.
-
-static const char *CAPA_CHAVE[NUM_CAPAS] = {"auto", "gerada", "jogo", "cartao"};
-static const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Gerada", "Do jogo", "Do cartão"};
 
 // Paleta do PICO-8: 16 cores + 16 da paleta estendida ("secreta", 128-143),
 // que o .p8 grava como 'g'-'v' na secao __label__.
@@ -540,28 +432,6 @@ static SDL_Surface *label_do_jogo(const jogo_t *j)
     return s;
 }
 
-// Imagem do cartao: <pasta da ROM>/Imgs/<nome do arquivo sem extensao>.png
-static void caminho_imagem(const jogo_t *j, char *saida, size_t n)
-{
-    const char *barra = strrchr(j->caminho, '/');
-    const char *base = barra ? barra + 1 : j->caminho;
-    int pasta = barra ? (int)(barra - j->caminho) : 0;
-    char nome[MAX_CAMINHO];
-    snprintf(nome, sizeof(nome), "%s", base);
-    char *ext = strstr(nome, ".p8.png");
-    if (!ext)
-        ext = strrchr(nome, '.');
-    if (ext)
-        *ext = '\0';
-    snprintf(saida, n, "%.*s/Imgs/%s.png", pasta, j->caminho, nome);
-}
-
-static bool existe(const char *caminho)
-{
-    struct stat st;
-    return stat(caminho, &st) == 0 && S_ISREG(st.st_mode);
-}
-
 static bool capa_disponivel(const jogo_t *j, capa_t c)
 {
     char img[MAX_CAMINHO * 2];
@@ -576,7 +446,7 @@ static bool capa_disponivel(const jogo_t *j, capa_t c)
         return s != NULL;
     }
     case CAPA_CARTAO:
-        caminho_imagem(j, img, sizeof(img));
+        caminho_imagem(j->caminho, img, sizeof(img));
         return existe(img);
     default:
         return false;
@@ -593,7 +463,7 @@ static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
             return s;
     }
     if (c == CAPA_CARTAO || c == CAPA_AUTO) {
-        caminho_imagem(j, img, sizeof(img));
+        caminho_imagem(j->caminho, img, sizeof(img));
         if (existe(img))
             return IMG_Load(img);
     }
@@ -758,6 +628,9 @@ typedef enum {
     IC_BATERIA_BAIXA,
     IC_BATERIA_ALERTA,
     IC_PASTA,
+    IC_CELULAR,
+    IC_WIFI,
+    IC_CONECTADO,
     NUM_ICONES
 } icone_t;
 
@@ -769,6 +642,9 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/battery-low-24.png",
     "icones/battery-warning-24.png",
     "icones/folder-open-48.png",
+    "icones/smartphone-24.png",
+    "icones/wifi-24.png",
+    "icones/circle-check-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -1074,15 +950,17 @@ static void desenhar_vazio(void)
     desenhar_fundo();
     desenhar_topo(NULL, false);
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
-    texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 230, true);
-    texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 260, true);
-    desenhar_acoes("X", "Ajustes", 0, NULL, NULL);
+    texto(fonte_body, "Nenhum jogo no cartão.", COR_TEXTO, 320, 230, true);
+    texto(fonte_body, "Envie pelo celular ou copie", COR_TEXTO_SECUNDARIO, 320, 270, true);
+    texto(fonte_body, "para a pasta Roms do cartão.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+    desenhar_acoes("X", "Ajustes", 0, "A", "Conectar celular");
 }
 
-// Ajustes: lista de itens com valor; por enquanto so o tema.
+// Ajustes: lista de itens. O tema troca na hora; Conectar celular abre a tela.
 typedef enum { AJ_TEMA,
+               AJ_CONECTAR,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema"};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Conectar celular"};
 
 static void desenhar_ajustes(int selecionado)
 {
@@ -1095,14 +973,19 @@ static void desenhar_ajustes(int selecionado)
         if (i == selecionado)
             retangulo_cortado(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA, COR_DESTAQUE);
         int x = MARGEM + PILULA_PADDING;
-        desenhar_icone(tema == &TEMA_ESCURO ? IC_LUA : IC_SOL, x + 12, cy, COR_TEXTO);
+        icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : tema == &TEMA_ESCURO ? IC_LUA
+                                                                          : IC_SOL;
+        desenhar_icone(ic, x + 12, cy, COR_TEXTO);
         texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x + 24 + ESPACO_2, cy, false);
         char valor[64];
-        snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        if (i == AJ_CONECTAR)
+            snprintf(valor, sizeof(valor), ">");
+        else
+            snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
     }
-    desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
+    desenhar_acoes("A", selecionado == AJ_CONECTAR ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
 }
 
 static void apresentar(void)
@@ -1115,58 +998,6 @@ static void apresentar(void)
 }
 
 // --------------------------------------------------------------- recentes
-
-// Escreve `s` como string JSON (com aspas) em `out`, de tamanho `n`.
-static void json_string(char *out, size_t n, const char *s)
-{
-    size_t k = 0;
-    out[k++] = '"';
-    for (; *s && k + 8 < n; s++) {
-        unsigned char c = (unsigned char)*s;
-        if (c == '"' || c == '\\') {
-            out[k++] = '\\';
-            out[k++] = c;
-        }
-        else if (c < 0x20)
-            k += snprintf(out + k, n - k, "\\u%04x", c);
-        else
-            out[k++] = c;
-    }
-    out[k++] = '"';
-    out[k] = '\0';
-}
-
-// A lista do Onion tem um JSON por linha, o mais recente primeiro
-// (remove_last_recent_entry.sh apaga a linha 1). Grava num temporario e
-// renomeia, para nao deixar a lista pela metade se a energia cair.
-static void registrar_recente(const char *arquivo, const char *nome, const char *rom, const char *launch)
-{
-    if (!arquivo)
-        return;
-    char tmp[MAX_CAMINHO + 8];
-    snprintf(tmp, sizeof(tmp), "%s.tmp", arquivo);
-    FILE *out = fopen(tmp, "w");
-    if (!out)
-        return;
-    // `j_rom` tambem e a agulha da deduplicacao: escapado como na linha e
-    // entre aspas, para "Tetris.gb" nao casar com "Tetris.gbc".
-    char j_nome[MAX_NOME * 2 + 8], j_rom[MAX_CAMINHO * 2 + 8], j_launch[MAX_CAMINHO * 2 + 8];
-    json_string(j_nome, sizeof(j_nome), nome);
-    json_string(j_rom, sizeof(j_rom), rom);
-    json_string(j_launch, sizeof(j_launch), launch);
-    fprintf(out, "{\"label\":%s,\"rompath\":%s,\"imgpath\":\"\",\"launch\":%s,\"type\":5}\n", j_nome, j_rom, j_launch);
-    const char *agulha = j_rom;
-    FILE *in = fopen(arquivo, "r");
-    if (in) {
-        char linha[MAX_CAMINHO * 4];
-        while (fgets(linha, sizeof(linha), in))
-            if (!strstr(linha, agulha)) // o jogo sobe para o topo em vez de duplicar
-                fputs(linha, out);
-        fclose(in);
-    }
-    fclose(out);
-    rename(tmp, arquivo);
-}
 
 // Acorda o launcher na virada de cada minuto: parado ele dorme em
 // SDL_WaitEvent, e sem isso o relogio (e a bateria) congelariam na tela.
@@ -1183,40 +1014,6 @@ static Uint32 tique_do_relogio(Uint32 intervalo, void *param)
 }
 
 // ------------------------------------------------------- opcoes do jogo (Y)
-
-// Escolha de capa por jogo: "<caminho da ROM>\t<auto|gerada|jogo|cartao>".
-// So guarda o que difere de AUTO.
-static void carregar_capas(const char *arquivo)
-{
-    FILE *f = arquivo ? fopen(arquivo, "r") : NULL;
-    if (!f)
-        return;
-    char linha[MAX_CAMINHO + 32];
-    while (fgets(linha, sizeof(linha), f)) {
-        linha[strcspn(linha, "\n")] = '\0';
-        char *tab = strrchr(linha, '\t');
-        if (!tab)
-            continue;
-        *tab = '\0';
-        for (int i = 0; i < num_jogos; i++)
-            if (strcmp(jogos[i].caminho, linha) == 0)
-                for (int c = 0; c < NUM_CAPAS; c++)
-                    if (strcmp(CAPA_CHAVE[c], tab + 1) == 0)
-                        jogos[i].capa = c;
-    }
-    fclose(f);
-}
-
-static void salvar_capas(const char *arquivo)
-{
-    FILE *f = arquivo ? fopen(arquivo, "w") : NULL;
-    if (!f)
-        return;
-    for (int i = 0; i < num_jogos; i++)
-        if (jogos[i].capa != CAPA_AUTO)
-            fprintf(f, "%s\t%s\n", jogos[i].caminho, CAPA_CHAVE[jogos[i].capa]);
-    fclose(f);
-}
 
 static void esvaziar_cache(void)
 {
@@ -1236,89 +1033,11 @@ static capa_t proxima_capa(const jogo_t *j, capa_t atual, int dir)
     return atual;
 }
 
-// Tira a ROM da lista de recentes do Onion (mesmo formato de registrar_recente).
-static void remover_recente(const char *arquivo, const char *rom)
-{
-    if (!arquivo)
-        return;
-    char agulha[MAX_CAMINHO * 2 + 8], tmp[MAX_CAMINHO + 8], linha[MAX_CAMINHO * 4];
-    json_string(agulha, sizeof(agulha), rom);
-    snprintf(tmp, sizeof(tmp), "%s.tmp", arquivo);
-    FILE *in = fopen(arquivo, "r");
-    if (!in)
-        return;
-    FILE *out = fopen(tmp, "w");
-    if (!out) {
-        fclose(in);
-        return;
-    }
-    while (fgets(linha, sizeof(linha), in))
-        if (!strstr(linha, agulha))
-            fputs(linha, out);
-    fclose(in);
-    fclose(out);
-    rename(tmp, arquivo);
-}
-
-// Saves e estados do RetroArch: <pasta>/{saves,states}/<core>/<nome>.<ext>
-// (Onion separa por core). Apaga os arquivos que comecam por "<nome>.".
-// Limite herdado do RA: jogos com o mesmo nome no mesmo core (Tetris.gb e
-// Tetris.gbc, ambos no Gambatte) ja dividem o mesmo save.
-static void apagar_saves(const jogo_t *j)
-{
-    const char *base_saves = getenv("ORANGE_SAVES");
-    if (!base_saves)
-        base_saves = "/mnt/SDCARD/Saves/CurrentProfile";
-    const char *barra = strrchr(j->caminho, '/');
-    char prefixo[MAX_CAMINHO];
-    snprintf(prefixo, sizeof(prefixo), "%s", barra ? barra + 1 : j->caminho);
-    char *ext = strstr(prefixo, ".p8.png");
-    if (!ext)
-        ext = strrchr(prefixo, '.');
-    if (ext)
-        ext[1] = '\0'; // mantem o ponto: "Tetris." nao casa com "Tetris DX."
-    size_t n = strlen(prefixo);
-
-    const char *tipos[] = {"saves", "states"};
-    for (int t = 0; t < 2; t++) {
-        char pasta[MAX_CAMINHO];
-        snprintf(pasta, sizeof(pasta), "%s/%s", base_saves, tipos[t]);
-        DIR *d = opendir(pasta);
-        if (!d)
-            continue;
-        struct dirent *core;
-        while ((core = readdir(d))) {
-            if (core->d_name[0] == '.')
-                continue;
-            char sub[MAX_CAMINHO * 2];
-            snprintf(sub, sizeof(sub), "%s/%s", pasta, core->d_name);
-            DIR *ds = opendir(sub);
-            if (!ds)
-                continue;
-            struct dirent *e;
-            while ((e = readdir(ds)))
-                if (strncmp(e->d_name, prefixo, n) == 0) {
-                    char alvo[MAX_CAMINHO * 3];
-                    snprintf(alvo, sizeof(alvo), "%s/%s", sub, e->d_name);
-                    remove(alvo);
-                }
-            closedir(ds);
-        }
-        closedir(d);
-    }
-}
-
 // Apaga o jogo do cartao (ROM, imagem da Imgs, recentes e, se pedido, saves)
 // e refaz as pilhas. O foco fica na mesma posicao: o proximo jogo assume.
 static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const char *arq_capas)
 {
-    char img[MAX_CAMINHO * 2];
-    caminho_imagem(&jogos[idx], img, sizeof(img));
-    remove(jogos[idx].caminho);
-    remove(img);
-    if (com_saves)
-        apagar_saves(&jogos[idx]);
-    remover_recente(arq_recentes, jogos[idx].caminho);
+    apagar_arquivos_do_jogo(jogos[idx].caminho, com_saves, arq_recentes);
 
     memmove(&jogos[idx], &jogos[idx + 1], (num_jogos - idx - 1) * sizeof(jogo_t));
     num_jogos--;
@@ -1329,7 +1048,7 @@ static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const
         if (foco_pilha[s] >= tam_pilha[s])
             foco_pilha[s] = tam_pilha[s] > 0 ? tam_pilha[s] - 1 : 0;
     esvaziar_cache();
-    salvar_capas(arq_capas);
+    salvar_capas(arq_capas, jogos, num_jogos);
 }
 
 // Cartucho em foco com a capa atual do jogo, para a previa das Opcoes.
@@ -1406,6 +1125,262 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
     desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Cancelar");
 }
 
+// ------------------------------------------------- conectar celular
+//
+// A tela so mostra o que dois processos escrevem em arquivos chave=valor:
+// o orange_conectar.sh (rede: etapa, modo, rede, senha, url) e o
+// orangeServidor que ele sobe (pin, celulares, seq, evento). O launcher le os
+// dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
+// manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
+
+#define CONECTAR_STATUS_REDE "/tmp/orange_conectar"
+#define CONECTAR_STATUS_SERVIDOR "/tmp/orange_servidor"
+#define CONECTAR_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/orange_conectar.sh"
+#define CONECTAR_ESPERA_FIM 5000 // ms para o script desligar a rede antes do SIGKILL
+
+static pid_t conectar_pid = -1;
+static SDL_TimerID conectar_timer;
+static char conectar_rede[512], conectar_servidor[512]; // ultima leitura de cada arquivo
+
+static void ler_arquivo(const char *arquivo, char *saida, size_t n)
+{
+    FILE *f = fopen(arquivo, "r");
+    size_t k = f ? fread(saida, 1, n - 1, f) : 0;
+    saida[k] = '\0';
+    if (f)
+        fclose(f);
+}
+
+// Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
+static void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
+{
+    size_t k = strlen(chave);
+    *saida = '\0';
+    for (const char *p = texto; p && *p;) {
+        if (strncmp(p, chave, k) == 0 && p[k] == '=') {
+            const char *v = p + k + 1;
+            snprintf(saida, n, "%.*s", (int)strcspn(v, "\n"), v);
+            return;
+        }
+        p = strchr(p, '\n');
+        if (p)
+            p++;
+    }
+}
+
+static Uint32 tique_conectar(Uint32 intervalo, void *param)
+{
+    (void)param;
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = SDL_USEREVENT;
+    SDL_PushEvent(&e);
+    return intervalo;
+}
+
+static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
+{
+    const char *script = getenv("ORANGE_CONECTAR");
+    if (!script)
+        script = CONECTAR_SCRIPT;
+    remove(CONECTAR_STATUS_REDE);
+    remove(CONECTAR_STATUS_SERVIDOR);
+    conectar_rede[0] = conectar_servidor[0] = '\0';
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == 0) {
+        setpgid(0, 0); // grupo proprio: no pior caso o launcher encerra tudo junto
+        execl("/bin/sh", "sh", script, CONECTAR_STATUS_REDE, CONECTAR_STATUS_SERVIDOR, arq_estado ? arq_estado : "",
+              arq_recentes ? arq_recentes : "", (char *)NULL);
+        _exit(127);
+    }
+    conectar_pid = pid;
+    if (pid < 0)
+        snprintf(conectar_rede, sizeof(conectar_rede), "etapa=erro\nerro=Não deu para ligar o Wi-Fi.\n");
+    conectar_timer = SDL_AddTimer(CONECTAR_LEITURA, tique_conectar, NULL);
+}
+
+// Rele os arquivos de status. Se o script morreu sem avisar, vira erro.
+static void conectar_atualizar(void)
+{
+    if (conectar_pid > 0 && waitpid(conectar_pid, NULL, WNOHANG) == conectar_pid) {
+        conectar_pid = -1;
+        snprintf(conectar_rede, sizeof(conectar_rede), "etapa=erro\nerro=A conexão parou.\n");
+        conectar_servidor[0] = '\0';
+        return;
+    }
+    if (conectar_pid < 0)
+        return;
+    ler_arquivo(CONECTAR_STATUS_REDE, conectar_rede, sizeof(conectar_rede));
+    ler_arquivo(CONECTAR_STATUS_SERVIDOR, conectar_servidor, sizeof(conectar_servidor));
+}
+
+// Fecha a tela: o script desliga servidor e rede. Devolve true se o celular
+// mudou a biblioteca (o launcher reescaneia).
+static bool conectar_fechar(void)
+{
+    char seq[16];
+    valor_kv(conectar_servidor, "seq", seq, sizeof(seq));
+    if (conectar_timer) {
+        SDL_RemoveTimer(conectar_timer);
+        conectar_timer = NULL;
+    }
+    if (conectar_pid > 0) {
+        kill(conectar_pid, SIGTERM);
+        Uint32 limite = SDL_GetTicks() + CONECTAR_ESPERA_FIM;
+        while (waitpid(conectar_pid, NULL, WNOHANG) == 0 && SDL_GetTicks() < limite)
+            SDL_Delay(50);
+        // o que sobrou do grupo (script travado, servidor orfao)
+        kill(-conectar_pid, SIGKILL);
+        waitpid(conectar_pid, NULL, WNOHANG);
+    }
+    conectar_pid = -1;
+    return atoi(seq) > 0;
+}
+
+// Codigo QR escuro sobre claro em qualquer tema (leitores de QR esperam
+// assim), num quadrado de ate `lado_max` px com `cx` no centro e topo em `y`.
+static void desenhar_qr(const char *conteudo, int cx, int y, int lado_max)
+{
+    static uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(10)], tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(10)];
+    if (!qrcodegen_encodeText(conteudo, tmp, qr, qrcodegen_Ecc_LOW, 1, 10, qrcodegen_Mask_AUTO, true))
+        return;
+    int n = qrcodegen_getSize(qr), margem = QR_MARGEM;
+    int escala = lado_max / (n + 2 * margem);
+    int lado = (n + 2 * margem) * escala, x0 = cx - lado / 2;
+    retangulo_cortado(x0, y, lado, lado, BRANCO);
+    Uint32 escuro = mapear(screen, ZINC_950);
+    for (int my = 0; my < n; my++)
+        for (int mx = 0; mx < n; mx++)
+            if (qrcodegen_getModule(qr, mx, my)) {
+                SDL_Rect r = {x0 + (mx + margem) * escala, y + (my + margem) * escala, escala, escala};
+                SDL_FillRect(screen, &r, escuro);
+            }
+}
+
+// Texto numa linha so, cortado com "…" se passar de `w`.
+static void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, bool centralizado)
+{
+    char linha[MAX_NOME * 2];
+    snprintf(linha, sizeof(linha), "%s", s);
+    size_t n = strlen(linha);
+    if (largura_texto(f, linha) > w) {
+        while (n > 0 && largura_texto(f, linha) + largura_texto(f, "…") > w) {
+            linha[--n] = '\0';
+            while (n > 0 && ((unsigned char)linha[n - 1] & 0xC0) == 0x80) // nao corta no meio de um caractere
+                linha[--n] = '\0';
+            if (n > 0 && (unsigned char)linha[n - 1] >= 0xC0)
+                linha[--n] = '\0';
+        }
+        strncat(linha, "…", sizeof(linha) - n - 1);
+    }
+    texto(f, linha, cor, x, y, centralizado);
+}
+
+static void desenhar_conectar(void)
+{
+    char etapa[16], modo[16], rede[64], senha[64], url[96], erro[128], pin[8], celulares[8], evento[256];
+    valor_kv(conectar_rede, "etapa", etapa, sizeof(etapa));
+    valor_kv(conectar_rede, "modo", modo, sizeof(modo));
+    valor_kv(conectar_rede, "rede", rede, sizeof(rede));
+    valor_kv(conectar_rede, "senha", senha, sizeof(senha));
+    valor_kv(conectar_rede, "url", url, sizeof(url));
+    valor_kv(conectar_rede, "erro", erro, sizeof(erro));
+    valor_kv(conectar_servidor, "pin", pin, sizeof(pin));
+    valor_kv(conectar_servidor, "celulares", celulares, sizeof(celulares));
+    valor_kv(conectar_servidor, "evento", evento, sizeof(evento));
+
+    desenhar_fundo();
+    desenhar_topo("Conectar celular", false);
+
+    if (strcmp(etapa, "erro") == 0) {
+        desenhar_icone(IC_WIFI, 320, 170, COR_PERIGO);
+        texto(fonte_body, erro, COR_TEXTO, 320, 230, true);
+        texto(fonte_body, "Feche e tente de novo.", COR_TEXTO_SECUNDARIO, 320, 270, true);
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+        return;
+    }
+    if (strcmp(etapa, "pronto") != 0 || !pin[0]) {
+        // reticencias andando: a tela nao parece travada enquanto a rede sobe
+        char msg[64];
+        int pontos = SDL_GetTicks() / 400 % 4;
+        snprintf(msg, sizeof(msg), "%s%.*s", strcmp(modo, "hotspot") == 0 ? "Criando a rede do console" : "Ligando o Wi-Fi",
+                 pontos, "...");
+        desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
+        int w = largura_texto(fonte_body, strcmp(modo, "hotspot") == 0 ? "Criando a rede do console..." : "Ligando o Wi-Fi...");
+        texto(fonte_body, msg, COR_TEXTO, 320 - w / 2, 230, false);
+        desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+        return;
+    }
+
+    char endereco[160], host[96], linha[96];
+    snprintf(endereco, sizeof(endereco), "%s/?pin=%s", url, pin);
+    snprintf(host, sizeof(host), "%s", strncmp(url, "http://", 7) == 0 ? url + 7 : url);
+    int col_w = 320 - 2 * MARGEM;
+
+    if (strcmp(modo, "hotspot") == 0) {
+        // Dois passos lado a lado: entrar na rede do console e abrir a pagina
+        char wifi[160];
+        snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
+        texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
+        desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+        texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
+        snprintf(linha, sizeof(linha), "Senha %s", senha);
+        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
+
+        texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
+        desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+        texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
+        snprintf(linha, sizeof(linha), "PIN %s", pin);
+        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
+    }
+    else {
+        // Rede de casa: o celular ja esta nela, basta abrir a pagina
+        texto(fonte_body, "Abra a página", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
+        desenhar_qr(endereco, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+        int x = 320 + ESPACO_4, y = CONECTAR_QR_Y + 12;
+        texto(fonte_body, "Rede", COR_TEXTO_SECUNDARIO, x, y, false);
+        texto_cortado(fonte_body, rede[0] ? rede : "Wi-Fi de casa", COR_TEXTO, x, y + 28, col_w - ESPACO_4, false);
+        texto(fonte_body, "Endereço", COR_TEXTO_SECUNDARIO, x, y + 72, false);
+        texto_cortado(fonte_body, host, COR_TEXTO, x, y + 100, col_w - ESPACO_4, false);
+        texto(fonte_body, "PIN", COR_TEXTO_SECUNDARIO, x, y + 144, false);
+        texto(fonte_display, pin, COR_TEXTO, x, y + 188, false);
+    }
+
+    // Retorno do que o celular fez; antes da primeira conexao, a dica
+    if (atoi(celulares) > 0 && evento[0]) {
+        int w = largura_texto(fonte_body, evento);
+        if (w > 640 - 2 * MARGEM - 24 - ESPACO_2)
+            w = 640 - 2 * MARGEM - 24 - ESPACO_2;
+        int x = 320 - (w + 24 + ESPACO_2) / 2;
+        desenhar_icone(IC_CONECTADO, x + 12, CONECTAR_EVENTO_CY, COR_SUCESSO);
+        texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, CONECTAR_EVENTO_CY, w, false);
+    }
+    else
+        texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
+              true);
+    desenhar_acoes("B", "Fechar", 0, NULL, NULL);
+}
+
+// Le de novo a pasta de ROMs depois do celular mexer nela, mantendo o foco
+// de cada sistema no mesmo jogo quando ele ainda existe.
+static void recarregar_biblioteca(const char *roms, const char *arq_capas)
+{
+    static char foco[NUM_SISTEMAS][MAX_CAMINHO];
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        snprintf(foco[s], MAX_CAMINHO, "%s", tam_pilha[s] ? jogos[pilha[s][foco_pilha[s]]].caminho : "");
+    num_jogos = escanear(roms, 2, jogos, 0, MAX_JOGOS);
+    carregar_capas(arq_capas, jogos, num_jogos);
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        tam_pilha[s] = foco_pilha[s] = 0;
+    montar_pilhas();
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        for (int k = 0; k < tam_pilha[s]; k++)
+            if (strcmp(jogos[pilha[s][k]].caminho, foco[s]) == 0)
+                foco_pilha[s] = k;
+    esvaziar_cache();
+}
+
 // -------------------------------------------------------------------- main
 
 typedef enum { ANIM_NENHUMA,
@@ -1415,7 +1390,7 @@ typedef enum { ANIM_NENHUMA,
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
-// animacao terminar; ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
+// animacao terminar; 'w' espera 500 ms (tela Conectar celular); ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
     switch (c) {
@@ -1490,7 +1465,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < JANELA_CACHE; i++)
             cache[s][i].indice = -1;
 
-    escanear(argv[1], 2);
+    num_jogos = escanear(argv[1], 2, jogos, 0, MAX_JOGOS);
     montar_pilhas();
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
@@ -1498,7 +1473,7 @@ int main(int argc, char **argv)
     time_t agora = time(NULL);
     SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
 
-    carregar_capas(arq_capas);
+    carregar_capas(arq_capas, jogos, num_jogos);
     int sistema = carregar_estado(arq_estado);
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
@@ -1520,6 +1495,8 @@ int main(int argc, char **argv)
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
+    // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
+    bool em_conectar = false;
     // Y abre as Opcoes do jogo em foco; a capa muda ao vivo na previa e so
     // e gravada no A. Apagar passa por uma confirmacao.
     bool em_opcoes = false, confirmando = false, com_saves = false;
@@ -1539,7 +1516,12 @@ int main(int argc, char **argv)
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
             char c = *roteiro++;
-            e.type = c == 'm' ? SDL_KEYUP : SDL_KEYDOWN;
+            if (c == 'w') {
+                SDL_Delay(500);
+                c = 0; // evento vazio: so redesenha
+            }
+            e.type = c == 'm' ? SDL_KEYUP : c ? SDL_KEYDOWN
+                                              : SDL_USEREVENT;
             e.key.keysym.sym = c == 'M' || c == 'm' ? BTN_MENU : tecla_roteiro(c);
             SDL_PushEvent(&e);
         }
@@ -1568,6 +1550,24 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (em_conectar) {
+                    if (k == BTN_B) {
+                        // Desligar a rede leva um instante: a tela avisa antes
+                        desenhar_fundo();
+                        desenhar_topo("Conectar celular", false);
+                        texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
+                        apresentar();
+                        if (conectar_fechar()) {
+                            recarregar_biblioteca(argv[1], arq_capas);
+                            vazio = num_jogos == 0;
+                            if (!vazio && tam_pilha[sistema] == 0)
+                                sistema = proximo_sistema(sistema, 1);
+                            pos = foco_pilha[sistema];
+                        }
+                        em_conectar = false;
+                    }
+                    continue;
+                }
                 if (em_ajustes) {
                     if (k == BTN_B || k == BTN_X)
                         em_ajustes = false;
@@ -1577,6 +1577,10 @@ int main(int argc, char **argv)
                         ajuste_sel++;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
+                        conectar_abrir(arq_estado, arq_recentes);
+                        em_conectar = true;
+                    }
                     continue;
                 }
                 if (em_opcoes) {
@@ -1612,7 +1616,7 @@ int main(int argc, char **argv)
                         previa = montar_previa(sistema, j);
                     }
                     else if (k == BTN_A && opcao_sel == OP_CAPA) {
-                        salvar_capas(arq_capas);
+                        salvar_capas(arq_capas, jogos, num_jogos);
                         esvaziar_cache();
                         fechar = true;
                     }
@@ -1640,8 +1644,13 @@ int main(int argc, char **argv)
                     ajuste_sel = 0;
                     continue;
                 }
-                if (vazio)
+                if (vazio) {
+                    if (k == BTN_A) {
+                        conectar_abrir(arq_estado, arq_recentes);
+                        em_conectar = true;
+                    }
                     continue;
+                }
                 if (anim == ANIM_INSERIR) {
                     if (k == BTN_B) { // cancela
                         anim = ANIM_NENHUMA;
@@ -1707,7 +1716,11 @@ int main(int argc, char **argv)
         if (prog > 1)
             prog = 1;
 
-        if (em_ajustes) {
+        if (em_conectar) {
+            conectar_atualizar();
+            desenhar_conectar();
+        }
+        else if (em_ajustes) {
             desenhar_ajustes(ajuste_sel);
         }
         else if (em_opcoes && confirmando) {
@@ -1784,6 +1797,10 @@ int main(int argc, char **argv)
         if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN) && ms < 16)
             SDL_Delay(16 - ms);
     }
+
+    // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
+    if (em_conectar)
+        conectar_fechar();
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);

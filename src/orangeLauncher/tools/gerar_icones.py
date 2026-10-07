@@ -35,6 +35,9 @@ ICONES = {
     "battery-low": [24],
     "battery-warning": [24],
     "folder-open": [48],
+    "smartphone": [24],
+    "wifi": [24],
+    "circle-check": [24],
 }
 
 

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>OrangeOS</title>
+<style>
+/* Mesmos tokens do launcher (docs/ui/tokens.md): zinc, escuro por padrao,
+   claro espelhado. Departure Mono servida pelo proprio console. */
+@font-face { font-family: "Departure Mono"; src: url("/fonte.otf") format("opentype"); font-display: swap; }
+:root {
+  --fundo: #09090b; --superficie: #18181b; --borda: #3f3f46; --destaque: #27272a;
+  --texto: #fafafa; --texto-2: #a1a1aa; --acao: #fafafa; --acao-texto: #09090b;
+  --sucesso: #4ade80; --perigo: #f87171; --canto: 2px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --fundo: #fafafa; --superficie: #ffffff; --borda: #d4d4d8; --destaque: #f4f4f5;
+    --texto: #09090b; --texto-2: #52525b; --acao: #18181b; --acao-texto: #fafafa;
+    --sucesso: #16a34a; --perigo: #dc2626;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--fundo); color: var(--texto);
+  font: 16px/1.5 "Departure Mono", ui-monospace, monospace;
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+}
+main { max-width: 560px; margin: 0 auto; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
+h1 { font-size: 22px; margin: 0; font-weight: normal; }
+h2 { font-size: 16px; margin: 24px 0 8px; font-weight: normal; color: var(--texto-2); text-transform: uppercase; }
+p { margin: 8px 0; }
+small, .sec { color: var(--texto-2); }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+/* Cantos cortados, como as pilulas do launcher */
+.cortado { clip-path: polygon(var(--canto) 0, calc(100% - var(--canto)) 0, 100% var(--canto), 100% calc(100% - var(--canto)), calc(100% - var(--canto)) 100%, var(--canto) 100%, 0 calc(100% - var(--canto)), 0 var(--canto)); }
+button, input, select, .botao {
+  font: inherit; color: inherit; border: 0; min-height: 44px; padding: 8px 16px;
+  background: var(--destaque); border-radius: 0;
+}
+button, .botao { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.primario { background: var(--acao); color: var(--acao-texto); }
+.perigo { background: var(--perigo); color: #09090b; }
+button:disabled { opacity: .5; }
+input, select { width: 100%; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+input:focus, select:focus { outline-color: var(--texto); }
+label { display: block; margin: 12px 0 4px; color: var(--texto-2); }
+input[type=file] { display: none; }
+
+nav { display: flex; gap: 8px; margin-bottom: 8px; }
+nav button { flex: 1; }
+nav button[aria-current=true] { background: var(--acao); color: var(--acao-texto); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.chips button { min-height: 36px; padding: 4px 12px; flex: none; }
+.chips button[aria-pressed=true] { outline: 2px solid var(--texto); outline-offset: -2px; }
+
+ul.lista { list-style: none; margin: 0; padding: 0; }
+ul.lista > li { background: var(--superficie); margin: 8px 0; }
+.jogo { width: 100%; justify-content: space-between; text-align: left; background: none; }
+.jogo span:last-child { color: var(--texto-2); flex: none; }
+.detalhe { padding: 0 16px 16px; border-top: 2px solid var(--destaque); }
+.capa { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
+.capa img { width: 96px; height: 96px; object-fit: cover; image-rendering: pixelated; background: var(--destaque); }
+.capa > div { flex: 1; }
+.linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.linha > * { flex: 1; }
+.save { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 0; }
+
+.envio { padding: 12px 16px; }
+.barra { height: 4px; background: var(--destaque); margin-top: 8px; }
+.barra > div { height: 100%; width: 0; background: var(--texto); }
+.ok { color: var(--sucesso); }
+.erro { color: var(--perigo); }
+#aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 12px 16px; background: var(--acao); color: var(--acao-texto); }
+#pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>OrangeOS</h1><small id="estado"></small></header>
+
+  <!-- Entrada: PIN do console. Pelo QR code ele ja vem na URL. -->
+  <section id="entrar" hidden>
+    <p>Digite o PIN que aparece na tela do console.</p>
+    <form id="form-pin">
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required class="cortado">
+      <p><button class="primario cortado" style="width:100%">Entrar</button></p>
+      <p class="erro" id="erro-pin"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <nav>
+      <button class="cortado" data-aba="jogos" aria-current="true">Jogos</button>
+      <button class="cortado" data-aba="enviar">Enviar</button>
+      <button class="cortado" data-aba="ajustes">Ajustes</button>
+    </nav>
+
+    <section data-painel="jogos">
+      <div class="chips" id="sistemas"></div>
+      <ul class="lista" id="jogos"></ul>
+      <p class="sec" id="vazio" hidden>Nenhum jogo neste sistema. Use a aba Enviar.</p>
+    </section>
+
+    <section data-painel="enviar" hidden>
+      <p>Escolha jogos de GB, GBC, GBA ou PICO-8 (.gb, .gbc, .gba, .p8, .p8.png). Cada um vai para a pasta do seu sistema.</p>
+      <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple accept=".gb,.gbc,.gba,.p8,.png"></label>
+      <ul class="lista" id="envios"></ul>
+    </section>
+
+    <section data-painel="ajustes" hidden>
+      <h2>Wi-Fi de casa</h2>
+      <p class="sec" id="wifi-atual"></p>
+      <form id="form-wifi">
+        <label for="ssid">Nome da rede</label>
+        <input id="ssid" autocomplete="off" autocapitalize="off" maxlength="32" required class="cortado">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="off" maxlength="63" class="cortado">
+        <p class="sec">Na próxima vez que você abrir "Conectar celular", o console entra nesta rede. Se ela não estiver ao alcance, ele cria a própria rede de novo.</p>
+        <button class="primario cortado">Salvar rede</button>
+      </form>
+
+      <h2>SteamGridDB</h2>
+      <p class="sec" id="sgdb-atual"></p>
+      <form id="form-sgdb">
+        <label for="chave">Chave da API</label>
+        <input id="chave" autocomplete="off" autocapitalize="off" spellcheck="false" class="cortado">
+        <p class="sec">Crie a sua em <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (Preferences, API). Ela serve para buscar capas.</p>
+        <div class="linha">
+          <button class="primario cortado">Salvar chave</button>
+          <button type="button" class="cortado" id="sgdb-remover">Remover</button>
+        </div>
+      </form>
+    </section>
+  </section>
+</main>
+<div id="aviso" class="cortado" hidden></div>
+
+<template id="tpl-detalhe">
+  <div class="detalhe">
+    <div class="capa">
+      <img alt="">
+      <div>
+        <label>Capa</label>
+        <select class="cortado sel-capa"></select>
+        <div class="linha">
+          <label class="botao cortado">Enviar imagem<input type="file" class="arq-imagem" accept="image/*"></label>
+        </div>
+      </div>
+    </div>
+    <h2>Saves</h2>
+    <div class="saves"></div>
+    <div class="linha">
+      <label class="botao cortado repor">Repor save<input type="file" class="arq-save"></label>
+    </div>
+    <h2>Apagar</h2>
+    <label style="color:inherit"><input type="checkbox" class="com-saves" style="display:inline;width:auto;min-height:0"> Apagar os saves também</label>
+    <div class="linha"><button class="perigo cortado btn-apagar">Apagar jogo</button></div>
+  </div>
+</template>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const CAPAS = { auto: "Automática", gerada: "Gerada", jogo: "Do jogo", cartao: "Do cartão" };
+let biblioteca = null, sistemaAtual = null, aberto = null;
+
+function aviso(texto) {
+  const a = $("#aviso");
+  a.textContent = texto;
+  a.hidden = false;
+  clearTimeout(aviso.t);
+  aviso.t = setTimeout(() => (a.hidden = true), 3000);
+}
+
+function tamanho(n) {
+  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + " MB";
+  if (n >= 1 << 10) return Math.round(n / (1 << 10)) + " KB";
+  return n + " B";
+}
+
+// Pedido a API. 401 = sessao perdida (o console fechou a tela e abriu de novo).
+async function api(caminho, corpo) {
+  const opcoes = corpo ? { method: "POST", body: corpo instanceof FormData ? corpo : new URLSearchParams(corpo) } : {};
+  const r = await fetch(caminho, opcoes);
+  if (r.status === 401) { mostrarEntrada(); throw new Error(await r.text()); }
+  if (!r.ok) throw new Error(await r.text());
+  return r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.text();
+}
+
+function mostrarEntrada() {
+  $("#app").hidden = true;
+  $("#entrar").hidden = false;
+  $("#pin").focus();
+}
+
+async function entrar(pin) {
+  const r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) });
+  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(); return; }
+  $("#entrar").hidden = true;
+  $("#app").hidden = false;
+  carregar();
+}
+
+$("#form-pin").addEventListener("submit", e => { e.preventDefault(); entrar($("#pin").value); });
+
+// --------------------------------------------------------------- abas
+
+$$("nav button").forEach(b => b.addEventListener("click", () => {
+  $$("nav button").forEach(x => x.setAttribute("aria-current", x === b));
+  $$("[data-painel]").forEach(p => (p.hidden = p.dataset.painel !== b.dataset.aba));
+  if (b.dataset.aba === "ajustes") carregarAjustes();
+  if (b.dataset.aba === "jogos") carregar();
+}));
+
+// ------------------------------------------------------------- jogos
+
+async function carregar() {
+  try { biblioteca = await api("/api/biblioteca"); } catch (e) { return; }
+  const total = biblioteca.sistemas.reduce((n, s) => n + s.jogos.length, 0);
+  $("#estado").textContent = total + (total === 1 ? " jogo" : " jogos");
+  if (!sistemaAtual || !biblioteca.sistemas.some(s => s.chave === sistemaAtual && s.jogos.length))
+    sistemaAtual = (biblioteca.sistemas.find(s => s.jogos.length) || biblioteca.sistemas[0]).chave;
+  desenharSistemas();
+  desenharJogos();
+}
+
+function desenharSistemas() {
+  const c = $("#sistemas");
+  c.replaceChildren(...biblioteca.sistemas.map(s => {
+    const b = document.createElement("button");
+    b.className = "cortado";
+    b.textContent = `${s.rotulo} ${s.jogos.length}`;
+    b.setAttribute("aria-pressed", s.chave === sistemaAtual);
+    b.onclick = () => { sistemaAtual = s.chave; aberto = null; desenharSistemas(); desenharJogos(); };
+    return b;
+  }));
+}
+
+function desenharJogos() {
+  const sis = biblioteca.sistemas.find(s => s.chave === sistemaAtual);
+  const jogos = [...sis.jogos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }));
+  $("#vazio").hidden = jogos.length > 0;
+  $("#jogos").replaceChildren(...jogos.map(j => {
+    const li = document.createElement("li");
+    li.className = "cortado";
+    const b = document.createElement("button");
+    b.className = "jogo";
+    b.innerHTML = "<span></span><span></span>";
+    b.firstChild.textContent = j.nome;
+    b.lastChild.textContent = j.saves.some(s => s.tipo === "saves") ? "save" : "";
+    b.onclick = () => { aberto = aberto === j.id ? null : j.id; desenharJogos(); };
+    li.append(b);
+    if (aberto === j.id) li.append(detalhe(sis, j));
+    return li;
+  }));
+}
+
+function detalhe(sis, j) {
+  const d = $("#tpl-detalhe").content.firstElementChild.cloneNode(true);
+  const img = $("img", d);
+  img.src = "/api/imagem?jogo=" + encodeURIComponent(j.id) + "&t=" + Date.now();
+  img.onerror = () => (img.style.visibility = "hidden");
+
+  // Capas possiveis: "Do jogo" so no PICO-8; "Do cartao" so com imagem na Imgs
+  const sel = $(".sel-capa", d);
+  for (const [chave, rotulo] of Object.entries(CAPAS)) {
+    if (chave === "jogo" && sis.chave !== "pico8") continue;
+    if (chave === "cartao" && !j.imagem) continue;
+    sel.add(new Option(rotulo, chave, false, chave === j.capa));
+  }
+  sel.onchange = async () => {
+    try { await api("/api/capa", { jogo: j.id, capa: sel.value }); j.capa = sel.value; aviso("Capa trocada."); }
+    catch (e) { aviso(e.message); }
+  };
+  $(".arq-imagem", d).onchange = async e => {
+    const arq = e.target.files[0];
+    if (!arq) return;
+    try {
+      const fd = new FormData();
+      fd.append("imagem", await reduzir(arq), "capa.png");
+      await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
+      aviso("Capa enviada.");
+      await carregar();
+    } catch (err) { aviso(err.message || "Não deu para ler a imagem."); }
+  };
+
+  const saves = $(".saves", d);
+  if (!j.saves.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
+  for (const s of j.saves) {
+    const linha = document.createElement("div");
+    linha.className = "save";
+    const nome = document.createElement("span");
+    nome.textContent = `${s.tipo === "saves" ? "Save" : "Estado"} · ${tamanho(s.tamanho)}`;
+    const a = document.createElement("a");
+    a.className = "botao cortado";
+    a.textContent = "Baixar";
+    a.download = s.arquivo;
+    a.href = "/api/save?" + new URLSearchParams({ jogo: j.id, tipo: s.tipo, core: s.core, arquivo: s.arquivo });
+    linha.append(nome, a);
+    saves.append(linha);
+  }
+  if (sis.chave === "pico8") $(".repor", d).hidden = true;
+  $(".arq-save", d).onchange = async e => {
+    const arq = e.target.files[0];
+    if (!arq) return;
+    if (!confirm(`Repor o save de ${j.nome}? O save atual será substituído e o jogo vai abrir deste save.`)) return;
+    const fd = new FormData();
+    fd.append("save", arq, arq.name);
+    try {
+      const r = await api("/api/save?jogo=" + encodeURIComponent(j.id), fd);
+      const f = r.arquivos[0];
+      aviso(f && !f.erro ? "Save reposto." : "Save recusado: " + (f ? f.erro : "nenhum arquivo"));
+      await carregar();
+    } catch (err) { aviso(err.message); }
+  };
+
+  $(".btn-apagar", d).onclick = async () => {
+    const comSaves = $(".com-saves", d).checked;
+    if (!confirm(`Apagar ${j.nome} do cartão${comSaves ? ", com os saves" : ""}? Não dá para desfazer.`)) return;
+    try {
+      await api("/api/apagar", { jogo: j.id, saves: comSaves ? "1" : "0" });
+      aberto = null;
+      aviso("Jogo apagado.");
+      await carregar();
+    } catch (err) { aviso(err.message); }
+  };
+  return d;
+}
+
+// A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG
+// e recorta pelo centro; menos bytes no ar e no cartao.
+function reduzir(arquivo) {
+  return new Promise((ok, falha) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 384 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      c.toBlob(b => (b ? ok(b) : falha(new Error("Não deu para converter a imagem."))), "image/png");
+    };
+    img.onerror = () => falha(new Error("Formato de imagem não suportado."));
+    img.src = URL.createObjectURL(arquivo);
+  });
+}
+
+// ------------------------------------------------------------- envio
+
+// Um arquivo por pedido, em fila: barra de progresso propria e um erro nao
+// derruba os outros.
+$("#arquivos").addEventListener("change", async e => {
+  const arquivos = [...e.target.files];
+  e.target.value = "";
+  const itens = arquivos.map(a => {
+    const li = document.createElement("li");
+    li.className = "envio cortado";
+    li.innerHTML = '<div class="save"><span></span><small></small></div><div class="barra"><div></div></div>';
+    $("span", li).textContent = a.name;
+    $("small", li).textContent = tamanho(a.size);
+    $("#envios").prepend(li);
+    return li;
+  });
+  for (let i = 0; i < arquivos.length; i++) await enviar(arquivos[i], itens[i]);
+});
+
+function enviar(arquivo, li) {
+  return new Promise(fim => {
+    const fd = new FormData();
+    fd.append("arquivo", arquivo, arquivo.name);
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/jogos");
+    x.upload.onprogress = e => { if (e.lengthComputable) $(".barra > div", li).style.width = (100 * e.loaded / e.total) + "%"; };
+    x.onload = () => {
+      let msg = "", ok = false;
+      if (x.status === 401) { mostrarEntrada(); msg = "Sessão encerrada"; }
+      else if (x.status !== 200) msg = x.responseText;
+      else {
+        const f = JSON.parse(x.responseText).arquivos[0];
+        ok = f && !f.erro;
+        msg = ok ? "Enviado" : (f ? f.erro : "Recusado");
+      }
+      const s = $("small", li);
+      s.textContent = msg;
+      s.className = ok ? "ok" : "erro";
+      $(".barra", li).hidden = true;
+      fim();
+    };
+    x.onerror = () => { const s = $("small", li); s.textContent = "Conexão perdida"; s.className = "erro"; fim(); };
+    x.send(fd);
+  });
+}
+
+// ----------------------------------------------------------- ajustes
+
+async function carregarAjustes() {
+  let a;
+  try { a = await api("/api/ajustes"); } catch (e) { return; }
+  $("#wifi-atual").textContent = a.wifi ? `Rede salva: ${a.wifi}` : "Nenhuma rede salva: o console cria a própria rede.";
+  $("#sgdb-atual").textContent = a.sgdb ? `Chave salva (termina em ${a.sgdb}).` : "Nenhuma chave salva.";
+  $("#sgdb-remover").hidden = !a.sgdb;
+}
+
+$("#form-wifi").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/api/wifi", { ssid: $("#ssid").value, senha: $("#senha").value });
+    $("#senha").value = "";
+    aviso("Rede salva.");
+    carregarAjustes();
+  } catch (err) { aviso(err.message); }
+});
+
+$("#form-sgdb").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/api/sgdb", { chave: $("#chave").value.trim() });
+    $("#chave").value = "";
+    aviso("Chave salva.");
+    carregarAjustes();
+  } catch (err) { aviso(err.message); }
+});
+
+$("#sgdb-remover").addEventListener("click", async () => {
+  try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
+  catch (err) { aviso(err.message); }
+});
+
+// ------------------------------------------------------------ inicio
+
+// O QR code traz ?pin=...: entra direto e tira o PIN da barra de endereco.
+const pinUrl = new URLSearchParams(location.search).get("pin");
+if (pinUrl) {
+  history.replaceState(null, "", "/");
+  entrar(pinUrl);
+} else {
+  api("/api/biblioteca").then(() => { $("#app").hidden = false; carregar(); }).catch(() => {});
+}
+</script>
+</body>
+</html>
