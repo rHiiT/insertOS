@@ -6,6 +6,37 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 
 > Em desenvolvimento inicial. Ainda não há imagem para instalar.
 
+![Biblioteca do OrangeOS: cartucho de GBA em foco no carrossel](docs/ui/telas/biblioteca-escuro.png)
+
+## Como é
+
+- **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
+- **Jogar como no console original**: sem fast-forward, save state ou rewind. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
+- **Pixels nítidos**: escala inteira, sem filtro (GB, GBC e PICO-8 em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
+- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB com a sua chave. Sem capa, o label é gerado.
+- **Conectar celular**: o console mostra um QR code e o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves, Wi-Fi de casa.
+- **Temas escuro e claro**, paleta zinc, fonte Departure Mono e ícones Lucide.
+
+## Telas
+
+| Biblioteca (tema claro) | PICO-8 |
+|---|---|
+| ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Cartucho de PICO-8 em foco](docs/ui/telas/pico8.png) |
+| **Opções do jogo (Y)**: capa e apagar | **Ajustes (X)** |
+| ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo e conectar celular](docs/ui/telas/ajustes.png) |
+| **Conectar celular**: na primeira vez, o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |
+| ![Dois QR codes: entrar na rede do console e abrir a página](docs/ui/telas/conectar.png) | ![Biblioteca vazia com a ação Conectar celular](docs/ui/telas/vazia.png) |
+
+**No jogo**: pixel perfect com as bordas preenchidas pelo fundo desfocado da capa (cena de exemplo, sem conteúdo de jogo real).
+
+![Jogo de GBA em 2× com fundo desfocado nas bordas](docs/ui/telas/jogo-bordas.png)
+
+**Página do celular**: biblioteca, painel do jogo (capa, SteamGridDB, saves, apagar) e ajustes.
+
+![Página do celular: lista de jogos, painel do jogo e ajustes](docs/ui/telas/celular.png)
+
+As telas saem do simulador de mesa (`tools/simulador/`) com a biblioteca de exemplo; os labels são gerados, nenhuma arte oficial é distribuída.
+
 ## Estrutura
 
 | Caminho | O que é |
@@ -13,23 +44,22 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 | `src/orangeLauncher/` | Launcher novo (C + SDL 1.2), que substitui o `MainUI` |
 | `src/orangeServidor/` | Servidor da tela "Conectar celular": página para o celular enviar jogos, trocar capas e gerenciar saves |
 | `tools/simulador/` | Simulador de mesa: o launcher no PC, para testes de UX e UI |
-| `docs/ux/` | Planejamento de UX: personas, fluxo, wireframes, decisões |
-| `docs/ui/` | Sistema visual: tokens, mockups |
+| `docs/ux/` | Planejamento de UX e decisões: [atalhos](docs/ux/atalhos.md), [conectar celular](docs/ux/conectar-celular.md), [imagem do jogo](docs/ux/imagem-do-jogo.md) |
+| `docs/ui/` | Sistema visual: [tokens](docs/ui/tokens.md), mockups e telas |
 | `static/build/.tmp_update/res/fonts/` | Fonte Departure Mono (SIL OFL) |
 
 O restante (boot, runtime, integração com o RetroArch, emuladores, salvar e retomar) vem do Onion.
 
-## Protótipo do launcher no PC
+## Simulador no PC
 
-Requer os headers do SDL 1.2 (`libsdl1.2-dev libsdl-ttf2.0-dev libsdl-image1.2-dev`).
+O launcher roda no PC numa janela 2× para testes de UX e UI, com a tela Conectar celular funcionando de verdade (o celular na mesma rede abre a página). Detalhes e controles em [`tools/simulador/README.md`](tools/simulador/README.md).
 
 ```sh
-cd src/orangeLauncher
-make
-make run ROMS=/caminho/para/roms
+tools/simulador/roms-exemplo.sh ~/orangeos-roms   # biblioteca de exemplo (arquivos vazios)
+tools/simulador/simular.sh ~/orangeos-roms
 ```
 
-Teclas: setas = direcional, espaço = A, Ctrl esquerdo = B, `E`/`T` = L1/R1, Tab/Backspace = L2/R2.
+Compila na imagem Docker `orangeos-dev` (`make dev-image`, ver [`docker/README.md`](docker/README.md)) ou com o SDL 1.2 do sistema. Teclas: setas, Espaço = A, Ctrl = B, Shift = X, Alt = Y, `E`/`T` = L1/R1, Tab/Backspace = L2/R2, Esc = MENU.
 
 ## Créditos e licença
 
