@@ -1,0 +1,90 @@
+{
+  "gb": {
+    "foco": {
+      "largura": 168,
+      "altura": 192,
+      "label": {
+        "x": 21,
+        "y": 33,
+        "largura": 126,
+        "altura": 120
+      }
+    },
+    "vizinho": {
+      "largura": 112,
+      "altura": 128,
+      "label": {
+        "x": 14,
+        "y": 22,
+        "largura": 84,
+        "altura": 80
+      }
+    }
+  },
+  "gbc": {
+    "foco": {
+      "largura": 168,
+      "altura": 201,
+      "label": {
+        "x": 21,
+        "y": 42,
+        "largura": 126,
+        "altura": 120
+      }
+    },
+    "vizinho": {
+      "largura": 112,
+      "altura": 134,
+      "label": {
+        "x": 14,
+        "y": 28,
+        "largura": 84,
+        "altura": 80
+      }
+    }
+  },
+  "gba": {
+    "foco": {
+      "largura": 174,
+      "altura": 114,
+      "label": {
+        "x": 15,
+        "y": 30,
+        "largura": 144,
+        "altura": 72
+      }
+    },
+    "vizinho": {
+      "largura": 116,
+      "altura": 76,
+      "label": {
+        "x": 10,
+        "y": 20,
+        "largura": 96,
+        "altura": 48
+      }
+    }
+  },
+  "pico8": {
+    "foco": {
+      "largura": 153,
+      "altura": 186,
+      "label": {
+        "x": 12,
+        "y": 15,
+        "largura": 129,
+        "altura": 129
+      }
+    },
+    "vizinho": {
+      "largura": 102,
+      "altura": 124,
+      "label": {
+        "x": 8,
+        "y": 10,
+        "largura": 86,
+        "altura": 86
+      }
+    }
+  }
+}
