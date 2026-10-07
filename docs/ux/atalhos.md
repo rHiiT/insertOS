@@ -66,6 +66,7 @@ Versão do sistema (`.tmp_update/onionVersion/version.txt`; no simulador, `ORANG
 | Atalho | Ação |
 |---|---|
 | B | Fecha: desliga o Wi-Fi e volta (relê a biblioteca se o celular mudou algo) |
+| B com um envio em andamento | Pede confirmação: **A** fecha mesmo (o arquivo se perde), **B** continua |
 
 O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 

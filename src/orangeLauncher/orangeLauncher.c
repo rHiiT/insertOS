@@ -1368,8 +1368,9 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 // ------------------------------------------------- conectar celular
 //
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
-// o orange_conectar.sh (rede: etapa, modo, rede, senha, url) e o
-// orangeServidor que ele sobe (pin, celulares, seq, evento). O launcher le os
+// o orange_conectar.sh (rede: etapa, modo, fase, rede, espera, aviso, senha,
+// url) e o orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
+// jogos, capas, saves, apagados). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
 
@@ -1380,7 +1381,9 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
-static char conectar_rede[512], conectar_servidor[512]; // ultima leitura de cada arquivo
+static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
+// Quando a tela viu a busca pela rede de casa comecar (contagem regressiva); 0: ainda nao
+static Uint32 conectar_casa_desde;
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 static void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1417,6 +1420,7 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_REDE);
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
+    conectar_casa_desde = 0;
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -1508,10 +1512,90 @@ static void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, 
     texto(f, linha, cor, x, y, centralizado);
 }
 
+// Texto com reticencias andando (a tela nao parece travada); a posicao vem
+// do texto completo, para ele nao pular a cada ponto.
+static void texto_andando(const char *s, Uint32 cor, int cy)
+{
+    char msg[160], cheio[160];
+    snprintf(cheio, sizeof(cheio), "%s...", s);
+    snprintf(msg, sizeof(msg), "%s%.*s", s, (int)(SDL_GetTicks() / 400 % 4), "...");
+    int w = largura_texto(fonte_body, cheio);
+    if (w > 640 - 2 * MARGEM)
+        w = 640 - 2 * MARGEM;
+    texto_cortado(fonte_body, msg, cor, 320 - w / 2, cy, 640 - 2 * MARGEM, false);
+}
+
+// Enquanto a rede sobe. Com a rede de casa salva o script pode passar ate
+// `espera` s procurando por ela e depois cair para o hotspot: a tela diz o
+// que esta acontecendo, quanto falta e por que trocou de rede.
+static void desenhar_espera_rede(const char *modo, const char *fase, const char *rede, const char *espera,
+                                 const char *aviso)
+{
+    desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
+    char linha[160];
+    if (strcmp(fase, "casa") == 0) {
+        if (!conectar_casa_desde)
+            conectar_casa_desde = SDL_GetTicks() | 1;
+        int resta = atoi(espera) - (int)((SDL_GetTicks() - conectar_casa_desde) / 1000);
+        snprintf(linha, sizeof(linha), "Procurando %s", rede[0] ? rede : "a rede de casa");
+        texto_andando(linha, COR_TEXTO, 230);
+        if (atoi(espera) > 0) {
+            snprintf(linha, sizeof(linha), "Esperando até %d s. Se não responder,", resta > 1 ? resta : 1);
+            texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, 270, true);
+            texto(fonte_body, "o console cria a própria rede.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+        }
+    }
+    else if (strcmp(modo, "hotspot") == 0) {
+        int cy = 230;
+        if (aviso[0]) { // a rede de casa nao respondeu
+            snprintf(linha, sizeof(linha), "%s:", aviso);
+            texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, cy, 640 - 2 * MARGEM, true);
+            cy += 32;
+        }
+        texto_andando(aviso[0] ? "criando a rede do console" : "Criando a rede do console", COR_TEXTO, cy);
+    }
+    else
+        texto_andando("Ligando o Wi-Fi", COR_TEXTO, 230);
+    desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+}
+
+// "2 jogos recebidos · 1 capa": o que o celular mudou na sessao, sem zeros.
+// Se nao cabe numa linha, vai a forma curta ("2 jogos · 1 capa · 1 apagado").
+static void resumo_sessao(char *saida, size_t n)
+{
+    static const struct {
+        const char *chave, *um, *varios, *um_curto, *varios_curto;
+    } ITENS[] = {
+        {"jogos", "jogo recebido", "jogos recebidos", "jogo", "jogos"},
+        {"capas", "capa", "capas", "capa", "capas"},
+        {"saves", "save", "saves", "save", "saves"},
+        {"apagados", "jogo apagado", "jogos apagados", "apagado", "apagados"},
+    };
+    for (int curto = 0; curto < 2; curto++) {
+        size_t k = 0;
+        saida[0] = '\0';
+        for (size_t i = 0; i < sizeof(ITENS) / sizeof(ITENS[0]) && k < n; i++) {
+            char v[16];
+            valor_kv(conectar_servidor, ITENS[i].chave, v, sizeof(v));
+            int q = atoi(v);
+            const char *rotulo = curto ? (q == 1 ? ITENS[i].um_curto : ITENS[i].varios_curto)
+                                       : (q == 1 ? ITENS[i].um : ITENS[i].varios);
+            if (q > 0)
+                k += snprintf(saida + k, n - k, "%s%d %s", k ? " · " : "", q, rotulo);
+        }
+        if (largura_texto(fonte_body, saida) <= 640 - 2 * MARGEM)
+            return;
+    }
+}
+
 static void desenhar_conectar(void)
 {
-    char etapa[16], modo[16], rede[64], senha[64], url[96], erro[128], pin[8], celulares[8], evento[256];
+    char etapa[16], modo[16], fase[16], rede[64], espera[8], aviso[128], senha[64], url[96], erro[128], pin[8],
+        celulares[8], evento[256];
     valor_kv(conectar_rede, "etapa", etapa, sizeof(etapa));
+    valor_kv(conectar_rede, "fase", fase, sizeof(fase));
+    valor_kv(conectar_rede, "espera", espera, sizeof(espera));
+    valor_kv(conectar_rede, "aviso", aviso, sizeof(aviso));
     valor_kv(conectar_rede, "modo", modo, sizeof(modo));
     valor_kv(conectar_rede, "rede", rede, sizeof(rede));
     valor_kv(conectar_rede, "senha", senha, sizeof(senha));
@@ -1532,15 +1616,7 @@ static void desenhar_conectar(void)
         return;
     }
     if (strcmp(etapa, "pronto") != 0 || !pin[0]) {
-        // reticencias andando: a tela nao parece travada enquanto a rede sobe
-        char msg[64];
-        int pontos = SDL_GetTicks() / 400 % 4;
-        snprintf(msg, sizeof(msg), "%s%.*s", strcmp(modo, "hotspot") == 0 ? "Criando a rede do console" : "Ligando o Wi-Fi",
-                 pontos, "...");
-        desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
-        int w = largura_texto(fonte_body, strcmp(modo, "hotspot") == 0 ? "Criando a rede do console..." : "Ligando o Wi-Fi...");
-        texto(fonte_body, msg, COR_TEXTO, 320 - w / 2, 230, false);
-        desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+        desenhar_espera_rede(modo, fase, rede, espera, aviso);
         return;
     }
 
@@ -1578,19 +1654,48 @@ static void desenhar_conectar(void)
         texto(fonte_display, pin, COR_TEXTO, x, y + 188, false);
     }
 
-    // Retorno do que o celular fez; antes da primeira conexao, a dica
+    // Retorno do que o celular fez (ultimo evento e, embaixo, o acumulado da
+    // sessao); antes da primeira conexao, o motivo do hotspot ou a dica
+    char resumo[160];
+    resumo_sessao(resumo, sizeof(resumo));
     if (atoi(celulares) > 0 && evento[0]) {
+        int cy = resumo[0] ? CONECTAR_EVENTO_ALTO : CONECTAR_EVENTO_CY;
         int w = largura_texto(fonte_body, evento);
         if (w > 640 - 2 * MARGEM - 24 - ESPACO_2)
             w = 640 - 2 * MARGEM - 24 - ESPACO_2;
         int x = 320 - (w + 24 + ESPACO_2) / 2;
-        desenhar_icone(IC_CONECTADO, x + 12, CONECTAR_EVENTO_CY, COR_SUCESSO);
-        texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, CONECTAR_EVENTO_CY, w, false);
+        desenhar_icone(IC_CONECTADO, x + 12, cy, COR_SUCESSO);
+        texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, cy, w, false);
+        if (resumo[0])
+            texto_cortado(fonte_body, resumo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_RESUMO_CY, 640 - 2 * MARGEM, true);
+    }
+    else if (aviso[0] && strcmp(modo, "hotspot") == 0) {
+        char motivo[160];
+        snprintf(motivo, sizeof(motivo), "%s.", aviso);
+        texto_cortado(fonte_body, motivo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY, 640 - 2 * MARGEM, true);
     }
     else
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
               true);
     desenhar_acoes("B", "Fechar", 0, NULL, NULL);
+}
+
+// Nome do arquivo que o celular esta enviando agora; "" se nenhum.
+static void conectar_enviando(char *saida, size_t n) { valor_kv(conectar_servidor, "enviando", saida, n); }
+
+// Fechar no meio de um envio derruba o servidor e o arquivo se perde: B
+// pede confirmacao, sozinha na tela como a de apagar.
+static void desenhar_confirmar_fechar(const char *arquivo)
+{
+    desenhar_fundo();
+    desenhar_topo("Conectar celular", NULL);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    pilula(x, y, w, h, 0);
+    texto(fonte_body, "Um envio está em andamento:", COR_TEXTO, 320, y + 36, true);
+    texto_cortado(fonte_body, arquivo, COR_TEXTO_SECUNDARIO, 320, y + 70, w - 2 * PILULA_PADDING, true);
+    texto(fonte_body, "Fechar mesmo?", COR_TEXTO, 320, y + 116, true);
+    texto(fonte_body, "O arquivo não será recebido.", COR_PERIGO, 320, y + h - 22, true);
+    desenhar_acoes("A", "Fechar", COR_PERIGO, "B", "Continuar");
 }
 
 // Le de novo a pasta de ROMs depois do celular mexer nela, mantendo o foco
@@ -1922,6 +2027,8 @@ int main(int argc, char **argv)
     int ajuste_tela = -1;
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
+    // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
+    bool confirmando_fechar = false;
     // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
     // muda a previa e e gravada. Apagar passa por uma confirmacao.
     bool em_opcoes = false, confirmando = false, com_saves = false;
@@ -1975,7 +2082,24 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (em_conectar) {
-                    if (k == BTN_B) {
+                    // B fecha; com um envio em andamento, so depois de confirmar (A)
+                    char enviando[256];
+                    conectar_enviando(enviando, sizeof(enviando));
+                    bool fechar = false;
+                    if (confirmando_fechar) {
+                        if (k == BTN_A)
+                            fechar = true;
+                        else if (k == BTN_B)
+                            confirmando_fechar = false;
+                    }
+                    else if (k == BTN_B) {
+                        if (enviando[0])
+                            confirmando_fechar = true;
+                        else
+                            fechar = true;
+                    }
+                    if (fechar) {
+                        confirmando_fechar = false;
                         // Desligar a rede leva um instante: a tela avisa antes
                         desenhar_fundo();
                         desenhar_topo("Conectar celular", NULL);
@@ -2151,7 +2275,14 @@ int main(int argc, char **argv)
 
         if (em_conectar) {
             conectar_atualizar();
-            desenhar_conectar();
+            char enviando[256];
+            conectar_enviando(enviando, sizeof(enviando));
+            if (confirmando_fechar && !enviando[0])
+                confirmando_fechar = false; // o envio terminou: nada mais a perder
+            if (confirmando_fechar)
+                desenhar_confirmar_fechar(enviando);
+            else
+                desenhar_conectar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
             desenhar_controles();

@@ -13,6 +13,9 @@
 # <status-rede> e lido pelo launcher, chave=valor por linha:
 #   etapa=rede|pronto|erro, modo=casa|hotspot, rede=<ssid>, senha=<hotspot>,
 #   url=http://<ip>, erro=<mensagem>
+#   Enquanto a rede sobe (etapa=rede): fase=casa com espera=<s> (procurando a
+#   rede salva, rede=<ssid salvo>) ou fase=hotspot; aviso=<ssid> nao respondeu
+#   quando a de casa falhou e o console caiu para a propria rede.
 
 sysdir=/mnt/SDCARD/.tmp_update
 miyoodir=/mnt/SDCARD/miyoo
@@ -45,6 +48,7 @@ wifi_estava_ligado=0
 pgrep wpa_supplicant > /dev/null && [ -n "$(ip_wlan0)" ] && wifi_estava_ligado=1
 modo=""
 servidor=""
+aviso="" # motivo de ter caido para o hotspot, mostrado pela tela
 
 cliente_wifi() {
     ifconfig wlan0 up
@@ -83,11 +87,33 @@ ligar_radio() {
     fi
 }
 
+# SSID da rede salva. O orangeServidor grava em hex (ssid=4361736121); um
+# conf antigo pode ter aspas (ssid="Casa"). Em hex, o awk monta os bytes.
+ssid_salvo() {
+    v=$(sed -n 's/^[[:space:]]*ssid=//p' $wpa_conf 2> /dev/null | head -n 1)
+    case "$v" in
+    \"*)
+        v=${v#\"}
+        printf '%s' "${v%\"}"
+        ;;
+    *)
+        printf '%s\n' "$v" | LC_ALL=C awk '{
+            h = "0123456789abcdef"; s = tolower($0)
+            for (i = 1; i < length(s); i += 2)
+                printf "%c", (index(h, substr(s, i, 1)) - 1) * 16 + index(h, substr(s, i + 1, 1)) - 1
+        }'
+        ;;
+    esac
+}
+
 tentar_casa() {
     grep -q "network=" $wpa_conf 2> /dev/null || return 1
+    salva=$(ssid_salvo)
     escrever etapa=rede
     ligar_radio
     [ $wifi_estava_ligado -eq 1 ] || cliente_wifi
+    # A tela mostra a rede procurada e conta os segundos ate desistir
+    escrever etapa=rede modo=casa fase=casa "rede=$salva" "espera=$espera_casa"
     i=0
     while [ $i -lt $espera_casa ]; do
         ip=$(ip_wlan0)
@@ -100,6 +126,7 @@ tentar_casa() {
         i=$((i + 1))
     done
     log "Conectar: rede de casa nao respondeu em ${espera_casa}s"
+    aviso="${salva:-A rede de casa} não respondeu"
     return 1
 }
 
@@ -118,7 +145,7 @@ credenciais_hotspot() {
 }
 
 ligar_hotspot() {
-    escrever etapa=rede modo=hotspot
+    escrever etapa=rede modo=hotspot fase=hotspot "aviso=$aviso"
     ligar_radio
     credenciais_hotspot
     sed -e "s/^ssid=.*/ssid=$rede/" -e "s/^wpa_passphrase=.*/wpa_passphrase=$senha/" \
@@ -159,7 +186,7 @@ $sysdir/bin/orangeServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
 servidor=$!
 
 if [ "$modo" = hotspot ]; then
-    escrever etapa=pronto modo=hotspot "rede=$rede" "senha=$senha" "url=http://$ip"
+    escrever etapa=pronto modo=hotspot "rede=$rede" "senha=$senha" "url=http://$ip" "aviso=$aviso"
 else
     escrever etapa=pronto modo=casa "rede=$rede" "url=http://$ip"
 fi

@@ -14,10 +14,11 @@ O console não tem teclado bom para digitar senha de Wi-Fi nem chave de API. Que
 | Situação | O console faz | A tela mostra |
 |---|---|---|
 | Primeira vez (nenhuma rede salva) | Cria a própria rede (hotspot) `OrangeOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão | Dois QR codes: **1. Entre na rede** (QR de Wi-Fi, a câmera do celular conecta sozinha) e **2. Abra a página**, mais nome, senha, endereço e PIN em texto |
-| Com a rede de casa salva | Entra na rede de casa (até 20 s) | Um QR code (página + PIN), nome da rede, endereço e o PIN em destaque |
-| Rede de casa fora de alcance | Desiste após 20 s e cria a própria rede | Como na primeira vez |
-| Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") |
+| Com a rede de casa salva | Entra na rede de casa (até 20 s) | Enquanto procura: "Procurando <rede>..." e "Esperando até N s. Se não responder, o console cria a própria rede." (contagem regressiva). Pronta: um QR code (página + PIN), nome da rede, endereço e o PIN em destaque |
+| Rede de casa fora de alcance | Desiste após 20 s e cria a própria rede | "<rede> não respondeu: criando a rede do console..." e, pronta, como na primeira vez, com "<rede> não respondeu." no lugar da dica |
+| Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") e, embaixo, o acumulado da sessão sem zeros ("2 jogos recebidos · 1 capa"; se não couber numa linha, a forma curta "2 jogos · 3 capas · 2 saves · 1 apagado") |
 | B | Desliga o servidor e devolve o Wi-Fi ao estado anterior; se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |
+| B com um envio em andamento | Nada, até confirmar: fechar derruba o servidor e o arquivo se perde | Confirmação sozinha na tela: "Um envio está em andamento: <nome>. Fechar mesmo?", **A Fechar** (cor de perigo) ou **B Continuar**. Se o envio terminar com ela aberta, ela some |
 
 O nome `OrangeOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se confundem. A senha evita caracteres ambíguos (l, 1, 0, o) para quem precisar digitar.
 
@@ -75,9 +76,14 @@ No painel do jogo, **Buscar no SteamGridDB** (só aparece com a chave salva) bus
 launcher ──fork──> orange_conectar.sh ──> rede (wpa_supplicant | hostapd + dnsmasq)
    │                     └──> orangeServidor (CivetWeb, porta 80)
    │                               │
-   └── lê a cada 250 ms ── /tmp/orange_conectar   (etapa, modo, rede, senha, url)
-                           /tmp/orange_servidor   (pin, celulares, seq, evento)
+   └── lê a cada 250 ms ── /tmp/orange_conectar   (etapa, modo, fase, rede, espera, aviso, senha, url)
+                           /tmp/orange_servidor   (pin, celulares, seq, evento, enviando,
+                                                   jogos, capas, saves, apagados)
 ```
+
+- `fase=casa` (com `rede=<ssid salvo>` e `espera=20`) enquanto o script procura a rede de casa; `fase=hotspot` ao criar a própria rede, com `aviso=<ssid> não respondeu` quando caiu para ela. O SSID salvo sai do `wpa_supplicant.conf` (em hex, como o servidor grava, ou entre aspas).
+- `enviando=<arquivo>` enquanto um envio está em andamento (vazio ou ausente sem envio); `jogos`, `capas`, `saves` e `apagados` acumulam na sessão.
+- No simulador, `ORANGE_MODO=queda` (com `ORANGE_ESPERA`, padrão 20 s) simula a rede de casa sem responder e a queda para o hotspot.
 
 - `static/build/.tmp_update/script/network/orange_conectar.sh`: liga a rede, sobe o servidor e espera o SIGTERM do launcher. Ao sair, desliga o servidor e devolve o Wi-Fi como estava (desligado, ou de volta à rede de antes se já estava ligado).
 - `src/orangeServidor/`: o servidor (C, CivetWeb sem SSL/CGI/Lua) e a página (`res/conectar/index.html`, HTML único sem dependências externas).
