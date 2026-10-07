@@ -1,25 +1,41 @@
-<p>&nbsp;</p>
+# OrangeOS
 
-# <img alt="Onion" src="https://user-images.githubusercontent.com/44569252/179510333-40793fbc-f2a3-4269-8ab9-569b191d423f.png" width="196px">
+SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game Boy, Game Boy Color, Game Boy Advance**) e no **PICO-8**.
 
-*An enhanced operating system for your Miyoo Mini and Mini+, featuring fine-tuned emulation with 100+ built-in emulators, auto-save and resume, a wealth of customization options, and much more. Performant, reliable, and straightforward retro gaming right in your pocket.*
+A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A biblioteca é um carrossel de cartuchos em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
 
-<p>&nbsp;</p>
+> Em desenvolvimento inicial. Ainda não há imagem para instalar.
 
-<p align="center">
-<a href="https://onionui.github.io/docs"><img alt="Getting Started" src="https://user-images.githubusercontent.com/44569252/190487908-0fb16c8e-5ff5-4ee2-921a-0a9427f26587.png"></a>
-<a href="https://onionui.github.io/docs/features"><img alt="Features" src="https://user-images.githubusercontent.com/44569252/190487893-7a4a2287-462a-4d91-a4fc-ace80580653a.png"></a>
-<a href="https://onionui.github.io/docs/faq"><img alt="FAQ" src="https://user-images.githubusercontent.com/44569252/190487922-3d6b8df9-da26-47e8-b397-e4104156ede6.png"></a>
-</p>
+## Estrutura
 
-<p align="center">
-<a href="https://github.com/OnionUI/Themes/blob/main/README.md"><img alt="Getting Started" src="https://user-images.githubusercontent.com/44569252/226488035-e321e466-87c3-431f-bc81-52eb6a33c225.png"></a>
-<a href="https://onionui.github.io/docs/ports"><img alt="Features" src="https://user-images.githubusercontent.com/44569252/228782816-cd9c479f-4c46-46ba-abd5-42158d19de7b.png"></a>
-</p>
+| Caminho | O que é |
+|---|---|
+| `src/orangeLauncher/` | Launcher novo (C + SDL 1.2), que substitui o `MainUI` |
+| `docs/ux/` | Planejamento de UX: personas, fluxo, wireframes, decisões |
+| `docs/ui/` | Sistema visual: tokens, mockups |
+| `static/build/.tmp_update/res/fonts/` | Fonte Departure Mono (SIL OFL) |
 
+O restante (boot, runtime, integração com o RetroArch, emuladores, salvar e retomar) vem do Onion.
 
-<p>&nbsp;</p>
+## Protótipo do launcher no PC
 
-<p align="center"><a href="https://onionui.github.io/docs/features"><img src="https://user-images.githubusercontent.com/44569252/226488511-297034e2-bb69-4f87-bd18-2ae6ff1e7300.gif"></a></p>
+Requer os headers do SDL 1.2 (`libsdl1.2-dev libsdl-ttf2.0-dev libsdl-image1.2-dev`).
 
-<p align="right"><sub><i>Icons by <a href="https://icons8.com" target="_blank">Icons8</a></i></sub></p>
+```sh
+cd src/orangeLauncher
+make
+make run ROMS=/caminho/para/roms
+```
+
+Teclas: setas = direcional, espaço = A, Ctrl esquerdo = B, `E`/`T` = L1/R1, Tab/Backspace = L2/R2.
+
+## Créditos e licença
+
+O OrangeOS é um **derivado do [Onion OS](https://github.com/OnionUI/Onion)**, criado por Aemiii91 e pela comunidade Onion. Este repositório parte do histórico completo do Onion. A autoria de cada commit original está preservada no `git log`. As modificações a partir dele são do projeto OrangeOS.
+
+- Licença: **GNU GPL v3.0** (ver [`LICENSE`](LICENSE)), herdada do Onion.
+- Componentes de terceiros mantêm as próprias licenças (ver `third-party/` e `lib/`).
+- Fonte [Departure Mono](https://departuremono.com) de Helena Zhang, sob a SIL Open Font License 1.1 (ver `static/build/.tmp_update/res/fonts/DepartureMono-OFL.txt`).
+- A ideia de biblioteca como mídia física se inspira no frontend [Socket](https://retrododo.com/socket-is-a-upcoming-emulator-front-end-that-priortises-cartridge-art/), de Depmots. Nenhum asset do Socket é usado.
+
+O OrangeOS não é afiliado ao Onion, à Miyoo nem à Nintendo.
