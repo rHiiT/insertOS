@@ -1,13 +1,13 @@
 {
   "gb": {
     "foco": {
-      "largura": 168,
-      "altura": 192,
+      "largura": 224,
+      "altura": 256,
       "label": {
-        "x": 21,
-        "y": 33,
-        "largura": 126,
-        "altura": 120
+        "x": 28,
+        "y": 44,
+        "largura": 168,
+        "altura": 160
       }
     },
     "vizinho": {
@@ -23,13 +23,13 @@
   },
   "gbc": {
     "foco": {
-      "largura": 168,
-      "altura": 201,
+      "largura": 224,
+      "altura": 268,
       "label": {
-        "x": 21,
-        "y": 42,
-        "largura": 126,
-        "altura": 120
+        "x": 28,
+        "y": 56,
+        "largura": 168,
+        "altura": 160
       }
     },
     "vizinho": {
@@ -45,13 +45,13 @@
   },
   "gba": {
     "foco": {
-      "largura": 174,
-      "altura": 114,
+      "largura": 232,
+      "altura": 152,
       "label": {
-        "x": 15,
-        "y": 30,
-        "largura": 144,
-        "altura": 72
+        "x": 20,
+        "y": 40,
+        "largura": 192,
+        "altura": 96
       }
     },
     "vizinho": {
@@ -67,23 +67,23 @@
   },
   "pico8": {
     "foco": {
-      "largura": 153,
-      "altura": 186,
+      "largura": 160,
+      "altura": 200,
       "label": {
-        "x": 12,
-        "y": 15,
-        "largura": 129,
-        "altura": 129
+        "x": 16,
+        "y": 16,
+        "largura": 128,
+        "altura": 128
       }
     },
     "vizinho": {
-      "largura": 102,
-      "altura": 124,
+      "largura": 80,
+      "altura": 100,
       "label": {
         "x": 8,
-        "y": 10,
-        "largura": 86,
-        "altura": 86
+        "y": 8,
+        "largura": 64,
+        "altura": 64
       }
     }
   }

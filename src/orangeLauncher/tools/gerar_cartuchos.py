@@ -1,8 +1,7 @@
 """Gera os moldes de cartucho do launcher em pixel art.
 
-Cada cartucho e desenhado numa grade de "pixels de arte" e ampliado 3x sem
-suavizacao, para casar com a fonte Departure Mono em 33 px (3 px por pixel
-da fonte). A saida e um PNG por sistema mais `cartuchos.json` com o
+Cada cartucho e desenhado numa grade de "pixels de arte" e ampliado 4x sem
+suavizacao (escala inteira: o pixel art nao borra). A saida e um PNG por sistema mais `cartuchos.json` com o
 retangulo do label em pixels de tela, que o launcher usa para compor o
 label de cada jogo uma unica vez e salvar no cache.
 
@@ -15,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ESCALA = 3  # cartucho em foco
+ESCALA = 4  # cartucho em foco
 ESCALA_VIZINHO = 2  # vizinhos: escala inteira menor, sem borrar o pixel art
 CONTORNO = (0x1A, 0x18, 0x1E)
 
@@ -94,20 +93,20 @@ def gba(t):
 def pico8():
     """PICO-8: inspirado no cartucho dos arquivos `.p8.png`.
 
-    O label nativo do PICO-8 tem 128x128; a janela fica com 43x43 pixels de
-    arte (129 px de tela) para caber 1:1 com 1 px de folga.
+    A janela do label tem 32x32 pixels de arte: 128 px de tela no 4x, o
+    tamanho exato do label nativo do PICO-8 (128x128), que entra 1:1.
     """
-    w, h = 51, 62
+    w, h = 40, 50
     t = tons((0x3A, 0x3A, 0x48), (0x5A, 0x5A, 0x6C), (0x22, 0x22, 0x2C))
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     corpo(d, w, h, t)
     # entalhes do topo e faixa de titulo embaixo
-    for x in (6, 22, 38):
-        d.rectangle([x, 0, x + 6, 2], fill=CONTORNO)
-    label = (4, 5, 46, 47)
+    for x in (4, 17, 30):
+        d.rectangle([x, 0, x + 5, 2], fill=CONTORNO)
+    label = (4, 4, 35, 35)
     rebaixo(d, label[0] - 1, label[1] - 1, label[2] + 1, label[3] + 1, t)
-    d.rectangle([4, 51, 46, 57], fill=(0xFF, 0xF1, 0xE8), outline=CONTORNO)
+    d.rectangle([4, 39, 35, 45], fill=(0xFF, 0xF1, 0xE8), outline=CONTORNO)
     return im, label
 
 

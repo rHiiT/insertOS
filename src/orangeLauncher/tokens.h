@@ -45,40 +45,42 @@ typedef struct {
     unsigned int sucesso, aviso, perigo;
 } tema_t;
 
+// O escuro espelha o claro: mesmo peso visual, valores invertidos (a sombra e
+// zinc-700 no escuro como e zinc-300 no claro; preta, ela sumia no fundo).
 static const tema_t TEMA_ESCURO = {
-    "escuro",
-    "Escuro",
-    ZINC_950,
-    ZINC_925,
-    ZINC_800,
-    ZINC_800,
-    ZINC_50,
-    ZINC_400,
-    ZINC_700,
-    ZINC_50,
-    ZINC_900,
-    PRETO,
-    VERDE_400,
-    AMBAR_400,
-    VERMELHO_400,
+    .chave = "escuro",
+    .rotulo = "Escuro",
+    .fundo = ZINC_950,
+    .superficie = ZINC_925,
+    .borda = ZINC_800,
+    .destaque = ZINC_800,
+    .texto = ZINC_50,
+    .texto_secundario = ZINC_400,
+    .texto_desabilitado = ZINC_700,
+    .acao = ZINC_50,
+    .acao_texto = ZINC_900,
+    .sombra = ZINC_700,
+    .sucesso = VERDE_400,
+    .aviso = AMBAR_400,
+    .perigo = VERMELHO_400,
 };
 
 static const tema_t TEMA_CLARO = {
-    "claro",
-    "Claro",
-    BRANCO,
-    BRANCO,
-    ZINC_200,
-    ZINC_100,
-    ZINC_950,
-    ZINC_500,
-    ZINC_300,
-    ZINC_900,
-    ZINC_50,
-    ZINC_300,
-    VERDE_600,
-    AMBAR_600,
-    VERMELHO_600,
+    .chave = "claro",
+    .rotulo = "Claro",
+    .fundo = BRANCO,
+    .superficie = BRANCO,
+    .borda = ZINC_200,
+    .destaque = ZINC_100,
+    .texto = ZINC_950,
+    .texto_secundario = ZINC_500,
+    .texto_desabilitado = ZINC_300,
+    .acao = ZINC_900,
+    .acao_texto = ZINC_50,
+    .sombra = ZINC_300,
+    .sucesso = VERDE_600,
+    .aviso = AMBAR_600,
+    .perigo = VERMELHO_600,
 };
 
 static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
@@ -104,7 +106,6 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 
 // tipo: Departure Mono so e nitida em multiplos de 11 px
 #define TIPO_BODY 22
-#define TIPO_TITLE 33
 #define TIPO_DISPLAY 66
 
 // espaco: base 4 px
@@ -116,19 +117,30 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 // borda: 2 px, um pixel da fonte em 22 px
 #define BORDA 2
 
-// grade da tela 640x480
-#define BARRA_TOPO 48
-#define BARRA_BASE 44
-#define AJUSTES_LINHA 48 // altura de cada item da lista de Ajustes
-#define CARTUCHO_CY 200
-#define CARROSSEL_PASSO 224
-#define TITULO_Y 332
-#define TITULO_ENTRELINHA 36
+// grade da tela 640x480 (visual v2: pilulas flutuantes, sem barras)
+#define MARGEM 12           // das pilulas ate a borda da tela
+#define TOPO_CY 26          // centro das pilulas do topo (relogio, sistema, bateria)
+#define BASE_CY 452         // centro das pilulas de acao
+#define CARTUCHO_CY 196     // centro do cartucho em foco (4x)
+#define NOME_CY 356         // centro da pilula com o nome do jogo
+#define CARROSSEL_PASSO 248 // distancia entre cartuchos (vizinhos em x = 72 e 568)
+#define AJUSTES_TOPO 64     // primeira linha da lista de Ajustes
+#define AJUSTES_LINHA 48    // altura de cada item da lista de Ajustes
+#define GRADE_PASSO 16      // grade de pontos do fundo
+#define GRADE_PONTO 2
+
+// pilulas e botoes
+#define PILULA_ALTURA 34
+#define PILULA_PADDING 12 // entre a borda da pilula e o primeiro/ultimo item
+#define PILULA_ESPACO 8   // entre itens dentro da pilula
+#define CANTO 2           // canto cortado: 1 pixel da fonte em 22 px
+#define BOTAO_TAM 22      // circulo ABXY e retangulo L/R
 
 // profundidade
 #define SOMBRA_DESLOC 8
-// vizinhos se misturam 55% com o fundo: recuam nos dois temas
-#define VIZINHO_MISTURA 0.55
+// vizinhos desbotam para o fundo rumo a borda da tela (degrade horizontal)
+#define VIZINHO_MISTURA_MIN 0.25 // lado do foco
+#define VIZINHO_MISTURA_MAX 0.90 // lado da borda
 
 // movimento (ms)
 #define MOVIMENTO_FAST 120
