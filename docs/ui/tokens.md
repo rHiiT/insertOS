@@ -1,7 +1,7 @@
 # Sistema visual — Launcher do OrangeOS
 
-> Status: **proposta v0** (2026-10-07), aguardando confirmação. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
-> Mockup: [`biblioteca-v0.png`](biblioteca-v0.png), gerado por [`mockup-biblioteca.py`](mockup-biblioteca.py).
+> Status: **v1** (2026-10-07): paleta zinc (a mesma do shadcn/ui), tema escuro. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Referência visual: [`biblioteca-v1.png`](biblioteca-v1.png), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a proposta anterior, com neutros quentes e laranja.
 
 ## Personalidade
 
@@ -10,9 +10,9 @@
 | Escolha | Decisão |
 |---|---|
 | Fonte | Departure Mono (pixel, monoespaçada, SIL OFL) |
-| Cor | Neutros quentes (puxados para laranja), laranja de marca, uma cor por sistema |
+| Cor | Neutros zinc, ação primária branca, uma cor por sistema |
 | Raio | **0**: canto reto é coerente com o pixel; os cartuchos trazem a própria forma na arte |
-| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render |
+| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render. Sobre o fundo zinc quase preto, ela pesa pouco; a separação vem do contraste do cartucho |
 
 ## Tipografia
 
@@ -30,35 +30,39 @@ A fonte só é nítida em **múltiplos de 11 px**. Medido em 640×480 (tela de ~
 
 ## Cor
 
-### Primitivos
+Duas camadas: **primitivos** (a escala) e **semânticos** (a função). O código só usa os semânticos; trocar de paleta é mudar para onde eles apontam.
 
-| Token | Hex | Contraste sobre `bg` |
-|---|---|---|
-| `neutral-950` | `#161210` | — |
-| `neutral-900` | `#241D19` | — |
-| `neutral-600` | `#5E5249` | 2,46 (só decorativo/desabilitado) |
-| `neutral-400` | `#A89A8C` | 6,80 |
-| `neutral-100` | `#F3E9DD` | 15,52 |
-| `orange-500` | `#FF8A1F` | 7,90 |
-| `sys-gb` | `#9BBC0F` | 8,50 (verde da tela do Game Boy original) |
-| `sys-gbc` | `#1FB5AC` | 7,33 (azul-petróleo, cor de carcaça do GBC) |
-| `sys-gba` | `#7B6CF0` | 4,65 (índigo do GBA de lançamento) |
-| `sys-pico8` | `#FF77A8` | 7,50 (rosa da paleta oficial do PICO-8) |
+### Primitivos (zinc)
+
+| Token | Hex |
+|---|---|
+| `ZINC_950` | `#09090B` |
+| `ZINC_925` | `#0F0F11` |
+| `ZINC_900` | `#18181B` |
+| `ZINC_800` | `#27272A` |
+| `ZINC_700` | `#3F3F46` |
+| `ZINC_400` | `#A1A1AA` |
+| `ZINC_50` | `#FAFAFA` |
 
 ### Semânticos
 
-| Token | Aponta para | Uso |
-|---|---|---|
-| `color-bg` | `neutral-950` | fundo da tela (~60%) |
-| `color-surface` | `neutral-900` | barras superior e inferior |
-| `color-text` | `neutral-100` | nome do jogo, aba ativa, ações |
-| `color-text-secondary` | `neutral-400` | abas inativas, posição, bateria |
-| `color-text-disabled` | `neutral-600` | dicas L1/R1, decorativo |
-| `color-action` | `orange-500` | botão da ação primária (A) — **só ela** |
-| `color-on-action` | `neutral-950` | texto sobre o laranja (7,90:1) |
-| `color-system` | `sys-*` do sistema atual | sublinhado da aba ativa, detalhes da pilha |
+| Token | Aponta para | Equivalente shadcn | Uso | Contraste sobre o fundo |
+|---|---|---|---|---|
+| `COR_FUNDO` | `ZINC_950` | `background` | fundo da tela | — |
+| `COR_SUPERFICIE` | `ZINC_925` | `card` | barras de abas e de legenda | — |
+| `COR_BORDA` | `ZINC_800` | `border` | linha de 2 px entre as barras e o fundo | — |
+| `COR_TEXTO` | `ZINC_50` | `foreground` | nome do jogo, aba ativa, ações | 19,1:1 |
+| `COR_TEXTO_SECUNDARIO` | `ZINC_400` | `muted-foreground` | abas inativas, contagem | 7,8:1 |
+| `COR_TEXTO_DESABILITADO` | `ZINC_700` | `input` | dicas L1/R1 (decorativo) | — |
+| `COR_ACAO` | `ZINC_50` | `primary` | botão da ação principal | — |
+| `COR_ACAO_TEXTO` | `ZINC_900` | `primary-foreground` | letra sobre a ação | 17,0:1 (sobre a ação) |
+| `COR_SOMBRA` | preto | — | sombra dura do cartucho em foco | — |
 
-Todas as combinações de texto passam **WCAG AA**. `sys-gba` sobre `color-surface` dá 4,15: serve para texto grande e para o sublinhado, não para texto de 22 px.
+As barras precisam da borda: `card` e `background` quase não se distinguem, como no shadcn, onde os cards também têm borda.
+
+### Cor dos sistemas
+
+Identidade de cada console, só no sublinhado da aba ativa: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
 
 ## Espaço
 

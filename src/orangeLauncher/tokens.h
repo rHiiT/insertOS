@@ -2,18 +2,34 @@
 #ifndef ORANGE_TOKENS_H__
 #define ORANGE_TOKENS_H__
 
-// cor: primitivos (0xRRGGBB)
-#define COR_NEUTRAL_950 0x161210
-#define COR_NEUTRAL_900 0x241D19
-#define COR_NEUTRAL_600 0x5E5249
-#define COR_NEUTRAL_400 0xA89A8C
-#define COR_NEUTRAL_100 0xF3E9DD
-#define COR_ORANGE_500 0xFF8A1F
+// cor: primitivos, escala zinc (mesma do shadcn/ui), 0xRRGGBB
+#define ZINC_950 0x09090B
+#define ZINC_925 0x0F0F11
+#define ZINC_900 0x18181B
+#define ZINC_800 0x27272A
+#define ZINC_700 0x3F3F46
+#define ZINC_400 0xA1A1AA
+#define ZINC_50 0xFAFAFA
+#define PRETO 0x000000
+
+// cor: identidade de cada sistema (sublinhado da aba ativa)
 #define COR_SYS_GB 0x9BBC0F
 #define COR_SYS_GBC 0x1FB5AC
 #define COR_SYS_GBA 0x7B6CF0
 #define COR_SYS_PICO8 0xFF77A8
-#define COR_SOMBRA 0x0B0908
+
+// cor: semanticos. O codigo usa so estes; trocar de paleta e mudar o lado direito.
+#define COR_FUNDO ZINC_950              // background
+#define COR_SUPERFICIE ZINC_925         // card: barras de abas e de legenda
+#define COR_BORDA ZINC_800              // border: separa as barras do fundo
+#define COR_TEXTO ZINC_50               // foreground
+#define COR_TEXTO_SECUNDARIO ZINC_400   // muted-foreground: abas inativas, contagem
+#define COR_TEXTO_DESABILITADO ZINC_700 // input: dicas L1/R1
+#define COR_ACAO ZINC_50                // primary: botao da acao principal
+#define COR_ACAO_TEXTO ZINC_900         // primary-foreground
+#define COR_LABEL_TEXTO_ESCURO ZINC_950 // texto do label gerado sobre cor clara
+#define COR_LABEL_TEXTO_CLARO ZINC_50   // texto do label gerado sobre cor escura
+#define COR_SOMBRA PRETO                // sombra dura do cartucho em foco
 
 // tipo: Departure Mono so e nitida em multiplos de 11 px
 #define TIPO_BODY 22
@@ -24,6 +40,9 @@
 #define ESPACO_1 4
 #define ESPACO_2 8
 #define ESPACO_4 16
+
+// borda: 2 px, um pixel da fonte em 22 px
+#define BORDA 2
 
 // grade da tela 640x480
 #define BARRA_TOPO 48

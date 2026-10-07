@@ -389,7 +389,7 @@ static SDL_Surface *compor_foco(sistema_t s, const char *nome)
     SDL_Rect lb = m->label_foco;
     Uint32 fundo = cor_label(nome);
     SDL_FillRect(c, &lb, mapear(c, fundo));
-    Uint32 cor_texto = label_claro(fundo) ? COR_NEUTRAL_950 : 0xFFF8F0;
+    Uint32 cor_texto = label_claro(fundo) ? COR_LABEL_TEXTO_ESCURO : COR_LABEL_TEXTO_CLARO;
 
     char linhas[6][MAX_NOME];
     int max = (lb.h - 12) / TIPO_BODY;
@@ -462,16 +462,18 @@ static int proximo_sistema(int atual, int dir)
 static void desenhar_abas(int sistema)
 {
     SDL_Rect barra = {0, 0, 640, BARRA_TOPO};
-    SDL_FillRect(screen, &barra, mapear(screen, COR_NEUTRAL_900));
-    texto(fonte_body, "L1", COR_NEUTRAL_600, ESPACO_4, BARRA_TOPO / 2, false);
-    texto(fonte_body, "R1", COR_NEUTRAL_600, 640 - ESPACO_4 - largura_texto(fonte_body, "R1"), BARRA_TOPO / 2,
+    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
+    SDL_Rect borda = {0, BARRA_TOPO - BORDA, 640, BORDA};
+    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
+    texto(fonte_body, "L1", COR_TEXTO_DESABILITADO, ESPACO_4, BARRA_TOPO / 2, false);
+    texto(fonte_body, "R1", COR_TEXTO_DESABILITADO, 640 - ESPACO_4 - largura_texto(fonte_body, "R1"), BARRA_TOPO / 2,
           false);
     int x = 84;
     for (int s = 0; s < NUM_SISTEMAS; s++) {
         if (tam_pilha[s] == 0)
             continue; // sistema sem jogos some das abas
         int w = largura_texto(fonte_body, SISTEMAS[s].rotulo);
-        texto(fonte_body, SISTEMAS[s].rotulo, s == sistema ? COR_NEUTRAL_100 : COR_NEUTRAL_400, x, BARRA_TOPO / 2,
+        texto(fonte_body, SISTEMAS[s].rotulo, s == sistema ? COR_TEXTO : COR_TEXTO_SECUNDARIO, x, BARRA_TOPO / 2,
               false);
         if (s == sistema) {
             SDL_Rect sub = {x - ESPACO_1, BARRA_TOPO - 4, w + ESPACO_2, 4};
@@ -484,14 +486,16 @@ static void desenhar_abas(int sistema)
 static void desenhar_legenda(void)
 {
     SDL_Rect barra = {0, 480 - BARRA_BASE, 640, BARRA_BASE};
-    SDL_FillRect(screen, &barra, mapear(screen, COR_NEUTRAL_900));
+    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
+    SDL_Rect borda = {0, 480 - BARRA_BASE, 640, BORDA};
+    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
     int cy = 480 - BARRA_BASE / 2;
     SDL_Rect botao = {ESPACO_4, cy - 12, 24, 24};
-    SDL_FillRect(screen, &botao, mapear(screen, COR_ORANGE_500));
-    texto(fonte_body, "A", COR_NEUTRAL_950, ESPACO_4 + 12, cy, true);
-    texto(fonte_body, "Jogar", COR_NEUTRAL_100, 50, cy, false);
-    texto(fonte_body, "START", COR_NEUTRAL_400, 440, cy, false);
-    texto(fonte_body, "Ajustes", COR_NEUTRAL_100, 520, cy, false);
+    SDL_FillRect(screen, &botao, mapear(screen, COR_ACAO));
+    texto(fonte_body, "A", COR_ACAO_TEXTO, ESPACO_4 + 12, cy, true);
+    texto(fonte_body, "Jogar", COR_TEXTO, 50, cy, false);
+    texto(fonte_body, "START", COR_TEXTO_SECUNDARIO, 440, cy, false);
+    texto(fonte_body, "Ajustes", COR_TEXTO, 520, cy, false);
 }
 
 // `pos` e a posicao animada (fracionaria) do carrossel; `dx`/`dy` deslocam
@@ -525,17 +529,17 @@ static void desenhar_titulo(int s, int dx)
     int n = quebrar(fonte_title, jogos[pilha[s][foco_pilha[s]]].nome, 640 - 2 * ESPACO_4, linhas, 2);
     int y = TITULO_Y;
     for (int i = 0; i < n; i++, y += TITULO_ENTRELINHA)
-        texto(fonte_title, linhas[i], COR_NEUTRAL_100, 320 + dx, y, true);
+        texto(fonte_title, linhas[i], COR_TEXTO, 320 + dx, y, true);
     char contagem[32];
     snprintf(contagem, sizeof(contagem), "%d / %d", foco_pilha[s] + 1, tam_pilha[s]);
-    texto(fonte_body, contagem, COR_NEUTRAL_400, 320 + dx, y + 4, true);
+    texto(fonte_body, contagem, COR_TEXTO_SECUNDARIO, 320 + dx, y + 4, true);
 }
 
 static void desenhar_vazio(void)
 {
-    SDL_FillRect(screen, NULL, mapear(screen, COR_NEUTRAL_950));
-    texto(fonte_body, "Copie seus jogos para a pasta", COR_NEUTRAL_100, 320, 220, true);
-    texto(fonte_body, "Roms do cartão SD e reinicie.", COR_NEUTRAL_100, 320, 250, true);
+    SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
+    texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 220, true);
+    texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 250, true);
 }
 
 static void apresentar(void)
@@ -805,7 +809,7 @@ int main(int argc, char **argv)
             desenhar_vazio();
         }
         else {
-            SDL_FillRect(screen, NULL, mapear(screen, COR_NEUTRAL_950));
+            SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
             if (anim == ANIM_CARROSSEL)
                 pos = pos_de + (foco_pilha[sistema] - pos_de) * ease_out(prog);
             else if (anim != ANIM_SISTEMA)
@@ -834,8 +838,8 @@ int main(int argc, char **argv)
             if (letra_na_tela) {
                 // fundo escuro: a letra branca sobre o texto do label ficava ilegivel
                 SDL_Rect fundo = {320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO};
-                SDL_FillRect(screen, &fundo, mapear(screen, COR_NEUTRAL_900));
-                texto(fonte_display, letra, COR_NEUTRAL_100, 320, CARTUCHO_CY, true);
+                SDL_FillRect(screen, &fundo, mapear(screen, COR_SUPERFICIE));
+                texto(fonte_display, letra, COR_TEXTO, 320, CARTUCHO_CY, true);
             }
         }
         apresentar();

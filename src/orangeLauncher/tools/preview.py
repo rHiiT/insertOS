@@ -14,13 +14,15 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-BG = (0x16, 0x12, 0x10)
-SURF = (0x24, 0x1D, 0x19)
-TXT = (0xF3, 0xE9, 0xDD)
-SEC = (0xA8, 0x9A, 0x8C)
-DIS = (0x5E, 0x52, 0x49)
-ORANGE = (0xFF, 0x8A, 0x1F)
-SOMBRA = (0x0B, 0x09, 0x08)
+BG = (0x09, 0x09, 0x0B)  # COR_FUNDO (zinc-950)
+SURF = (0x0F, 0x0F, 0x11)  # COR_SUPERFICIE
+BORDA = (0x27, 0x27, 0x2A)  # COR_BORDA (zinc-800)
+TXT = (0xFA, 0xFA, 0xFA)  # COR_TEXTO (zinc-50)
+SEC = (0xA1, 0xA1, 0xAA)  # COR_TEXTO_SECUNDARIO (zinc-400)
+DIS = (0x3F, 0x3F, 0x46)  # COR_TEXTO_DESABILITADO (zinc-700)
+ACAO = (0xFA, 0xFA, 0xFA)  # COR_ACAO (primary)
+ACAO_TEXTO = (0x18, 0x18, 0x1B)  # COR_ACAO_TEXTO (primary-foreground)
+SOMBRA = (0x00, 0x00, 0x00)
 SISTEMA = {
     "gb": ("GB", (0x9B, 0xBC, 0x0F)),
     "gbc": ("GBC", (0x1F, 0xB5, 0xAC)),
@@ -62,7 +64,7 @@ def quebrar(texto, fonte, largura, max_linhas):
 
 def label_gerado(nome, w, h, fonte):
     fundo = PALETA_LABEL[zlib.crc32(nome.encode()) % len(PALETA_LABEL)]
-    texto = (0x16, 0x12, 0x10) if luminancia(fundo) > 0.18 else (0xFF, 0xF8, 0xF0)
+    texto = (0x09, 0x09, 0x0B) if luminancia(fundo) > 0.18 else (0xFA, 0xFA, 0xFA)
     im = Image.new("RGB", (w, h), fundo)
     d = ImageDraw.Draw(im)
     altura_linha = 22
@@ -101,6 +103,7 @@ def tela(sistema, jogos, foco, moldes, meta, f22, f33):
     im = Image.new("RGBA", (640, 480), BG)
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 640, 47], fill=SURF)
+    d.rectangle([0, 46, 640, 47], fill=BORDA)
     d.text((16, 13), "L1", font=f22, fill=DIS)
     d.text((596, 13), "R1", font=f22, fill=DIS)
     x = 84
@@ -130,8 +133,9 @@ def tela(sistema, jogos, foco, moldes, meta, f22, f33):
         y += 36
     d.text((320, y + 4), f"{foco + 1} / {len(jogos)}", font=f22, fill=SEC, anchor="mm")
     d.rectangle([0, 436, 640, 480], fill=SURF)
-    d.rectangle([16, 446, 40, 470], fill=ORANGE)
-    d.text((28, 458), "A", font=f22, fill=BG, anchor="mm")
+    d.rectangle([0, 436, 640, 437], fill=BORDA)
+    d.rectangle([16, 446, 40, 470], fill=ACAO)
+    d.text((28, 458), "A", font=f22, fill=ACAO_TEXTO, anchor="mm")
     d.text((50, 447), "Jogar", font=f22, fill=TXT)
     d.text((440, 447), "START", font=f22, fill=SEC)
     d.text((520, 447), "Ajustes", font=f22, fill=TXT)
