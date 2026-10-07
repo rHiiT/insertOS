@@ -116,7 +116,8 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 
     <section data-painel="enviar" hidden>
       <p>Escolha jogos de GB, GBC, GBA ou PICO-8 (.gb, .gbc, .gba, .p8, .p8.png). Cada um vai para a pasta do seu sistema.</p>
-      <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple accept=".gb,.gbc,.gba,.p8,.png"></label>
+      <p class="sec">No iPhone: Escolher jogos › Escolher Arquivo, e navegue até a pasta dos jogos (o app Arquivos abre na última pasta usada).</p>
+      <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple></label>
       <ul class="lista" id="envios"></ul>
     </section>
 
@@ -451,8 +452,24 @@ $("#arquivos").addEventListener("change", async e => {
     $("#envios").prepend(li);
     return li;
   });
-  for (let i = 0; i < arquivos.length; i++) await enviar(arquivos[i], itens[i]);
+  for (let i = 0; i < arquivos.length; i++) {
+    if (ehJogo(arquivos[i].name)) await enviar(arquivos[i], itens[i]);
+    else recusar(itens[i], "não é um jogo de GB, GBC, GBA ou PICO-8");
+  }
 });
+
+// Sem "accept" no campo: o iOS so libera extensoes que conhece, e .gb/.gba
+// ficavam cinza. A extensao e conferida aqui (o servidor confere de novo).
+function ehJogo(nome) {
+  return /\.(gb|gbc|gba|p8)$/i.test(nome) || /\.p8\.png$/i.test(nome);
+}
+
+function recusar(li, msg) {
+  const s = $("small", li);
+  s.textContent = msg;
+  s.className = "erro";
+  $(".barra", li).hidden = true;
+}
 
 function enviar(arquivo, li) {
   return new Promise(fim => {
