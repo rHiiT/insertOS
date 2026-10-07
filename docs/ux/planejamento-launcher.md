@@ -142,29 +142,28 @@ flowchart LR
 
 ## 4. Esqueleto
 
-### Biblioteca (tela principal) — 640×480
+### Biblioteca (tela principal) — 640×480 · layout v2
+
+Referência: frontend Socket. Visual final em `docs/ui/biblioteca-v2.png`.
 
 ```
 ┌────────────────────────────────────────────────┐
-│ L1 ‹  GB   GBC  [GBA]  PICO-8  › R1     ▮▮▮ 82%│  abas de sistema: atual em destaque
+│ ▢12:45▢        ▢ L GBA R ▢          ▢▭ 76%▢   │  pílulas de contorno flutuando
+│ · · · · · · · · · · · · · · · · · · · · · · · ·│  grade de pontos no fundo
+│  ┌──┐        ╔══════════════╗          ┌──┐    │  vizinhos 2× desbotando
+│  │░░│        ║   [label]    ║          │░░│    │  para a borda da tela
+│  └──┘        ║   4×         ║          └──┘    │
+│              ╚══════════════╝                  │
+│            ▐ Ⓐ Advance Wars ▌                  │  pílula preenchida: a ação principal
 │                                                │
-│                                                │
-│        ┌──┐      ╔══════════╗      ┌──┐        │
-│        │  │      ║  [label] ║      │  │        │  vizinhos menores e escurecidos
-│        │  │      ║          ║      │  │        │  dão a noção de "tem mais"
-│        └──┘      ╚══════════╝      └──┘        │
-│                                                │
-│               Pokémon Emerald                  │  nome limpo, centralizado
-│                   12 / 48                      │  posição na pilha
-│                                                │
-│  Ⓐ Jogar                         Ⓧ Ajustes     │  legenda de botões discreta
+│ ▢ Ⓧ Ajustes ▢                                  │
 └────────────────────────────────────────────────┘
 ```
 
-- **Um cartucho em destaque, um vizinho de cada lado.** Mais vizinhos custam desempenho e diminuem o destaque.
-- O cartucho tem a **forma do sistema** (GB cinza alto, GBC colorido, GBA largo, PICO-8 no visual próprio).
-- Troca de sistema: as abas deslizam e a pilha nova entra pela lateral, 150–200 ms.
-- Salto de letra (L2/R2): letra grande sobreposta no centro por ~0,5 s.
+- **Um sistema por vez**, pela sigla (GB, GBC, GBA, PICO-8); L1/R1 trocam. Sistema sem jogos não entra na rotação.
+- **Nome do jogo** numa linha só, em pílula com o A; nome longo ganha reticências. Sem contagem.
+- **Canto cortado** em tudo; **A/B/X/Y em círculo**, **L/R em retângulo**.
+- Relógio acorda o launcher na virada de cada minuto (`SDL_AddTimer`); a bateria vem de `/tmp/percBat`.
 
 ### Animação de inserção
 

@@ -20,6 +20,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include <SDL/SDL.h>
 #include <SDL/SDL_image.h>
@@ -65,9 +66,14 @@ typedef struct {
     SDL_Rect label_foco, label_vizinho;
 } molde_t;
 
+// Vizinhos desbotam em direcao a borda da tela: uma versao para cada lado.
+typedef enum { LADO_ESQ,
+               LADO_DIR,
+               NUM_LADOS } lado_t;
+
 typedef struct {
     int indice; // indice global em `jogos`, -1 se livre
-    SDL_Surface *foco, *vizinho;
+    SDL_Surface *foco, *vizinho[NUM_LADOS];
 } cache_t;
 
 static jogo_t jogos[MAX_JOGOS];
@@ -79,8 +85,9 @@ static int foco_pilha[NUM_SISTEMAS];
 
 static molde_t moldes[NUM_SISTEMAS];
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
-static TTF_Font *fonte_body, *fonte_title, *fonte_display;
+static TTF_Font *fonte_body, *fonte_display;
 static SDL_Surface *video, *screen;
+static SDL_Surface *fundo_grade; // fundo do tema com a grade de pontos, feito em aplicar_tema
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -363,13 +370,34 @@ static void tingir(SDL_Surface *s, Uint32 rgb, double peso)
     SDL_UnlockSurface(s);
 }
 
+// Mistura com `rgb` crescendo em direcao a um lado: o vizinho desbota rumo a
+// borda da tela, como no Socket. Tambem feito uma vez e guardado no cache.
+static void tingir_degrade(SDL_Surface *s, Uint32 rgb, lado_t lado)
+{
+    double r2 = (rgb >> 16) & 0xFF, g2 = (rgb >> 8) & 0xFF, b2 = rgb & 0xFF;
+    SDL_LockSurface(s);
+    for (int x = 0; x < s->w; x++) {
+        double k = (double)x / (s->w - 1);
+        if (lado == LADO_ESQ)
+            k = 1 - k;
+        double peso = VIZINHO_MISTURA_MIN + (VIZINHO_MISTURA_MAX - VIZINHO_MISTURA_MIN) * k;
+        for (int y = 0; y < s->h; y++) {
+            Uint32 *px = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch) + x;
+            Uint8 r, g, b, a;
+            SDL_GetRGBA(*px, s->format, &r, &g, &b, &a);
+            *px = SDL_MapRGBA(s->format, r + (r2 - r) * peso, g + (g2 - g) * peso, b + (b2 - b) * peso, a);
+        }
+    }
+    SDL_UnlockSurface(s);
+}
+
 // Retangulos do label, iguais a res/cartuchos.json (gerado por tools/gerar_cartuchos.py).
 static void carregar_moldes(const char *res)
 {
     static const SDL_Rect LABEL_FOCO[NUM_SISTEMAS] = {
-        {21, 33, 126, 120}, {21, 42, 126, 120}, {15, 30, 144, 72}, {12, 15, 129, 129}};
+        {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}};
     static const SDL_Rect LABEL_VIZINHO[NUM_SISTEMAS] = {
-        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 10, 86, 86}};
+        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}};
     for (int s = 0; s < NUM_SISTEMAS; s++) {
         char nome[64];
         snprintf(nome, sizeof(nome), "cartucho-%s.png", SISTEMAS[s].chave);
@@ -406,13 +434,24 @@ static SDL_Surface *compor_foco(sistema_t s, const char *nome)
     return c;
 }
 
-static SDL_Surface *compor_vizinho(sistema_t s, const char *nome)
+static SDL_Surface *compor_vizinho(sistema_t s, const char *nome, lado_t lado)
 {
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->vizinho);
     SDL_FillRect(c, &m->label_vizinho, mapear(c, cor_label(nome)));
-    tingir(c, COR_FUNDO, VIZINHO_MISTURA);
+    tingir_degrade(c, COR_FUNDO, lado);
     return c;
+}
+
+static void liberar_cache(cache_t *c)
+{
+    if (c->foco)
+        SDL_FreeSurface(c->foco);
+    for (int l = 0; l < NUM_LADOS; l++)
+        if (c->vizinho[l])
+            SDL_FreeSurface(c->vizinho[l]);
+    memset(c, 0, sizeof(*c));
+    c->indice = -1;
 }
 
 // Cache em janela: so os cartuchos perto do foco ficam em memoria.
@@ -431,13 +470,11 @@ static cache_t *obter(sistema_t s, int pos)
             livre = c;
         }
     }
-    if (livre->foco)
-        SDL_FreeSurface(livre->foco);
-    if (livre->vizinho)
-        SDL_FreeSurface(livre->vizinho);
+    liberar_cache(livre);
     livre->indice = idx;
     livre->foco = compor_foco(s, jogos[idx].nome);
-    livre->vizinho = compor_vizinho(s, jogos[idx].nome);
+    for (int l = 0; l < NUM_LADOS; l++)
+        livre->vizinho[l] = compor_vizinho(s, jogos[idx].nome, l);
     return livre;
 }
 
@@ -517,8 +554,8 @@ static int ler_bateria(void)
     return nivel;
 }
 
-// Troca o tema e refaz o que guarda cor do tema: a sombra dos moldes e os
-// cartuchos compostos no cache (os vizinhos se misturam com o fundo).
+// Troca o tema e refaz o que guarda cor do tema: a sombra dos moldes, os
+// cartuchos compostos no cache (os vizinhos desbotam para o fundo) e o fundo.
 static void aplicar_tema(const tema_t *novo)
 {
     tema = novo;
@@ -527,19 +564,132 @@ static void aplicar_tema(const tema_t *novo)
             SDL_FreeSurface(moldes[s].foco_sombra);
         moldes[s].foco_sombra = copiar(moldes[s].foco);
         tingir(moldes[s].foco_sombra, COR_SOMBRA, 1);
-        for (int i = 0; i < JANELA_CACHE; i++) {
-            cache_t *c = &cache[s][i];
-            if (c->foco)
-                SDL_FreeSurface(c->foco);
-            if (c->vizinho)
-                SDL_FreeSurface(c->vizinho);
-            c->foco = c->vizinho = NULL;
-            c->indice = -1;
-        }
+        for (int i = 0; i < JANELA_CACHE; i++)
+            liberar_cache(&cache[s][i]);
     }
+
+    // Fundo com a grade de pontos (cor da borda), desenhado uma vez: a cada
+    // quadro so se copia esta superficie.
+    if (fundo_grade)
+        SDL_FreeSurface(fundo_grade);
+    fundo_grade = SDL_ConvertSurface(screen, screen->format, SDL_SWSURFACE);
+    SDL_FillRect(fundo_grade, NULL, mapear(fundo_grade, COR_FUNDO));
+    for (int y = GRADE_PASSO / 2; y < 480; y += GRADE_PASSO)
+        for (int x = GRADE_PASSO / 2; x < 640; x += GRADE_PASSO) {
+            SDL_Rect p = {x, y, GRADE_PONTO, GRADE_PONTO};
+            SDL_FillRect(fundo_grade, &p, mapear(fundo_grade, COR_BORDA));
+        }
 }
 
 // ------------------------------------------------------------------ render
+
+// -------------------------------------------------------------- componentes
+//
+// Visual v2 (docs/ui/tokens.md): nada de barras; tudo flutua em pilulas de
+// canto cortado. Pilula de contorno para informacao, preenchida para a acao
+// principal. Botoes ABXY em circulo; gatilhos L/R em retangulo cortado.
+
+static void retangulo_cortado(int x, int y, int w, int h, Uint32 cor)
+{
+    Uint32 c = mapear(screen, cor);
+    SDL_Rect a = {x + CANTO, y, w - 2 * CANTO, h};
+    SDL_Rect b = {x, y + CANTO, w, h - 2 * CANTO};
+    SDL_FillRect(screen, &a, c);
+    SDL_FillRect(screen, &b, c);
+}
+
+static void pilula(int x, int y, int w, int h, bool cheia)
+{
+    if (cheia) {
+        retangulo_cortado(x, y, w, h, COR_ACAO);
+        return;
+    }
+    retangulo_cortado(x, y, w, h, COR_BORDA);
+    retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_SUPERFICIE);
+}
+
+// Circulo de pixel (sem suavizacao) de diametro BOTAO_TAM, linha a linha.
+static void botao_redondo(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
+{
+    double r = BOTAO_TAM / 2.0;
+    int y0 = cy - BOTAO_TAM / 2;
+    for (int i = 0; i < BOTAO_TAM; i++) {
+        double dy = i + 0.5 - r;
+        int meia = (int)(sqrt(r * r - dy * dy) + 0.5);
+        SDL_Rect linha = {x + (int)r - meia, y0 + i, 2 * meia, 1};
+        SDL_FillRect(screen, &linha, mapear(screen, fundo));
+    }
+    texto(fonte_body, letra, frente, x + BOTAO_TAM / 2, cy, true);
+}
+
+static void gatilho(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
+{
+    retangulo_cortado(x, cy - BOTAO_TAM / 2, BOTAO_TAM, BOTAO_TAM, fundo);
+    texto(fonte_body, letra, frente, x + BOTAO_TAM / 2, cy, true);
+}
+
+typedef enum { IT_TEXTO,
+               IT_BOTAO,
+               IT_GATILHO,
+               IT_ICONE } item_tipo_t;
+typedef struct {
+    item_tipo_t tipo;
+    const char *texto;
+    icone_t icone;
+    Uint32 cor; // 0: cor padrao do tipo
+} item_t;
+
+typedef enum { ANCORA_ESQ,
+               ANCORA_CENTRO,
+               ANCORA_DIR } ancora_t;
+
+static int largura_item(const item_t *it)
+{
+    if (it->tipo == IT_BOTAO || it->tipo == IT_GATILHO)
+        return BOTAO_TAM;
+    if (it->tipo == IT_ICONE)
+        return icone_mascara[it->icone]->w;
+    return largura_texto(fonte_body, it->texto);
+}
+
+// Pilula com uma fileira de itens. `x` e a borda esquerda, o centro ou a
+// borda direita, conforme a ancora. Dentro da pilula preenchida, botoes e
+// texto invertem as cores (o fundo da pilula vira a letra).
+static void chip(int x, int cy, ancora_t ancora, bool cheia, const item_t *itens, int n)
+{
+    int w = 2 * PILULA_PADDING + (n - 1) * PILULA_ESPACO;
+    for (int i = 0; i < n; i++)
+        w += largura_item(&itens[i]);
+    if (ancora == ANCORA_CENTRO)
+        x -= w / 2;
+    else if (ancora == ANCORA_DIR)
+        x -= w;
+    pilula(x, cy - PILULA_ALTURA / 2, w, PILULA_ALTURA, cheia);
+
+    Uint32 cor_texto = cheia ? COR_ACAO_TEXTO : COR_TEXTO;
+    Uint32 botao_fundo = cheia ? COR_ACAO_TEXTO : COR_ACAO, botao_frente = cheia ? COR_ACAO : COR_ACAO_TEXTO;
+    int cx = x + PILULA_PADDING;
+    for (int i = 0; i < n; i++) {
+        const item_t *it = &itens[i];
+        switch (it->tipo) {
+        case IT_BOTAO:
+            botao_redondo(cx, cy, it->texto, botao_fundo, botao_frente);
+            break;
+        case IT_GATILHO:
+            gatilho(cx, cy, it->texto, botao_fundo, botao_frente);
+            break;
+        case IT_ICONE:
+            desenhar_icone(it->icone, cx + icone_mascara[it->icone]->w / 2, cy,
+                           it->cor ? it->cor : COR_TEXTO_SECUNDARIO);
+            break;
+        default:
+            texto(fonte_body, it->texto, it->cor ? it->cor : cor_texto, cx, cy, false);
+        }
+        cx += largura_item(it) + PILULA_ESPACO;
+    }
+}
+
+// ------------------------------------------------------------------- telas
 
 static void blit_centro(SDL_Surface *s, int cx, int cy)
 {
@@ -557,15 +707,35 @@ static int proximo_sistema(int atual, int dir)
     return atual;
 }
 
-static void desenhar_abas(int sistema)
+static void desenhar_fundo(void) { SDL_BlitSurface(fundo_grade, NULL, screen, NULL); }
+
+// Hora local "HH:MM". ORANGE_RELOGIO fixa um valor (capturas de teste).
+static void hora_atual(char *saida, size_t n)
 {
-    SDL_Rect barra = {0, 0, 640, BARRA_TOPO};
-    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
-    SDL_Rect borda = {0, BARRA_TOPO - BORDA, 640, BORDA};
-    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
-    texto(fonte_body, "L1", COR_TEXTO_DESABILITADO, ESPACO_4, BARRA_TOPO / 2, false);
-    int x_r1 = 640 - ESPACO_4 - largura_texto(fonte_body, "R1");
-    texto(fonte_body, "R1", COR_TEXTO_DESABILITADO, x_r1, BARRA_TOPO / 2, false);
+    const char *fixo = getenv("ORANGE_RELOGIO");
+    if (fixo) {
+        snprintf(saida, n, "%s", fixo);
+        return;
+    }
+    time_t agora = time(NULL);
+    strftime(saida, n, "%H:%M", localtime(&agora));
+}
+
+// Topo: relogio | centro (sistema com L/R, ou titulo da tela) | bateria.
+static void desenhar_topo(const char *centro, bool com_gatilhos)
+{
+    char hora[8];
+    hora_atual(hora, sizeof(hora));
+    item_t relogio[] = {{IT_TEXTO, hora, 0, 0}};
+    chip(MARGEM, TOPO_CY, ANCORA_ESQ, false, relogio, 1);
+
+    if (centro) {
+        item_t sis[] = {{IT_GATILHO, "L", 0, 0}, {IT_TEXTO, centro, 0, 0}, {IT_GATILHO, "R", 0, 0}};
+        if (com_gatilhos)
+            chip(320, TOPO_CY, ANCORA_CENTRO, false, sis, 3);
+        else
+            chip(320, TOPO_CY, ANCORA_CENTRO, false, &sis[1], 1);
+    }
 
     // Bateria: icone + numero; abaixo do limite, cor de perigo (nunca so a cor)
     int nivel = ler_bateria();
@@ -573,63 +743,25 @@ static void desenhar_abas(int sistema)
         char pct[16];
         snprintf(pct, sizeof(pct), "%d%%", nivel);
         bool alerta = nivel < BATERIA_ALERTA;
-        Uint32 cor = alerta ? COR_PERIGO : COR_TEXTO_SECUNDARIO;
-        int x_pct = x_r1 - ESPACO_4 - largura_texto(fonte_body, pct);
-        texto(fonte_body, pct, cor, x_pct, BARRA_TOPO / 2, false);
         icone_t ic = alerta ? IC_BATERIA_ALERTA : nivel >= 70 ? IC_BATERIA_CHEIA
                                               : nivel >= 30   ? IC_BATERIA_MEDIA
                                                               : IC_BATERIA_BAIXA;
-        desenhar_icone(ic, x_pct - ESPACO_1 - 12, BARRA_TOPO / 2, cor);
-    }
-    // Abas centralizadas: soma a largura das visiveis (sistema sem jogos some)
-    int total = 0, visiveis = 0;
-    for (int s = 0; s < NUM_SISTEMAS; s++) {
-        if (tam_pilha[s] == 0)
-            continue;
-        total += largura_texto(fonte_body, SISTEMAS[s].rotulo);
-        visiveis++;
-    }
-    total += (visiveis - 1) * ESPACO_8;
-    int x = (640 - total) / 2;
-    for (int s = 0; s < NUM_SISTEMAS; s++) {
-        if (tam_pilha[s] == 0)
-            continue;
-        int w = largura_texto(fonte_body, SISTEMAS[s].rotulo);
-        texto(fonte_body, SISTEMAS[s].rotulo, s == sistema ? COR_TEXTO : COR_TEXTO_SECUNDARIO, x, BARRA_TOPO / 2,
-              false);
-        if (s == sistema) {
-            SDL_Rect sub = {x - ESPACO_1, BARRA_TOPO - 4, w + ESPACO_2, 4};
-            SDL_FillRect(screen, &sub, mapear(screen, SISTEMAS[s].cor));
-        }
-        x += w + ESPACO_8;
+        Uint32 cor = alerta ? COR_PERIGO : 0;
+        item_t bat[] = {{IT_ICONE, NULL, ic, cor}, {IT_TEXTO, pct, 0, cor}};
+        chip(640 - MARGEM, TOPO_CY, ANCORA_DIR, false, bat, 2);
     }
 }
 
-// Tecla na legenda: acao principal preenchida, secundaria so com contorno.
-// Devolve o x logo depois do texto.
-static int legenda_botao(int x, int cy, const char *tecla, const char *rotulo, bool principal)
+// Acoes no canto inferior: primeira a esquerda, segunda a direita.
+static void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, bool cheia_esq, const char *botao_dir,
+                           const char *rotulo_dir)
 {
-    SDL_Rect b = {x, cy - 12, 24, 24};
-    SDL_FillRect(screen, &b, mapear(screen, principal ? COR_ACAO : COR_TEXTO_SECUNDARIO));
-    if (!principal) {
-        SDL_Rect miolo = {b.x + BORDA, b.y + BORDA, 24 - 2 * BORDA, 24 - 2 * BORDA};
-        SDL_FillRect(screen, &miolo, mapear(screen, COR_SUPERFICIE));
+    item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
+    chip(MARGEM, BASE_CY, ANCORA_ESQ, cheia_esq, esq, 2);
+    if (botao_dir) {
+        item_t dir[] = {{IT_BOTAO, botao_dir, 0, 0}, {IT_TEXTO, rotulo_dir, 0, 0}};
+        chip(640 - MARGEM, BASE_CY, ANCORA_DIR, false, dir, 2);
     }
-    texto(fonte_body, tecla, principal ? COR_ACAO_TEXTO : COR_TEXTO_SECUNDARIO, x + 12, cy, true);
-    texto(fonte_body, rotulo, COR_TEXTO, x + 24 + ESPACO_2, cy, false);
-    return x + 24 + ESPACO_2 + largura_texto(fonte_body, rotulo);
-}
-
-static void desenhar_legenda(void)
-{
-    SDL_Rect barra = {0, 480 - BARRA_BASE, 640, BARRA_BASE};
-    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
-    SDL_Rect borda = {0, 480 - BARRA_BASE, 640, BORDA};
-    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
-    int cy = 480 - BARRA_BASE / 2;
-    legenda_botao(ESPACO_4, cy, "A", "Jogar", true);
-    int x_ajustes = 640 - ESPACO_4 - largura_texto(fonte_body, "Ajustes") - ESPACO_2 - 24;
-    legenda_botao(x_ajustes, cy, "X", "Ajustes", false);
 }
 
 // `pos` e a posicao animada (fracionaria) do carrossel; `dx`/`dy` deslocam
@@ -651,30 +783,31 @@ static void desenhar_pilha(int s, double pos, int dx, int dy_foco)
             blit_centro(c->foco, cx, CARTUCHO_CY + dy_foco);
         }
         else
-            blit_centro(c->vizinho, cx, CARTUCHO_CY);
+            blit_centro(c->vizinho[k < foco ? LADO_ESQ : LADO_DIR], cx, CARTUCHO_CY);
     }
 }
 
-static void desenhar_titulo(int s, int dx)
+// Nome do jogo em foco: pilula preenchida com o A (a acao principal e jogar).
+// Nome longo vira uma linha com reticencias.
+static void desenhar_nome(int s, int dx)
 {
     if (tam_pilha[s] == 0)
         return;
-    char linhas[2][MAX_NOME];
-    int n = quebrar(fonte_title, jogos[pilha[s][foco_pilha[s]]].nome, 640 - 2 * ESPACO_4, linhas, 2);
-    int y = TITULO_Y;
-    for (int i = 0; i < n; i++, y += TITULO_ENTRELINHA)
-        texto(fonte_title, linhas[i], COR_TEXTO, 320 + dx, y, true);
-    char contagem[32];
-    snprintf(contagem, sizeof(contagem), "%d / %d", foco_pilha[s] + 1, tam_pilha[s]);
-    texto(fonte_body, contagem, COR_TEXTO_SECUNDARIO, 320 + dx, y + 4, true);
+    char linha[1][MAX_NOME];
+    int max = 640 - 2 * MARGEM - 2 * PILULA_PADDING - BOTAO_TAM - PILULA_ESPACO;
+    quebrar(fonte_body, jogos[pilha[s][foco_pilha[s]]].nome, max, linha, 1);
+    item_t nome[] = {{IT_BOTAO, "A", 0, 0}, {IT_TEXTO, linha[0], 0, 0}};
+    chip(320 + dx, NOME_CY, ANCORA_CENTRO, true, nome, 2);
 }
 
 static void desenhar_vazio(void)
 {
-    SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
+    desenhar_fundo();
+    desenhar_topo(NULL, false);
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
     texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 230, true);
     texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 260, true);
+    desenhar_acoes("X", "Ajustes", false, NULL, NULL);
 }
 
 // Ajustes: lista de itens com valor; por enquanto so o tema.
@@ -684,36 +817,23 @@ static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema"};
 
 static void desenhar_ajustes(int selecionado)
 {
-    SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
-    SDL_Rect barra = {0, 0, 640, BARRA_TOPO};
-    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
-    SDL_Rect borda = {0, BARRA_TOPO - BORDA, 640, BORDA};
-    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
-    texto(fonte_body, "Ajustes", COR_TEXTO, 320, BARRA_TOPO / 2, true);
+    desenhar_fundo();
+    desenhar_topo("Ajustes", false);
 
     for (int i = 0; i < NUM_AJUSTES; i++) {
-        int y = BARRA_TOPO + ESPACO_4 + i * AJUSTES_LINHA;
+        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
-        if (i == selecionado) {
-            SDL_Rect linha = {ESPACO_4, y, 640 - 2 * ESPACO_4, AJUSTES_LINHA};
-            SDL_FillRect(screen, &linha, mapear(screen, COR_DESTAQUE));
-        }
-        desenhar_icone(tema == &TEMA_ESCURO ? IC_LUA : IC_SOL, ESPACO_8 + 12, cy, COR_TEXTO);
-        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, ESPACO_8 + 24 + ESPACO_2, cy, false);
+        if (i == selecionado)
+            retangulo_cortado(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA, COR_DESTAQUE);
+        int x = MARGEM + PILULA_PADDING;
+        desenhar_icone(tema == &TEMA_ESCURO ? IC_LUA : IC_SOL, x + 12, cy, COR_TEXTO);
+        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x + 24 + ESPACO_2, cy, false);
         char valor[64];
         snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
-              640 - ESPACO_8 - largura_texto(fonte_body, valor), cy, false);
+              640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
     }
-
-    SDL_Rect base = {0, 480 - BARRA_BASE, 640, BARRA_BASE};
-    SDL_FillRect(screen, &base, mapear(screen, COR_SUPERFICIE));
-    SDL_Rect borda_base = {0, 480 - BARRA_BASE, 640, BORDA};
-    SDL_FillRect(screen, &borda_base, mapear(screen, COR_BORDA));
-    int cy = 480 - BARRA_BASE / 2;
-    legenda_botao(ESPACO_4, cy, "A", "Alterar", true);
-    int x_voltar = 640 - ESPACO_4 - largura_texto(fonte_body, "Voltar") - ESPACO_2 - 24;
-    legenda_botao(x_voltar, cy, "B", "Voltar", false);
+    desenhar_acoes("A", "Alterar", true, "B", "Voltar");
 }
 
 static void apresentar(void)
@@ -779,6 +899,20 @@ static void registrar_recente(const char *arquivo, const char *nome, const char 
     rename(tmp, arquivo);
 }
 
+// Acorda o launcher na virada de cada minuto: parado ele dorme em
+// SDL_WaitEvent, e sem isso o relogio (e a bateria) congelariam na tela.
+static Uint32 tique_do_relogio(Uint32 intervalo, void *param)
+{
+    (void)intervalo;
+    (void)param;
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = SDL_USEREVENT;
+    SDL_PushEvent(&e);
+    time_t agora = time(NULL);
+    return (60 - localtime(&agora)->tm_sec) * 1000;
+}
+
 // -------------------------------------------------------------------- main
 
 typedef enum { ANIM_NENHUMA,
@@ -831,7 +965,7 @@ int main(int argc, char **argv)
     const char *arq_recentes = argc > 6 ? argv[6] : NULL;
     Uint32 t_inicio = SDL_GetTicks();
 
-    SDL_Init(SDL_INIT_VIDEO);
+    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
     sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
     SDL_EnableKeyRepeat(300, 50);
@@ -845,9 +979,8 @@ int main(int argc, char **argv)
         screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
-    fonte_title = TTF_OpenFont(argv[3], TIPO_TITLE);
     fonte_display = TTF_OpenFont(argv[3], TIPO_DISPLAY);
-    if (!fonte_body || !fonte_title || !fonte_display) {
+    if (!fonte_body || !fonte_display) {
         fprintf(stderr, "erro: fonte %s\n", argv[3]);
         return 1;
     }
@@ -859,6 +992,9 @@ int main(int argc, char **argv)
     montar_pilhas();
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
+
+    time_t agora = time(NULL);
+    SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
 
     int sistema = carregar_estado(arq_estado);
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
@@ -1013,7 +1149,7 @@ int main(int argc, char **argv)
             desenhar_vazio();
         }
         else {
-            SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
+            desenhar_fundo();
             if (anim == ANIM_CARROSSEL)
                 pos = pos_de + (foco_pilha[sistema] - pos_de) * ease_out(prog);
             else if (anim != ANIM_SISTEMA)
@@ -1023,8 +1159,8 @@ int main(int argc, char **argv)
                 int dx = (int)(640 * ease_in_out(prog)) * dir_sistema;
                 desenhar_pilha(sistema_de, foco_pilha[sistema_de], -dx, 0);
                 desenhar_pilha(sistema, pos, dir_sistema * 640 - dx, 0);
-                desenhar_titulo(sistema_de, -dx);
-                desenhar_titulo(sistema, dir_sistema * 640 - dx);
+                desenhar_nome(sistema_de, -dx);
+                desenhar_nome(sistema, dir_sistema * 640 - dx);
             }
             else if (anim == ANIM_INSERIR) {
                 // antecipacao: sobe 8 px no primeiro quinto, depois desce para fora da tela
@@ -1034,15 +1170,14 @@ int main(int argc, char **argv)
             }
             else {
                 desenhar_pilha(sistema, pos, 0, 0);
-                desenhar_titulo(sistema, 0);
+                desenhar_nome(sistema, 0);
             }
-            desenhar_abas(sistema);
-            desenhar_legenda();
+            desenhar_topo(SISTEMAS[sistema].rotulo, true);
+            desenhar_acoes("X", "Ajustes", false, NULL, NULL);
             letra_na_tela = SDL_GetTicks() < letra_ate;
             if (letra_na_tela) {
-                // fundo escuro: a letra branca sobre o texto do label ficava ilegivel
-                SDL_Rect fundo = {320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO};
-                SDL_FillRect(screen, &fundo, mapear(screen, COR_SUPERFICIE));
+                // pilula atras da letra: sobre o texto do label ela ficava ilegivel
+                pilula(320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO, false);
                 texto(fonte_display, letra, COR_TEXTO, 320, CARTUCHO_CY, true);
             }
         }

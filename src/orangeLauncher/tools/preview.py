@@ -1,170 +1,104 @@
-"""Preview da biblioteca: cartuchos com label gerado, uma tela por sistema.
+"""Referencia visual do launcher (layout v2): quatro telas, temas escuro e claro.
 
-Referencia visual para a implementacao em C. O label gerado segue a regra
-do launcher: cor de fundo escolhida pelo hash do nome numa paleta fixa,
-nome em Departure Mono 22 px, texto claro ou escuro pelo contraste.
+Espelha o que o launcher desenha em C, com os mesmos tokens de tokens.h, para
+revisar o visual sem compilar. Gera docs/ui/biblioteca-v2.png.
 
-Uso: python3 -I preview.py <fonte.otf> <pasta-dos-moldes> <saida.png>
+Uso: python3 -I preview.py <fonte.otf> <pasta-res> <saida.png>
 """
-
-import json
-import sys
-import zlib
+import sys, json, zlib
 from pathlib import Path
-
 from PIL import Image, ImageDraw, ImageFont
-
-BG = (0x09, 0x09, 0x0B)  # COR_FUNDO (zinc-950)
-SURF = (0x0F, 0x0F, 0x11)  # COR_SUPERFICIE
-BORDA = (0x27, 0x27, 0x2A)  # COR_BORDA (zinc-800)
-TXT = (0xFA, 0xFA, 0xFA)  # COR_TEXTO (zinc-50)
-SEC = (0xA1, 0xA1, 0xAA)  # COR_TEXTO_SECUNDARIO (zinc-400)
-DIS = (0x3F, 0x3F, 0x46)  # COR_TEXTO_DESABILITADO (zinc-700)
-ACAO = (0xFA, 0xFA, 0xFA)  # COR_ACAO (primary)
-ACAO_TEXTO = (0x18, 0x18, 0x1B)  # COR_ACAO_TEXTO (primary-foreground)
-SOMBRA = (0x00, 0x00, 0x00)
-SISTEMA = {
-    "gb": ("GB", (0x9B, 0xBC, 0x0F)),
-    "gbc": ("GBC", (0x1F, 0xB5, 0xAC)),
-    "gba": ("GBA", (0x7B, 0x6C, 0xF0)),
-    "pico8": ("PICO-8", (0xFF, 0x77, 0xA8)),
+FONTE = sys.argv[1]; RES = Path(sys.argv[2]); SAIDA = sys.argv[3]
+f22 = ImageFont.truetype(FONTE, 22)
+Z = dict(b=(255,255,255), z50=(0xfa,0xfa,0xfa), z200=(0xe4,0xe4,0xe7), z300=(0xd4,0xd4,0xd8), z500=(0x71,0x71,0x7a),
+         z400=(0xa1,0xa1,0xaa), z700=(0x3f,0x3f,0x46), z800=(0x27,0x27,0x2a), z900=(0x18,0x18,0x1b), z925=(0x0f,0x0f,0x11), z950=(0x09,0x09,0x0b))
+TEMAS = {  # mesmos papeis; o escuro espelha o claro
+ "claro":  dict(fundo=Z["b"], sup=Z["b"], borda=Z["z200"], texto=Z["z950"], sec=Z["z500"], acao=Z["z900"], acao_t=Z["z50"], sombra=Z["z300"]),
+ "escuro": dict(fundo=Z["z950"], sup=Z["z925"], borda=Z["z800"], texto=Z["z50"], sec=Z["z400"], acao=Z["z50"], acao_t=Z["z900"], sombra=Z["z700"]),
 }
-# Paleta dos labels gerados: tons saturados de etiqueta impressa.
-PALETA_LABEL = [
-    (0xC8, 0x3C, 0x2E), (0xE8, 0x9A, 0x1E), (0x2E, 0x8B, 0x57), (0x24, 0x6B, 0xB8),
-    (0x7A, 0x3E, 0xA8), (0xD9, 0x5D, 0x8C), (0x1E, 0x9A, 0x9A), (0xEE, 0xD8, 0x9E),
-]
+PALETA = [(0xC8,0x3C,0x2E),(0xE8,0x9A,0x1E),(0x2E,0x8B,0x57),(0x24,0x6B,0xB8),(0x7A,0x3E,0xA8),(0xD9,0x5D,0x8C),(0x1E,0x9A,0x9A),(0xEE,0xD8,0x9E)]
+meta = json.loads((RES / "cartuchos.json").read_text())
 
+def cortado(d, x0, y0, x1, y1, cor):
+    d.rectangle([x0+2, y0, x1-2, y1], fill=cor); d.rectangle([x0, y0+2, x1, y1-2], fill=cor)
 
-def luminancia(c):
-    def canal(v):
-        v /= 255
-        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-    r, g, b = (canal(v) for v in c)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+def pilula(d, x0, y0, x1, y1, t, cheia):
+    if cheia: cortado(d, x0, y0, x1, y1, t["acao"])
+    else: cortado(d, x0, y0, x1, y1, t["borda"]); cortado(d, x0+2, y0+2, x1-2, y1-2, t["sup"])
 
+def botao(d, x, cy, letra, fundo, frente):
+    """ABXY: circulo de pixel (sem suavizacao), 22 px."""
+    d.ellipse([x, cy-11, x+21, cy+10], fill=fundo)
+    d.text((x+11, cy), letra, font=f22, fill=frente, anchor="mm"); return x + 22
 
-def quebrar(texto, fonte, largura, max_linhas):
-    linhas, atual = [], ""
-    for palavra in texto.split():
-        teste = f"{atual} {palavra}".strip()
-        if fonte.getlength(teste) <= largura:
-            atual = teste
+def gatilho(d, x, cy, letra, fundo, frente):
+    """L/R: retangulo de canto cortado."""
+    cortado(d, x, cy-11, x+21, cy+10, fundo)
+    d.text((x+11, cy), letra, font=f22, fill=frente, anchor="mm"); return x + 22
+
+def chip(d, cy, itens, t, cheia=False, x=None, direita=None, centro=None):
+    larg = 12 + sum((22 if k in ("botao", "gatilho") else v.width if k == "icone" else d.textlength(v, font=f22)) + 8 for k, v in itens) + 4
+    if centro is not None: x = int(centro - larg / 2)
+    if direita is not None: x = int(direita - larg)
+    pilula(d, x, cy-17, x+larg, cy+17, t, cheia)
+    txt = t["acao_t"] if cheia else t["texto"]
+    # dentro de pilula cheia, o botao inverte (fundo da pilula vira a letra)
+    bf, bl = (t["acao_t"], t["acao"]) if cheia else (t["acao"], t["acao_t"])
+    cx = x + 12
+    for k, v in itens:
+        if k == "botao": cx = botao(d, cx, cy, v, bf, bl) + 8
+        elif k == "gatilho": cx = gatilho(d, cx, cy, v, bf, bl) + 8
+        elif k == "icone":
+            d._image.paste(Image.new("RGB", v.size, t["sec"]), (cx, cy - v.height // 2), v); cx += v.width + 8
         else:
-            if atual:
-                linhas.append(atual)
-            atual = palavra
-    if atual:
-        linhas.append(atual)
-    if len(linhas) > max_linhas:
-        linhas = linhas[:max_linhas]
-        linhas[-1] = linhas[-1][: max(1, int(largura // fonte.getlength("M")) - 1)] + "…"
-    return linhas
+            d.text((cx, cy), v, font=f22, fill=txt, anchor="lm"); cx += d.textlength(v, font=f22) + 8
 
+def label(img, lb, nome, texto=True, fonte_label=None):
+    cor = PALETA[zlib.crc32(nome.encode()) % len(PALETA)]
+    d = ImageDraw.Draw(img); x0, y0, w, h = lb["x"], lb["y"], lb["largura"], lb["altura"]
+    d.rectangle([x0, y0, x0+w-1, y0+h-1], fill=cor)
+    if not texto: return
+    linhas, atual = [], ""
+    for p in nome.split():
+        tst = (atual + " " + p).strip()
+        if d.textlength(tst, font=f22) <= w - 16: atual = tst
+        else: linhas.append(atual); atual = p
+    linhas.append(atual); linhas = linhas[:4]
+    y = y0 + (h - len(linhas) * 22) // 2 + 11
+    for l in linhas: d.text((x0 + w // 2, y), l, font=f22, fill=(0x09,0x09,0x0b), anchor="mm"); y += 22
 
-def label_gerado(nome, w, h, fonte):
-    fundo = PALETA_LABEL[zlib.crc32(nome.encode()) % len(PALETA_LABEL)]
-    texto = (0x09, 0x09, 0x0B) if luminancia(fundo) > 0.18 else (0xFA, 0xFA, 0xFA)
-    im = Image.new("RGB", (w, h), fundo)
-    d = ImageDraw.Draw(im)
-    altura_linha = 22
-    linhas = quebrar(nome, fonte, w - 12, max(1, (h - 12) // altura_linha))
-    y = (h - len(linhas) * altura_linha) // 2
-    for linha in linhas:
-        d.text((w // 2, y + altura_linha // 2), linha, font=fonte, fill=texto, anchor="mm")
-        y += altura_linha
-    return im
+def desbotar(im, fundo, lado):
+    out = im.copy(); px = out.load(); w, h = im.size
+    for x in range(w):
+        k = x / (w - 1); k = 1 - k if lado == "esq" else k; peso = 0.25 + 0.65 * k
+        for y in range(h):
+            r, g, b, a = px[x, y]
+            if a: px[x, y] = (int(r + (fundo[0]-r)*peso), int(g + (fundo[1]-g)*peso), int(b + (fundo[2]-b)*peso), a)
+    return out
 
+def tela(tema, sistema, sigla, jogos):
+    t = TEMAS[tema]
+    im = Image.new("RGBA", (640, 480), t["fundo"] + (255,)); d = ImageDraw.Draw(im)
+    for y in range(8, 480, 16):
+        for x in range(8, 640, 16): d.rectangle([x, y, x+1, y+1], fill=t["borda"])
+    chip(d, 26, [("texto", "12:45")], t, x=12)
+    chip(d, 26, [("gatilho", "L"), ("texto", sigla), ("gatilho", "R")], t, centro=320)
+    chip(d, 26, [("icone", Image.open(RES / "icones/battery-medium-24.png").getchannel("A")), ("texto", "76%")], t, direita=628)
+    m = meta[sistema]; cy = 196
+    for nome, cx, lado in ((jogos[0], 72, "esq"), (jogos[2], 568, "dir")):
+        v = Image.open(RES / f"cartucho-{sistema}-vizinho.png").convert("RGBA"); label(v, m["vizinho"]["label"], nome, texto=False)
+        v = desbotar(v, t["fundo"], lado); im.alpha_composite(v, (cx - v.width // 2, cy - v.height // 2))
+    foco = Image.open(RES / f"cartucho-{sistema}.png").convert("RGBA"); label(foco, m["foco"]["label"], jogos[1])
+    s = Image.new("RGBA", foco.size, t["sombra"] + (255,)); s.putalpha(foco.getchannel("A"))
+    im.alpha_composite(s, (320 - foco.width // 2 + 8, cy - foco.height // 2 + 8)); im.alpha_composite(foco, (320 - foco.width // 2, cy - foco.height // 2))
+    chip(d, 356, [("botao", "A"), ("texto", jogos[1])], t, cheia=True, centro=320)
+    chip(d, 452, [("botao", "X"), ("texto", "Ajustes")], t, x=12)
+    return im.convert("RGB")
 
-def cartucho(molde, meta, nome, fonte):
-    im = molde.copy()
-    lb = meta["label"]
-    im.paste(label_gerado(nome, lb["largura"], lb["altura"], fonte), (lb["x"], lb["y"]))
-    return im
-
-
-def cartucho_vizinho(molde, meta, nome):
-    """Vizinho: so a cor do label; texto nesse tamanho seria ilegivel."""
-    im = molde.copy()
-    lb = meta["label"]
-    fundo = PALETA_LABEL[zlib.crc32(nome.encode()) % len(PALETA_LABEL)]
-    im.paste(Image.new("RGB", (lb["largura"], lb["altura"]), fundo), (lb["x"], lb["y"]))
-    return im
-
-
-def escurecer(im, fator):
-    preto = Image.new("RGBA", im.size, (0, 0, 0, 255))
-    escuro = Image.blend(im, preto, 1 - fator)
-    escuro.putalpha(im.getchannel("A"))
-    return escuro
-
-
-def tela(sistema, jogos, foco, moldes, meta, f22, f33):
-    im = Image.new("RGBA", (640, 480), BG)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 640, 47], fill=SURF)
-    d.rectangle([0, 46, 640, 47], fill=BORDA)
-    d.text((16, 13), "L1", font=f22, fill=DIS)
-    d.text((596, 13), "R1", font=f22, fill=DIS)
-    total = sum(d.textlength(r, font=f22) for r, _ in SISTEMA.values()) + (len(SISTEMA) - 1) * 32
-    x = (640 - total) // 2  # abas centralizadas
-    for chave, (rotulo, cor) in SISTEMA.items():
-        w = d.textlength(rotulo, font=f22)
-        d.text((x, 13), rotulo, font=f22, fill=TXT if chave == sistema else SEC)
-        if chave == sistema:
-            d.rectangle([x - 4, 44, x + w + 4, 47], fill=cor)
-        x += w + 32
-
-    centro_y = 200
-    m = meta[sistema]
-    principal = cartucho(moldes[sistema], m["foco"], jogos[foco], f22)
-    for nome, cx in ((jogos[foco - 1], 96), (jogos[foco + 1], 544)):
-        v = escurecer(cartucho_vizinho(moldes[sistema + "-vizinho"], m["vizinho"], nome), 0.45)
-        im.alpha_composite(v, (cx - v.width // 2, centro_y - v.height // 2))
-    px, py = 320 - principal.width // 2, centro_y - principal.height // 2
-    sombra = Image.new("RGBA", principal.size, SOMBRA + (255,))
-    sombra.putalpha(principal.getchannel("A"))
-    im.alpha_composite(sombra, (px + 8, py + 8))
-    im.alpha_composite(principal, (px, py))
-
-    titulo = quebrar(jogos[foco], f33, 640 - 32, 2)
-    y = 332  # topo fixo: o titulo cresce para baixo, longe do cartucho
-    for linha in titulo:
-        d.text((320, y), linha, font=f33, fill=TXT, anchor="mm")
-        y += 36
-    d.text((320, y + 4), f"{foco + 1} / {len(jogos)}", font=f22, fill=SEC, anchor="mm")
-    d.rectangle([0, 436, 640, 480], fill=SURF)
-    d.rectangle([0, 436, 640, 437], fill=BORDA)
-    d.rectangle([16, 446, 40, 470], fill=ACAO)
-    d.text((28, 458), "A", font=f22, fill=ACAO_TEXTO, anchor="mm")
-    d.text((50, 447), "Jogar", font=f22, fill=TXT)
-    x_aj = 640 - 16 - d.textlength("Ajustes", font=f22)
-    d.rectangle([x_aj - 32, 446, x_aj - 9, 469], outline=SEC, width=2)
-    d.text((x_aj - 20, 458), "X", font=f22, fill=SEC, anchor="mm")
-    d.text((x_aj, 447), "Ajustes", font=f22, fill=TXT)
-    return im
-
-
-def main(fonte_path, moldes_dir, saida):
-    f22 = ImageFont.truetype(fonte_path, 22)
-    f33 = ImageFont.truetype(fonte_path, 33)
-    meta = json.loads((moldes_dir / "cartuchos.json").read_text())
-    moldes = {}
-    for k in meta:
-        moldes[k] = Image.open(moldes_dir / f"cartucho-{k}.png").convert("RGBA")
-        moldes[k + "-vizinho"] = Image.open(moldes_dir / f"cartucho-{k}-vizinho.png").convert("RGBA")
-    exemplos = {
-        "gb": (["Kirby's Dream Land", "Tetris", "Wario Land"], 1),
-        "gbc": (["Pokémon Crystal", "The Legend of Zelda: Oracle of Ages", "Wario Land 3"], 1),
-        "gba": (["Metroid Fusion", "Pokémon Emerald", "Advance Wars"], 1),
-        "pico8": (["Celeste", "Pico Night Punkin'", "Poom"], 1),
-    }
-    telas = [tela(s, j, f, moldes, meta, f22, f33) for s, (j, f) in exemplos.items()]
-    folha = Image.new("RGBA", (640 * 2 + 16, 480 * 2 + 16), (0x40, 0x40, 0x40, 255))
-    for i, t in enumerate(telas):
-        folha.alpha_composite(t, ((i % 2) * 656, (i // 2) * 496))
-    folha.convert("RGB").save(saida)
-
-
-if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+telas = [tela("escuro", "gba", "GBA", ("Metroid Fusion", "Advance Wars", "Golden Sun")),
+         tela("claro", "gba", "GBA", ("Metroid Fusion", "Advance Wars", "Golden Sun")),
+         tela("escuro", "gb", "GB", ("Dr. Mario", "Kirby's Dream Land", "Tetris")),
+         tela("claro", "pico8", "PICO-8", ("celeste", "poom", "porklike"))]
+o = Image.new("RGB", (1296, 976), (120, 120, 120))
+for i, im in enumerate(telas): o.paste(im, ((i % 2) * 656, (i // 2) * 496))
+o.save(SAIDA)

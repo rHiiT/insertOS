@@ -1,18 +1,18 @@
 # Sistema visual — Launcher do OrangeOS
 
 > Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
-> Referência visual: [`biblioteca-v1.png`](biblioteca-v1.png), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a proposta anterior, com neutros quentes e laranja.
+> Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
 
 ## Personalidade
 
-**Retrô, contida, tátil.** O cartucho é o protagonista; a interface em volta é escura, quieta e pixelada, como a etiqueta de um console. Lúdica nos objetos (cartuchos, cor do sistema), séria na moldura (fundo, texto).
+**Retrô, contida, tátil.** O cartucho é o protagonista e ocupa a tela; a interface em volta é leve, quieta e pixelada: nada de barras, só pílulas pequenas flutuando sobre uma grade de pontos. Lúdica nos objetos (cartuchos), séria na moldura (fundo, texto).
 
 | Escolha | Decisão |
 |---|---|
 | Fonte | Departure Mono (pixel, monoespaçada, SIL OFL) |
-| Cor | Neutros zinc, ação primária branca, uma cor por sistema |
-| Raio | **0**: canto reto é coerente com o pixel; os cartuchos trazem a própria forma na arte |
-| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render. Sobre o fundo zinc quase preto, ela pesa pouco; a separação vem do contraste do cartucho |
+| Cor | Neutros zinc (shadcn/ui), temas escuro e claro, o escuro espelhando o claro |
+| Canto | **Cortado** (2 px, `CANTO`): o arredondado mínimo do pixel art. Raio suave borraria |
+| Sombra | **Dura, sem desfoque** (deslocamento sólido): estética pixel e custo zero de render |
 
 ## Tipografia
 
@@ -20,8 +20,7 @@ A fonte só é nítida em **múltiplos de 11 px**. Medido em 640×480 (tela de ~
 
 | Token | Tamanho | Altura da maiúscula | Colunas em 640 px | Uso |
 |---|---|---|---|---|
-| `type-body` | 22 px | 16 px (~1,8 mm) | 45 | abas, legenda de botões, posição, ajustes |
-| `type-title` | 33 px | 24 px (~2,7 mm) | 30 | nome do jogo em destaque |
+| `type-body` | 22 px | 16 px (~1,8 mm) | 45 | todo texto: pílulas, nome do jogo, Ajustes |
 | `type-display` | 66 px | 48 px | 15 | letra do salto (L2/R2) |
 
 - **11 px está fora**: a maiúscula fica com 8 px (~0,9 mm), ilegível no aparelho.
@@ -43,11 +42,11 @@ O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativ
 | Token | shadcn | Escuro (padrão) | Claro | Uso |
 |---|---|---|---|---|
 | `COR_FUNDO` | `background` | `ZINC_950` | `BRANCO` | fundo da tela |
-| `COR_SUPERFICIE` | `card` | `ZINC_925` | `BRANCO` | barras de abas e de legenda |
-| `COR_BORDA` | `border` | `ZINC_800` | `ZINC_200` | linha de 2 px entre barras e fundo |
+| `COR_SUPERFICIE` | `card` | `ZINC_925` | `BRANCO` | miolo das pílulas de contorno |
+| `COR_BORDA` | `border` | `ZINC_800` | `ZINC_200` | contorno de 2 px das pílulas; pontos da grade do fundo |
 | `COR_DESTAQUE` | `accent` | `ZINC_800` | `ZINC_100` | item selecionado em lista (Ajustes) |
-| `COR_TEXTO` | `foreground` | `ZINC_50` | `ZINC_950` | nome do jogo, aba ativa, ações |
-| `COR_TEXTO_SECUNDARIO` | `muted-foreground` | `ZINC_400` | `ZINC_500` | abas inativas, contagem, tecla secundária |
+| `COR_TEXTO` | `foreground` | `ZINC_50` | `ZINC_950` | texto das pílulas de contorno, Ajustes |
+| `COR_TEXTO_SECUNDARIO` | `muted-foreground` | `ZINC_400` | `ZINC_500` | ícones, valor não selecionado |
 | `COR_TEXTO_DESABILITADO` | `input` | `ZINC_700` | `ZINC_300` | dicas L1/R1 (decorativo) |
 | `COR_ACAO` | `primary` | `ZINC_50` | `ZINC_900` | botão da ação principal |
 | `COR_ACAO_TEXTO` | `primary-foreground` | `ZINC_900` | `ZINC_50` | letra sobre a ação |
@@ -63,13 +62,15 @@ O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativ
 | texto sobre destaque | 14,3:1 | 18,1:1 |
 | letra da ação sobre a ação | 17,0:1 | 17,0:1 |
 
-`card` e `background` quase não se distinguem no escuro e são iguais no claro: as barras dependem da borda, como os cards do shadcn.
+`card` e `background` quase não se distinguem no escuro e são iguais no claro: as pílulas dependem do contorno, como os cards do shadcn.
 
-Os cartuchos vizinhos se **misturam 55% com o fundo** (`VIZINHO_MISTURA`): recuam para o preto no escuro e para o branco no claro. A sombra e os vizinhos guardam cor do tema, por isso `aplicar_tema` refaz a sombra dos moldes e esvazia o cache de cartuchos.
+**Escuro = espelho do claro:** mesmos elementos e mesmo peso visual, valores invertidos. A pílula da ação principal é preta no claro e branca no escuro; a sombra é `zinc-300` no claro e `zinc-700` no escuro (preta, ela sumia no fundo quase preto).
+
+Os cartuchos vizinhos desbotam para o fundo (ver Profundidade): recuam para o preto no escuro e para o branco no claro. A sombra, os vizinhos e a grade do fundo guardam cor do tema, por isso `aplicar_tema` refaz a sombra dos moldes, esvazia o cache de cartuchos e redesenha o fundo.
 
 ### Cor dos sistemas
 
-Identidade de cada console, só no sublinhado da aba ativa, igual nos dois temas. No claro o sublinhado tem contraste baixo (GBC 2,5:1), mas não é o único sinal: a aba ativa também troca a cor do texto. Cores: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
+No layout v2 os sistemas aparecem pela sigla na pílula do topo, sem cor própria. Os tokens `COR_SYS_*` continuam em `tokens.h` para uso futuro.
 
 ## Ícones
 
@@ -82,8 +83,8 @@ Identidade de cada console, só no sublinhado da aba ativa, igual nos dois temas
 | Ícone | Onde | Cor |
 |---|---|---|
 | `moon` / `sun` | Ajustes › Tema (escuro / claro) | `COR_TEXTO` |
-| `battery-full` / `-medium` / `-low` | barra superior, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
-| `battery-warning` | barra superior, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
+| `battery-full` / `-medium` / `-low` | pílula da bateria, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
+| `battery-warning` | pílula da bateria, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
 | `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
@@ -92,20 +93,33 @@ Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões
 
 Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48.
 
-Grade da tela:
-- barra superior: 48 px (`space-12`); barra inferior: 44 px;
-- margem lateral: 16 px (`space-4`);
-- abas de sistema centralizadas na barra, 32 px (`space-8`) entre elas;
-- cartucho em foco centralizado na área livre; vizinhos a 32 px dele.
+Grade da tela (layout v2):
+- margem das pílulas até a borda: 12 px (`MARGEM`);
+- topo, centro em y 26 (`TOPO_CY`): relógio à esquerda, `[L] SIGLA [R]` no centro, bateria à direita;
+- cartucho em foco (4×) centrado em y 196 (`CARTUCHO_CY`); vizinhos (2×) em x 72 e 568 (`CARROSSEL_PASSO` 248);
+- nome do jogo em pílula em y 356 (`NOME_CY`);
+- ações em y 452 (`BASE_CY`): `(X) Ajustes` à esquerda; nos Ajustes, `(A) Alterar` e `(B) Voltar`;
+- fundo: grade de pontos de 2 px a cada 16 px (`GRADE_PASSO`), na cor da borda.
+
+## Pílulas e botões
+
+| Componente | Forma | Uso |
+|---|---|---|
+| Pílula de **contorno** | borda 2 px `COR_BORDA`, miolo `COR_SUPERFICIE`, canto cortado | informação e ações secundárias (relógio, sistema, bateria, Ajustes, Voltar) |
+| Pílula **preenchida** | fundo `COR_ACAO`, texto `COR_ACAO_TEXTO` | a ação principal da tela (nome do jogo com A; Alterar) |
+| Botão **A/B/X/Y** | círculo de pixel, 22 px (`BOTAO_TAM`) | botões de ação do console |
+| Gatilho **L/R** | retângulo de canto cortado, 22 px | botões de ombro |
+
+Altura da pílula: 34 px (`PILULA_ALTURA`); 12 px de respiro nas pontas (`PILULA_PADDING`) e 8 px entre itens (`PILULA_ESPACO`). Dentro da pílula preenchida, os botões invertem (círculo na cor do texto, letra na cor da pílula). Tudo é montado por `chip()` em `orangeLauncher.c`, a partir de uma lista de itens.
 
 ## Profundidade
 
 | Token | Valor | Uso |
 |---|---|---|
-| `elevation-0` | sem sombra | vizinhos, barras |
-| `elevation-1` | sombra sólida `#0B0908`, deslocada 8 px para baixo e para a direita | cartucho em foco |
+| `elevation-0` | sem sombra | vizinhos, pílulas |
+| `elevation-1` | sombra sólida `COR_SOMBRA`, deslocada 8 px para baixo e para a direita | cartucho em foco |
 
-Vizinhos ficam **misturados 55% com o fundo** (`VIZINHO_MISTURA`), em variante **pré-renderizada** no cache. Assim não há mistura de transparência em tempo real.
+Vizinhos **desbotam para o fundo em degradê**, de 25% no lado do foco a 90% na borda da tela (`VIZINHO_MISTURA_MIN/MAX`), em variantes **pré-renderizadas** (uma por lado) no cache. Assim não há mistura de transparência em tempo real.
 
 ## Movimento
 
