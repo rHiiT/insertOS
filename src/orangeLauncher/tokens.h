@@ -164,6 +164,11 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define CONECTAR_EVENTO_CY 396 // o que o celular fez por ultimo
 #define QR_MARGEM 2            // modulos claros em volta do codigo (o fundo branco completa)
 
+// Fundo desfocado em volta do jogo (bordas da escala inteira)
+#define FUNDO_CELULAS_W 8 // a capa vira 8x6 cores antes de ampliar: o desfoque
+#define FUNDO_CELULAS_H 6
+#define FUNDO_ESCURECER 0.45 // mistura com preto: o fundo nao rouba a atencao do jogo
+
 // bateria (barra superior)
 #define BATERIA_ALERTA 10      // abaixo disso: icone de alerta e cor de perigo
 #define BATERIA_RELEITURA 5000 // ms entre leituras de /tmp/percBat

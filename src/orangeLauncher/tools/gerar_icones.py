@@ -38,6 +38,7 @@ ICONES = {
     "smartphone": [24],
     "wifi": [24],
     "circle-check": [24],
+    "frame": [24],
 }
 
 
