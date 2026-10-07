@@ -13,6 +13,7 @@ FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 all: $(BUILD_DIR)/$(TARGET)
 
 $(BUILD_DIR)/$(TARGET): orangeLauncher.c tokens.h keymap.h
+	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ orangeLauncher.c $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
