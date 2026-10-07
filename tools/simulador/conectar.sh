@@ -35,7 +35,8 @@ sleep 1.5
 ip=$(hostname -I 2> /dev/null | awk '{print $1}')
 [ -n "$ip" ] || ip=127.0.0.1
 
-"$ORANGE_SERVIDOR" --roms "$ORANGE_ROMS" --web "$ORANGE_RAIZ/src/orangeServidor/res/conectar" \
+# Pedidos do celular no terminal do simulador (metodo, caminho, status)
+ORANGE_LOG_ACESSO=/dev/stderr "$ORANGE_SERVIDOR" --roms "$ORANGE_ROMS" --web "$ORANGE_RAIZ/src/orangeServidor/res/conectar" \
     --fonte "$ORANGE_RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf" \
     --estado "$estado" --recentes "$recentes" --wifi "$ORANGE_DADOS/wpa_supplicant.conf" \
     --chave "$ORANGE_DADOS/steamgriddb.key" --status "$status_servidor" --porta "$porta" \
