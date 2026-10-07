@@ -38,6 +38,7 @@ Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada bo
 |---|---|---|
 | `ORANGE_ESCALA` | `2` | Ampliação inteira da janela (640×480 × escala) |
 | `ORANGE_CONTROLE` | `1` | Lê o primeiro controle conectado |
+| `ORANGE_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `ORANGE_BATERIA=7` |
 
 ## Limites
 

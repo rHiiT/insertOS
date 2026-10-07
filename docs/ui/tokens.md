@@ -71,6 +71,23 @@ Os cartuchos vizinhos se **misturam 55% com o fundo** (`VIZINHO_MISTURA`): recua
 
 Identidade de cada console, só no sublinhado da aba ativa, igual nos dois temas. No claro o sublinhado tem contraste baixo (GBC 2,5:1), mas não é o único sinal: a aba ativa também troca a cor do texto. Cores: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
 
+## Ícones
+
+[Lucide](https://lucide.dev) (licença ISC, `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`), versão fixa em `tools/gerar_icones.py`.
+
+- **Estilo:** o SVG é rasterizado em 24 px e o alfa passa por um limiar, sem meio-tom, para casar com a Departure Mono. Ícone grande (48 px) é o de 24 ampliado 2× por vizinho mais próximo.
+- **Cor:** cada PNG é uma máscara branca; o launcher pinta com o token na hora (`desenhar_icone`) e guarda a versão pintada até a cor mudar. Um arquivo serve aos dois temas.
+- **Só os usados** entram no repositório. Para adicionar: incluir o nome em `ICONES` no gerador e rodar `python3 -I tools/gerar_icones.py res/icones` (requer `rsvg-convert`).
+
+| Ícone | Onde | Cor |
+|---|---|---|
+| `moon` / `sun` | Ajustes › Tema (escuro / claro) | `COR_TEXTO` |
+| `battery-full` / `-medium` / `-low` | barra superior, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
+| `battery-warning` | barra superior, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
+| `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
+
+Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
+
 ## Espaço
 
 Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48.

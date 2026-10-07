@@ -137,4 +137,8 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define LETRA_DURACAO 500
 #define LETRA_FUNDO 96 // quadrado atras da letra do salto (66 px + folga)
 
+// bateria (barra superior)
+#define BATERIA_ALERTA 10      // abaixo disso: icone de alerta e cor de perigo
+#define BATERIA_RELEITURA 5000 // ms entre leituras de /tmp/percBat
+
 #endif // ORANGE_TOKENS_H__

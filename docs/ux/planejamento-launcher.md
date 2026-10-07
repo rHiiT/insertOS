@@ -202,7 +202,9 @@ Feito: **Tema** (escuro/claro, aplicado na hora e persistido). Brilho e volume d
 | Cartucho | **Arte carregando** | Label gerado até a arte ficar pronta, troca sem piscar |
 | Cartucho | **Erro ao abrir** | Volta à biblioteca com o cartucho marcado e o aviso "Não foi possível abrir este jogo. O arquivo pode estar corrompido." |
 | Animação | **Cancelada** | Cartucho volta ao lugar, foco mantido |
-| Bateria | **Baixa (<10%)** | Indicador em destaque; nada bloqueia o jogo |
+| Bateria | **Normal** | Ícone (cheia/média/baixa) + número na barra superior, lido de `/tmp/percBat` |
+| Bateria | **Baixa (<10%)** | Ícone de alerta + número em `COR_PERIGO`; nada bloqueia o jogo |
+| Bateria | **Sem informação** | Indicador não aparece |
 
 ---
 

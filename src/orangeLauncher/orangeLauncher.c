@@ -441,6 +441,82 @@ static cache_t *obter(sistema_t s, int pos)
     return livre;
 }
 
+// ----------------------------------------------------------------- icones
+
+// Icones do Lucide (res/icones, gerados por tools/gerar_icones.py): mascaras
+// brancas pintadas com a cor do token na hora. A versao pintada fica guardada
+// e so e refeita quando a cor muda (troca de tema).
+typedef enum {
+    IC_SOL,
+    IC_LUA,
+    IC_BATERIA_CHEIA,
+    IC_BATERIA_MEDIA,
+    IC_BATERIA_BAIXA,
+    IC_BATERIA_ALERTA,
+    IC_PASTA,
+    NUM_ICONES
+} icone_t;
+
+static const char *ICONE_ARQUIVO[NUM_ICONES] = {
+    "icones/sun-24.png",
+    "icones/moon-24.png",
+    "icones/battery-full-24.png",
+    "icones/battery-medium-24.png",
+    "icones/battery-low-24.png",
+    "icones/battery-warning-24.png",
+    "icones/folder-open-48.png",
+};
+static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
+static Uint32 icone_cor[NUM_ICONES];
+
+static void carregar_icones(const char *res)
+{
+    for (int i = 0; i < NUM_ICONES; i++)
+        icone_mascara[i] = carregar_png(res, ICONE_ARQUIVO[i]);
+}
+
+static void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
+{
+    if (!icone_pintado[i] || icone_cor[i] != cor) {
+        if (icone_pintado[i])
+            SDL_FreeSurface(icone_pintado[i]);
+        icone_pintado[i] = copiar(icone_mascara[i]);
+        tingir(icone_pintado[i], cor, 1);
+        icone_cor[i] = cor;
+    }
+    SDL_Rect r = {cx - icone_pintado[i]->w / 2, cy - icone_pintado[i]->h / 2, 0, 0};
+    SDL_BlitSurface(icone_pintado[i], NULL, screen, &r);
+}
+
+// --------------------------------------------------------------- bateria
+
+// Nivel de 0 a 100, ou -1 sem informacao. No aparelho vem do batmon do Onion
+// (/tmp/percBat). ORANGE_BATERIA aceita um numero (simulador) ou outro arquivo.
+// Relido no maximo a cada BATERIA_RELEITURA ms: a barra e desenhada a cada quadro.
+static int ler_bateria(void)
+{
+    static int nivel = -1;
+    static Uint32 lido_em = 0;
+    if (lido_em && SDL_GetTicks() - lido_em < BATERIA_RELEITURA)
+        return nivel;
+    lido_em = SDL_GetTicks() | 1;
+    const char *fonte = getenv("ORANGE_BATERIA");
+    if (fonte && isdigit((unsigned char)fonte[0])) {
+        nivel = atoi(fonte);
+        return nivel = nivel > 100 ? 100 : nivel;
+    }
+    FILE *f = fopen(fonte ? fonte : "/tmp/percBat", "r");
+    nivel = -1;
+    if (f) {
+        if (fscanf(f, "%d", &nivel) != 1 || nivel < 0)
+            nivel = -1;
+        else if (nivel > 100)
+            nivel = 100;
+        fclose(f);
+    }
+    return nivel;
+}
+
 // Troca o tema e refaz o que guarda cor do tema: a sombra dos moldes e os
 // cartuchos compostos no cache (os vizinhos se misturam com o fundo).
 static void aplicar_tema(const tema_t *novo)
@@ -488,8 +564,23 @@ static void desenhar_abas(int sistema)
     SDL_Rect borda = {0, BARRA_TOPO - BORDA, 640, BORDA};
     SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
     texto(fonte_body, "L1", COR_TEXTO_DESABILITADO, ESPACO_4, BARRA_TOPO / 2, false);
-    texto(fonte_body, "R1", COR_TEXTO_DESABILITADO, 640 - ESPACO_4 - largura_texto(fonte_body, "R1"), BARRA_TOPO / 2,
-          false);
+    int x_r1 = 640 - ESPACO_4 - largura_texto(fonte_body, "R1");
+    texto(fonte_body, "R1", COR_TEXTO_DESABILITADO, x_r1, BARRA_TOPO / 2, false);
+
+    // Bateria: icone + numero; abaixo do limite, cor de perigo (nunca so a cor)
+    int nivel = ler_bateria();
+    if (nivel >= 0) {
+        char pct[16];
+        snprintf(pct, sizeof(pct), "%d%%", nivel);
+        bool alerta = nivel < BATERIA_ALERTA;
+        Uint32 cor = alerta ? COR_PERIGO : COR_TEXTO_SECUNDARIO;
+        int x_pct = x_r1 - ESPACO_4 - largura_texto(fonte_body, pct);
+        texto(fonte_body, pct, cor, x_pct, BARRA_TOPO / 2, false);
+        icone_t ic = alerta ? IC_BATERIA_ALERTA : nivel >= 70 ? IC_BATERIA_CHEIA
+                                              : nivel >= 30   ? IC_BATERIA_MEDIA
+                                                              : IC_BATERIA_BAIXA;
+        desenhar_icone(ic, x_pct - ESPACO_1 - 12, BARRA_TOPO / 2, cor);
+    }
     // Abas centralizadas: soma a largura das visiveis (sistema sem jogos some)
     int total = 0, visiveis = 0;
     for (int s = 0; s < NUM_SISTEMAS; s++) {
@@ -581,8 +672,9 @@ static void desenhar_titulo(int s, int dx)
 static void desenhar_vazio(void)
 {
     SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
-    texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 220, true);
-    texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 250, true);
+    desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
+    texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 230, true);
+    texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 260, true);
 }
 
 // Ajustes: lista de itens com valor; por enquanto so o tema.
@@ -606,7 +698,8 @@ static void desenhar_ajustes(int selecionado)
             SDL_Rect linha = {ESPACO_4, y, 640 - 2 * ESPACO_4, AJUSTES_LINHA};
             SDL_FillRect(screen, &linha, mapear(screen, COR_DESTAQUE));
         }
-        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, ESPACO_8, cy, false);
+        desenhar_icone(tema == &TEMA_ESCURO ? IC_LUA : IC_SOL, ESPACO_8 + 12, cy, COR_TEXTO);
+        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, ESPACO_8 + 24 + ESPACO_2, cy, false);
         char valor[64];
         snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
@@ -765,6 +858,7 @@ int main(int argc, char **argv)
     escanear(argv[1], 2);
     montar_pilhas();
     carregar_moldes(argv[2]);
+    carregar_icones(argv[2]);
 
     int sistema = carregar_estado(arq_estado);
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
