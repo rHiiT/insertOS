@@ -34,6 +34,7 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 | A | Insere o cartucho (joga) |
 | B | Cancela a inserção |
 | X | Ajustes do OrangeOS |
+| Y | Opções do jogo em foco (capa, apagar) |
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
 
@@ -48,6 +49,17 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 | B ou X | Volta à biblioteca |
 
 Itens hoje: **Tema** (escuro, padrão, ou claro). Guardado no arquivo de estado do launcher.
+
+## Nas Opções do jogo (Y)
+
+| Atalho | Ação |
+|---|---|
+| ↑ / ↓ | Capa / Apagar jogo |
+| ← / → | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`), com prévia no cartucho |
+| A | Na Capa: salva. Em Apagar: abre a confirmação |
+| B ou Y | Volta sem salvar |
+
+Confirmação de apagar: ← / → liga "Saves também"; **A apaga** (botão em `COR_PERIGO`), B cancela. Apaga a ROM, a imagem da `Imgs`, a entrada nos recentes e, se pedido, os arquivos `<nome>.*` em `Saves/CurrentProfile/{saves,states}/<core>/`.
 
 ## Removidos em relação ao Onion
 

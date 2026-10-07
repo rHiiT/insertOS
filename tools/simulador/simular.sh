@@ -8,7 +8,7 @@
 #
 # Uso: tools/simulador/simular.sh <pasta-de-roms>
 #
-# Teclado: setas, espaco = A, Ctrl esq. = B, Shift esq. = X, E/T = L1/R1, Tab/Backspace =
+# Teclado: setas, espaco = A, Ctrl esq. = B, Shift esq. = X, Alt esq. = Y, E/T = L1/R1, Tab/Backspace =
 # L2/R2, Enter = START, Esc = MENU. Controle USB/Bluetooth: ver README.md.
 # Feche a janela para encerrar.
 set -euo pipefail
@@ -47,6 +47,7 @@ compilar_launcher
 while true; do
     rm -f "$CMD"
     ORANGE_ESCALA=${ORANGE_ESCALA:-2} ORANGE_CONTROLE=${ORANGE_CONTROLE:-1} ORANGE_BATERIA=${ORANGE_BATERIA:-76} \
+        ORANGE_SAVES="$DADOS/saves" \
         "$CACHE/orangeLauncher" \
         "$ROMS" "$LAUNCHER_SRC/res" "$FONTE" "$CMD" \
         "$DADOS/estado.txt" "$DADOS/recentes.json" > /dev/null || true

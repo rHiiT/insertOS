@@ -118,15 +118,17 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define BORDA 2
 
 // grade da tela 640x480 (visual v2: pilulas flutuantes, sem barras)
-#define MARGEM 12           // das pilulas ate a borda da tela
-#define TOPO_CY 26          // centro das pilulas do topo (relogio, sistema, bateria)
-#define BASE_CY 452         // centro das pilulas de acao
-#define CARTUCHO_CY 196     // centro do cartucho em foco (4x)
-#define NOME_CY 356         // centro da pilula com o nome do jogo
-#define CARROSSEL_PASSO 248 // distancia entre cartuchos (vizinhos em x = 72 e 568)
-#define AJUSTES_TOPO 64     // primeira linha da lista de Ajustes
-#define AJUSTES_LINHA 48    // altura de cada item da lista de Ajustes
-#define GRADE_PASSO 16      // grade de pontos do fundo
+#define MARGEM 12              // das pilulas ate a borda da tela
+#define TOPO_CY 26             // centro das pilulas do topo (relogio, sistema, bateria)
+#define BASE_CY 452            // centro das pilulas de acao
+#define CARTUCHO_CY 196        // centro do cartucho em foco (4x)
+#define NOME_CY 356            // centro da pilula com o nome do jogo
+#define CARROSSEL_PASSO 248    // distancia entre cartuchos (vizinhos em x = 72 e 568)
+#define AJUSTES_TOPO 64        // primeira linha da lista de Ajustes
+#define AJUSTES_LINHA 48       // altura de cada item da lista de Ajustes
+#define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
+#define OPCOES_LISTA_X 330     // ...e lista a direita
+#define GRADE_PASSO 16         // grade de pontos do fundo
 #define GRADE_PONTO 2
 
 // pilulas e botoes
@@ -135,6 +137,9 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define PILULA_ESPACO 8   // entre itens dentro da pilula
 #define CANTO 2           // canto cortado: 1 pixel da fonte em 22 px
 #define BOTAO_TAM 22      // circulo ABXY e retangulo L/R
+
+// capas
+#define PICO8_LABEL 128 // label nativo do PICO-8; a janela do cartucho tem o mesmo tamanho
 
 // profundidade
 #define SOMBRA_DESLOC 8
