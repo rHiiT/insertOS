@@ -54,7 +54,7 @@ include ./src/common/commands.mk
 
 ###########################################################
 
-.PHONY: all version core apps external release clean deepclean git-clean with-toolchain patch lib test
+.PHONY: all version core apps external release clean deepclean git-clean with-toolchain patch lib test dev-image dev-shell with-dev dev-x11
 
 all: dist
 
@@ -264,6 +264,27 @@ toolchain: $(CACHE)/.docker
 
 with-toolchain: $(CACHE)/.docker
 	docker run --rm -v "$(ROOT_DIR)":/root/workspace $(TOOLCHAIN) /bin/bash -c "source /root/.bashrc; make $(CMD)"
+
+# Ambiente de desenvolvimento no PC (docker/dev.Dockerfile): SDL 1.2,
+# Pillow e clang-format. Roda com o UID do host para os arquivos gerados
+# nao ficarem com dono root.
+DEV_IMAGE := orangeos-dev:latest
+DEV_RUN = docker run --rm -u $(shell id -u):$(shell id -g) -v "$(ROOT_DIR)":/workspace -w /workspace
+
+dev-image:
+	docker build -t $(DEV_IMAGE) -f docker/dev.Dockerfile docker
+
+dev-shell: dev-image
+	$(DEV_RUN) -it $(DEV_IMAGE)
+
+# Uso: make with-dev CMD="make -C src/orangeLauncher"
+#      make with-dev CMD="make format"   (clang-format igual ao do CI)
+with-dev: dev-image
+	$(DEV_RUN) $(DEV_IMAGE) bash -c "$(CMD)"
+
+# Shell com janela no host (X11/XWayland), para rodar o launcher interativo.
+dev-x11: dev-image
+	$(DEV_RUN) -it -e SDL_VIDEODRIVER=x11 -e DISPLAY="$(DISPLAY)" -v /tmp/.X11-unix:/tmp/.X11-unix $(DEV_IMAGE)
 
 patch:
 	@chmod a+x $(ROOT_DIR)/.github/create_patch.sh && $(ROOT_DIR)/.github/create_patch.sh
