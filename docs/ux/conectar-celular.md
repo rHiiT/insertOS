@@ -46,6 +46,17 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/orangeLaunch
 - **Repor save** grava `<nome>.srm` no core em uso (o do save existente ou o padrão do sistema: Gambatte, gpSP) e apaga o estado automático (`<nome>.state.auto`). Sem isso o `savestate_auto_load` carregaria o estado por cima do save novo. A página avisa: o jogo abre deste save.
 - Envios chegam como `.<nome>.parcial` e só ganham o nome final inteiros: o launcher ignora ocultos, então um envio interrompido nunca vira cartucho quebrado. Sobras são limpas na próxima abertura.
 
+## Capas do SteamGridDB (etapa 3)
+
+No painel do jogo, **Buscar no SteamGridDB** (só aparece com a chave salva) busca pelo nome do jogo, lista os jogos encontrados (nome e ano) e mostra as capas; um toque aplica.
+
+- O console faz os pedidos à API com a chave da pessoa; o celular nunca vê a chave e a API não aceita pedidos do navegador (CORS).
+- Grades no formato do label: **512×512 / 1024×1024** no GB, GBC e PICO-8; **460×215 / 920×430** no GBA (quase 2:1, como o label do cartucho). Só estáticas, PNG ou JPEG, sem conteúdo adulto.
+- A imagem escolhida vem pelo console (`/api/sgdb/imagem`, só do CDN `cdn2.steamgriddb.com`), para o navegador poder reduzi-la no `canvas` e mandá-la pelo mesmo caminho de "Enviar imagem": PNG de até 384 px na pasta `Imgs`, capa "Do cartão".
+- HTTPS pelo `curl` do Onion com `--cacert` (certificados da Mozilla no cartão, `.tmp_update/etc/ssl/cacert.pem`); o Onion usa `curl -k`, sem verificar o certificado, o que exporia a chave. A chave vai ao curl pela entrada padrão (`-K -`), não pela linha de comando, visível no `ps`.
+- **Só funciona com o console no Wi-Fi de casa**: na rede própria não há internet, e a página diz isso.
+- Erros em português: sem chave, chave recusada (401/403), sem internet, jogo sem capas no formato.
+
 ## Arquitetura
 
 ```
@@ -64,7 +75,6 @@ launcher ──fork──> orange_conectar.sh ──> rede (wpa_supplicant | hos
 
 ## Fora do escopo desta etapa
 
-- Buscar capas no SteamGridDB (etapa 3; a chave já é salva aqui).
 - Repor save de PICO-8 (o fake-08 grava dados do cartucho de outro jeito; baixar funciona).
 - Trocar para a rede de casa sem fechar a tela: a rede salva vale a partir da próxima abertura.
 

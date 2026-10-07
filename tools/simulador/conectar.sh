@@ -38,7 +38,8 @@ ip=$(hostname -I 2> /dev/null | awk '{print $1}')
 "$ORANGE_SERVIDOR" --roms "$ORANGE_ROMS" --web "$ORANGE_RAIZ/src/orangeServidor/res/conectar" \
     --fonte "$ORANGE_RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf" \
     --estado "$estado" --recentes "$recentes" --wifi "$ORANGE_DADOS/wpa_supplicant.conf" \
-    --chave "$ORANGE_DADOS/steamgriddb.key" --status "$status_servidor" --porta "$porta" &
+    --chave "$ORANGE_DADOS/steamgriddb.key" --status "$status_servidor" --porta "$porta" \
+    --ca "$ORANGE_RAIZ/static/build/.tmp_update/etc/ssl/cacert.pem" &
 servidor=$!
 
 if [ "$modo" = hotspot ]; then
