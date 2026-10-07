@@ -130,10 +130,8 @@ main() {
     if [ ! -f /tmp/quick_switch ]; then
         startup_app=$(cat $sysdir/config/startup/app)
 
-        if [ $startup_app -eq 1 ]; then
-            log "\n\n:: STARTUP APP: GameSwitcher\n\n"
-            touch $sysdir/.runGameSwitcher
-        elif [ $startup_app -eq 2 ]; then
+        # O GameSwitcher saiu do OrangeOS: startup_app=1 nao abre mais nada
+        if [ $startup_app -eq 2 ]; then
             log "\n\n:: STARTUP APP: RetroArch\n\n"
             echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" > $sysdir/cmd_to_run.sh
             touch /tmp/quick_switch
@@ -482,8 +480,20 @@ launch_game() {
 
 force_retroarch_cfg() {
     # Enable network commands in RetroArch
+    # OrangeOS: jogo como no console original, sem hotkeys do RetroArch.
+    # Reaplicado a cada jogo porque o MENU+A da biblioteca abre os ajustes do RA.
     cat > /tmp/onion_ra_patch.cfg <<- EOM
 network_cmd_enable = "true"
+input_enable_hotkey_btn = "nul"
+input_menu_toggle_btn = "nul"
+input_fps_toggle_btn = "nul"
+input_rewind_btn = "nul"
+input_toggle_fast_forward_btn = "nul"
+input_load_state_btn = "nul"
+input_save_state_btn = "nul"
+input_state_slot_decrease_btn = "nul"
+input_state_slot_increase_btn = "nul"
+input_toggle_fullscreen_btn = "nul"
 EOM
 
     $sysdir/script/patch_ra_cfg.sh /tmp/onion_ra_patch.cfg
@@ -656,9 +666,10 @@ get_info_value() {
 }
 
 check_switcher() {
-    if [ -f $sysdir/.runGameSwitcher ]; then
-        launch_switcher
-    elif [ -f /tmp/quick_switch ]; then
+    # Sobra de uma instalacao Onion: o GameSwitcher nao existe mais
+    rm -f $sysdir/.runGameSwitcher 2> /dev/null
+
+    if [ -f /tmp/quick_switch ]; then
         # Quick switch
         rm -f /tmp/quick_switch
     else
@@ -668,16 +679,6 @@ check_switcher() {
     fi
 
     check_off_order "End"
-}
-
-launch_switcher() {
-    log "\n:: Launch switcher"
-    cd $sysdir
-    start_audioserver
-    LD_PRELOAD="$miyoodir/lib/libpadsp.so" gameSwitcher
-    rm $sysdir/.runGameSwitcher
-    set_prev_state "switcher"
-    sync
 }
 
 check_off_order() {

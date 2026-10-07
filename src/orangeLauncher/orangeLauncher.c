@@ -26,6 +26,7 @@
 #include <SDL/SDL_ttf.h>
 
 #include "keymap.h"
+#include "simulador.h"
 #include "tokens.h"
 
 #define MAX_JOGOS 2048
@@ -539,7 +540,10 @@ static void desenhar_vazio(void)
 
 static void apresentar(void)
 {
-    SDL_BlitSurface(screen, NULL, video, NULL);
+    if (sim_escala > 1)
+        sim_ampliar(screen, video);
+    else
+        SDL_BlitSurface(screen, NULL, video, NULL);
     SDL_Flip(video);
 }
 
@@ -605,7 +609,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -644,11 +648,17 @@ int main(int argc, char **argv)
     Uint32 t_inicio = SDL_GetTicks();
 
     SDL_Init(SDL_INIT_VIDEO);
+    sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
     SDL_EnableKeyRepeat(300, 50);
     TTF_Init();
-    video = SDL_SetVideoMode(640, 480, 32, SDL_HWSURFACE);
-    screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
+    SDL_WM_SetCaption("OrangeOS", NULL);
+    video = SDL_SetVideoMode(640 * sim_escala, 480 * sim_escala, 32, SDL_HWSURFACE);
+    if (sim_escala > 1) // mesmo formato de pixel da janela: a ampliacao copia direto
+        screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
+                                      video->format->Bmask, 0);
+    else
+        screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_title = TTF_OpenFont(argv[3], TIPO_TITLE);
@@ -672,10 +682,16 @@ int main(int argc, char **argv)
 
     anim_t anim = ANIM_NENHUMA;
     Uint32 anim_t0 = 0, anim_dur = 0, letra_ate = 0;
+    // A letra do salto precisa de um quadro final sem ela antes do launcher
+    // dormir; sem isso o ultimo quadro (com a letra) ficava na tela.
+    bool letra_na_tela = false;
     double pos_de = foco_pilha[sistema], pos = pos_de;
     int sistema_de = sistema, dir_sistema = 0;
     char letra[8] = "";
     bool sair = false, inserido = false, primeiro_quadro = true;
+    // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
+    // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o RetroArch.
+    bool menu_apertado = false, abrir_retroarch = false;
 
     // medicao de desempenho
     Uint32 quadros = 0, soma_ms = 0, pior_ms = 0, t_relatorio = SDL_GetTicks();
@@ -685,15 +701,16 @@ int main(int argc, char **argv)
 
     while (!sair) {
         SDL_Event ev;
-        bool ocioso = anim == ANIM_NENHUMA && SDL_GetTicks() >= letra_ate && !primeiro_quadro;
+        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir();
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
-            e.type = SDL_KEYDOWN;
-            e.key.keysym.sym = tecla_roteiro(*roteiro++);
+            char c = *roteiro++;
+            e.type = c == 'm' ? SDL_KEYUP : SDL_KEYDOWN;
+            e.key.keysym.sym = c == 'M' || c == 'm' ? BTN_MENU : tecla_roteiro(c);
             SDL_PushEvent(&e);
         }
         else if (ocioso && captura) {
-            SDL_SaveBMP(screen, captura);
+            SDL_SaveBMP(video, captura); // o que a janela mostra, ja ampliado
             break;
         }
         // Parado, o launcher dorme ate o proximo botao: CPU livre e menos bateria.
@@ -701,9 +718,24 @@ int main(int argc, char **argv)
             do {
                 if (ev.type == SDL_QUIT)
                     sair = true;
-                if (ev.type != SDL_KEYDOWN || vazio)
+                if (sim_traduzir(&ev))
+                    continue;
+                if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.sym == BTN_MENU) {
+                    menu_apertado = ev.type == SDL_KEYDOWN;
+                    continue;
+                }
+                if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
+                if (menu_apertado) {
+                    if (k == BTN_A && anim == ANIM_NENHUMA) {
+                        abrir_retroarch = true;
+                        sair = true;
+                    }
+                    continue;
+                }
+                if (vazio)
+                    continue;
                 if (anim == ANIM_INSERIR) {
                     if (k == BTN_B) { // cancela
                         anim = ANIM_NENHUMA;
@@ -754,6 +786,7 @@ int main(int argc, char **argv)
                     pos = alvo;
                     snprintf(letra, sizeof(letra), "%c", toupper((unsigned char)jogos[pilha[sistema][alvo]].nome[0]));
                     letra_ate = SDL_GetTicks() + LETRA_DURACAO;
+                    letra_na_tela = true;
                 }
                 else if (k == BTN_A) {
                     anim = ANIM_INSERIR;
@@ -797,8 +830,13 @@ int main(int argc, char **argv)
             }
             desenhar_abas(sistema);
             desenhar_legenda();
-            if (SDL_GetTicks() < letra_ate)
+            letra_na_tela = SDL_GetTicks() < letra_ate;
+            if (letra_na_tela) {
+                // fundo escuro: a letra branca sobre o texto do label ficava ilegivel
+                SDL_Rect fundo = {320 - LETRA_FUNDO / 2, CARTUCHO_CY - LETRA_FUNDO / 2, LETRA_FUNDO, LETRA_FUNDO};
+                SDL_FillRect(screen, &fundo, mapear(screen, COR_NEUTRAL_900));
                 texto(fonte_display, letra, COR_NEUTRAL_100, 320, CARTUCHO_CY, true);
+            }
         }
         apresentar();
 
@@ -827,13 +865,25 @@ int main(int argc, char **argv)
             quadros = soma_ms = pior_ms = 0;
             t_relatorio = SDL_GetTicks();
         }
-        // ritmo de ~60 qps enquanto algo se move na tela (animacao ou letra do salto)
-        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate) && ms < 16)
+        // ritmo de ~60 qps enquanto algo se move na tela (animacao, letra do salto
+        // ou direcional do controle segurado no simulador)
+        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN) && ms < 16)
             SDL_Delay(16 - ms);
     }
 
     if (!vazio)
         salvar_estado(arq_estado, sistema);
+
+    if (abrir_retroarch) {
+        // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do
+        // startup_app=2 do runtime.sh, que roda a partir de /mnt/SDCARD/RetroArch.
+        FILE *f = arq_cmd ? fopen(arq_cmd, "w") : NULL;
+        if (f) {
+            fputs("LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so ./retroarch -v\n", f);
+            fclose(f);
+        }
+        printf("retroarch\n");
+    }
 
     if (inserido) {
         jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];

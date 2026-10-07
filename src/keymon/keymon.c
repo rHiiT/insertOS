@@ -357,72 +357,6 @@ void turnOffScreen(void)
     }
 }
 
-/**
- * @brief Adjusts the CPU clock speed based on the given adjustment value and triggers an OSD message
- *
- * This function reads the current CPU clock speed, adjusts it by the specified
- * amount, and sets the new CPU clock speed if it falls within the allowed range.
- * It then triggers an OSD message to display the new CPU clock speed.
- * If the new CPU clock speed is outside the allowed range, a short pulse is triggered
- * and the function returns without making any changes.
- *
- * @param adjust The amount to adjust the CPU clock speed by (in MHz).
- *
- * @return void
- */
-void cpuClockHotkey(int adjust)
-{
-    if (config_flag_get(".cpuClockHotkey") == 0) {
-        return;
-    }
-    printf_debug("cpuClockHotkey: %d\n", adjust);
-    int min_cpu_clock = 500; // ?
-    int max_cpu_clock;
-    switch (DEVICE_ID) {
-    case MIYOO354:
-        max_cpu_clock = 1800;
-        break;
-    case MIYOO283:
-        max_cpu_clock = 1600;
-        break;
-    default:
-        // Unknown device
-        return;
-    }
-    char cpuclockstr[5];
-
-    // Read current CPU clock
-    int ret = process_start_read_return("cpuclock", cpuclockstr);
-    int cpuclock = atoi(cpuclockstr);
-    printf_debug("Current CPU clock: %d\n", cpuclock);
-    cpuclock += adjust;
-    printf_debug("Desired CPU clock: %d\n", cpuclock);
-    // Bounds check
-    if (cpuclock < min_cpu_clock || cpuclock > max_cpu_clock) {
-        printf_debug("Desired CPU clock %d out of range (%d, %d)\n", cpuclock, min_cpu_clock, max_cpu_clock);
-        SDL_Surface *surface = theme_createTextOverlay("CPU clock out of range", (SDL_Color){255, 255, 255}, (SDL_Color){0, 0, 0}, 1.0, 10);
-        if (surface && overlay_surface(surface, 10, 10, 1000, true) != 0) {
-            SDL_FreeSurface(surface);
-        }
-        short_pulse();
-        return;
-    }
-
-    // Set new CPU clock
-    char cmd[STR_MAX];
-    snprintf(cmd, STR_MAX, "cpuclock %d", cpuclock);
-    ret = process_start_read_return(cmd, cpuclockstr);
-    if (ret == 0) {
-        printf_debug("Updated CPU clock: %s\n", cpuclockstr);
-        char osd_txt[STR_MAX];
-        snprintf(osd_txt, STR_MAX, "CPU clock set to %s MHz", cpuclockstr);
-        SDL_Surface *surface = theme_createTextOverlay(osd_txt, (SDL_Color){255, 255, 255}, (SDL_Color){0, 0, 0}, 1.0, 10);
-        if (surface && overlay_surface(surface, 10, 10, 1000, true) != 0) {
-            SDL_FreeSurface(surface);
-        }
-    }
-}
-
 static void signal_refresh(int sig)
 {
     display_getRenderResolution();
@@ -463,25 +397,15 @@ int main(void)
     fds[0].events = POLLIN;
 
     // Main Loop
-    uint32_t button_flag = 0;
-    uint32_t repeat_LR = 0;
     uint32_t repeat_power = 0;
     uint32_t val;
     int konamiCodeIndex = 0;
     bool b_BTN_Not_Menu_Pressed = false;
     bool b_BTN_Menu_Pressed = false;
     bool power_pressed = false;
-    bool volUp_state = false;
     bool volUp_active = false;
-    bool volDown_state = false;
     bool volDown_active = false;
-    bool comboKey_volume = false;
     bool comboKey_menu = false;
-    bool comboKey_select = false;
-    bool menuAndAPressed = false; // screen recorder
-    bool menuAndBPressed = false; // blue light filter
-    int menuAndAPressedTime = 0;
-    int menuAndBPressedTime = 0;
 
     int ticks = getMilliseconds();
     int hibernate_start = ticks;
@@ -566,16 +490,11 @@ int main(void)
                 if (val == RELEASED) {
                     // suspend
                     if (power_pressed && repeat_power < 7) {
-                        if (comboKey_menu) {
-                            takeScreenshot();
+                        if (settings.disable_standby) {
+                            deepsleep();
                         }
                         else {
-                            if (settings.disable_standby) {
-                                deepsleep();
-                            }
-                            else {
-                                turnOffScreen();
-                            }
+                            turnOffScreen();
                         }
                     }
                     power_pressed = false;
@@ -583,107 +502,15 @@ int main(void)
                 repeat_power = 0;
                 break;
             case HW_BTN_SELECT:
-                if (!comboKey_select && val == RELEASED) {
-                    if (system_state == MODE_MAIN_UI) {
-                        keyinput_send(HW_BTN_MENU, PRESSED);
-                        keyinput_send(HW_BTN_MENU, RELEASED);
-                    }
+                if (val == RELEASED && system_state == MODE_MAIN_UI) {
+                    keyinput_send(HW_BTN_MENU, PRESSED);
+                    keyinput_send(HW_BTN_MENU, RELEASED);
                 }
-                if (val != REPEAT)
-                    button_flag =
-                        (button_flag & (~SELECT)) | (val << SELECT_BIT);
-                if (val == RELEASED)
-                    comboKey_select = false;
-                break;
-            case HW_BTN_START:
-                if (val != REPEAT)
-                    button_flag = (button_flag & (~START)) | (val << START_BIT);
                 break;
             case HW_BTN_R1:
-                if (val == PRESSED && (button_flag & (SELECT | START)) == (SELECT | START)) {
-                    cpuClockHotkey(100);
-                }
-                break;
-            case HW_BTN_L1:
-                if (val == PRESSED && (button_flag & (SELECT | START)) == (SELECT | START)) {
-                    cpuClockHotkey(-100);
-                }
-                break;
-            case HW_BTN_L2:
-                if (val == REPEAT) {
-                    // Adjust repeat speed to 1/2
-                    val = repeat_LR;
-                    repeat_LR ^= PRESSED;
-                }
-                else {
-                    button_flag = (button_flag & (~L2)) | (val << L2_BIT);
-                    repeat_LR = 0;
-                }
-                if (val == PRESSED) {
-                    switch (button_flag & (SELECT | START)) {
-                    case START:
-                        // START + L2 : audio boost down / + R2 : reset volume
-                        if (button_flag & R2)
-                            setVolume(settings.volume);
-                        else
-                            setVolumeRaw(0, -3);
-                        break;
-                    case SELECT:
-                        if (DEVICE_ID == MIYOO354)
-                            break; // disable this shortcut for MMP
-                        // SELECT + L2 : brightness down
-                        if (config_flag_get(".altBrightness"))
-                            break;
-                        if (settings.brightness > 0) {
-                            settings_setBrightness(settings.brightness - 1,
-                                                   true, false);
-                            settings_changed = true;
-                        }
-                        osd_showBrightnessBar(settings.brightness);
-                        comboKey_select = true;
-                        break;
-                    default:
-                        break;
-                    }
-                }
-                break;
-            case HW_BTN_R2:
-                if (val == REPEAT) {
-                    // Adjust repeat speed to 1/2
-                    val = repeat_LR;
-                    repeat_LR ^= PRESSED;
-                }
-                else {
-                    button_flag = (button_flag & (~R2)) | (val << R2_BIT);
-                    repeat_LR = 0;
-                }
-                if (val == PRESSED) {
-                    switch (button_flag & (SELECT | START)) {
-                    case START:
-                        // START + R2 : audio boost up / + L2 : reset volume
-                        if (button_flag & L2)
-                            setVolume(settings.volume);
-                        else
-                            setVolumeRaw(0, +3);
-                        break;
-                    case SELECT:
-                        if (DEVICE_ID == MIYOO354)
-                            break; // disable this shortcut for MMP
-                        // SELECT + R2 : brightness up
-                        if (config_flag_get(".altBrightness"))
-                            break;
-                        if (settings.brightness < MAX_BRIGHTNESS) {
-                            settings_setBrightness(settings.brightness + 1,
-                                                   true, false);
-                            settings_changed = true;
-                        }
-                        osd_showBrightnessBar(settings.brightness);
-                        comboKey_select = true;
-                        break;
-                    default:
-                        break;
-                    }
-                }
+                // MENU + R1 : screenshot
+                if (val == PRESSED && comboKey_menu)
+                    takeScreenshot();
                 break;
             case HW_BTN_MENU:
 
@@ -703,45 +530,14 @@ int main(void)
                 if (val == PRESSED)
                     applyExtraButtonShortcut(1);
                 break;
-            case HW_BTN_A:
-                if (val == PRESSED) {
-                    if (b_BTN_Menu_Pressed) {
-                        menuAndAPressed = true;
-                        menuAndAPressedTime = getMilliseconds();
-                    }
-                }
-                else if (val == RELEASED) {
-                    menuAndAPressed = false;
-                }
-                break;
             case HW_BTN_B:
-                if (val == PRESSED) {
-                    if (b_BTN_Menu_Pressed) {
-                        menuAndBPressed = true;
-                        menuAndBPressedTime = getMilliseconds();
-                    }
-                }
-                else if (val == RELEASED) {
-                    menuAndBPressed = false;
-                }
                 if (val == PRESSED && system_state == MODE_MAIN_UI)
                     temp_flag_set("launch_alt", false);
                 break;
             case HW_BTN_VOLUME_DOWN:
-                if (comboKey_menu) {
-                    // MENU + VOL DOWN : brightness down
-                    if (val != RELEASED && settings.brightness > 0) {
-                        settings_setBrightness(settings.brightness - 1, true,
-                                               false);
-                        settings_changed = true;
-                    }
-                    osd_showBrightnessBar(settings.brightness);
-                    break;
-                }
                 if (val == PRESSED)
                     volDown_active = true;
-                volDown_state = val;
-                if (!volDown_active || comboKey_volume)
+                if (!volDown_active)
                     break;
                 if (val == RELEASED || val == REPEAT) {
                     if (settings_setVolume(settings.volume - 1, true))
@@ -752,36 +548,19 @@ int main(void)
                 osd_showVolumeBar(settings.volume, settings.mute);
                 break;
             case HW_BTN_DOWN:
-                if (DEVICE_ID == MIYOO283) {
-                    if (comboKey_menu) {
-                        if (config_flag_get(".altBrightness")) {
-                            // MENU + BTN DOWN : brightness down
-                            if (val != RELEASED && settings.brightness > 0) {
-                                settings_setBrightness(settings.brightness - 1, true,
-                                                       false);
-                                settings_changed = true;
-                            }
-                            osd_showBrightnessBar(settings.brightness);
-                        }
-                    }
-                }
-                break;
-            case HW_BTN_VOLUME_UP:
+                // MENU + DOWN : brightness down (estilo Steam Deck)
                 if (comboKey_menu) {
-                    // MENU + VOL UP : brightness up
-                    if (val != RELEASED &&
-                        settings.brightness < MAX_BRIGHTNESS) {
-                        settings_setBrightness(settings.brightness + 1, true,
-                                               false);
+                    if (val != RELEASED && settings.brightness > 0) {
+                        settings_setBrightness(settings.brightness - 1, true, false);
                         settings_changed = true;
                     }
                     osd_showBrightnessBar(settings.brightness);
-                    break;
                 }
+                break;
+            case HW_BTN_VOLUME_UP:
                 if (val == PRESSED)
                     volUp_active = true;
-                volUp_state = val;
-                if (!volUp_active || comboKey_volume)
+                if (!volUp_active)
                     break;
                 if (val == RELEASED || val == REPEAT) {
                     if (settings_setMute(0, true)) {
@@ -795,64 +574,22 @@ int main(void)
                 osd_showVolumeBar(settings.volume, settings.mute);
                 break;
             case HW_BTN_UP:
-                if (DEVICE_ID == MIYOO283) {
-                    if (comboKey_menu) {
-                        if (config_flag_get(".altBrightness")) {
-                            // MENU + BTN UP : brightness up
-                            if (val != RELEASED &&
-                                settings.brightness < MAX_BRIGHTNESS) {
-                                settings_setBrightness(settings.brightness + 1, true,
-                                                       false);
-                                settings_changed = true;
-                            }
-                            osd_showBrightnessBar(settings.brightness);
-                        }
+                // MENU + UP : brightness up (estilo Steam Deck)
+                if (comboKey_menu) {
+                    if (val != RELEASED && settings.brightness < MAX_BRIGHTNESS) {
+                        settings_setBrightness(settings.brightness + 1, true, false);
+                        settings_changed = true;
                     }
+                    osd_showBrightnessBar(settings.brightness);
                 }
                 break;
             default:
                 break;
             }
 
-            // start screen recording after holding for >2secs
-            if (menuAndAPressed && (getMilliseconds() - menuAndAPressedTime >= 2000)) {
-                if (access("/mnt/SDCARD/.tmp_update/config/.recHotkey", F_OK) != -1) {
-                    system("/mnt/SDCARD/.tmp_update/script/screen_recorder.sh toggle &");
-                }
-
-                menuAndAPressed = false;
-                menuAndAPressedTime = 0;
-            }
-
-            // toggle blue light filter
-            if (menuAndBPressed && (getMilliseconds() - menuAndBPressedTime >= 2000)) {
-                if (access("/tmp/.blfOn", F_OK) != -1) {
-                    system("/mnt/SDCARD/.tmp_update/script/blue_light.sh disable &");
-                    system("touch /tmp/.blfIgnoreSchedule");
-                }
-                else {
-                    system("/mnt/SDCARD/.tmp_update/script/blue_light.sh enable &");
-                    system("touch /tmp/.blfIgnoreSchedule");
-                }
-
-                menuAndBPressed = false;
-                menuAndBPressedTime = 0;
-            }
-
             if (val == PRESSED && !osd_bar_activated) {
                 osd_hideBar();
             }
-
-            // Mute toggle
-            if (volDown_state != RELEASED && volUp_state != RELEASED &&
-                !comboKey_volume) {
-                comboKey_volume = true;
-                if (settings_setMute(!settings.mute, true))
-                    settings_changed = true;
-                osd_showVolumeBar(settings.volume, settings.mute);
-            }
-            else if (volDown_state == RELEASED && volUp_state == RELEASED)
-                comboKey_volume = false;
 
             if (settings_changed) {
                 settings_shm_write();

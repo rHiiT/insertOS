@@ -42,5 +42,6 @@
 #define MOVIMENTO_BASE 200
 #define MOVIMENTO_INSERT 300
 #define LETRA_DURACAO 500
+#define LETRA_FUNDO 96 // quadrado atras da letra do salto (66 px + folga)
 
 #endif // ORANGE_TOKENS_H__

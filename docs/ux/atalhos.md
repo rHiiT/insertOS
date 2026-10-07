@@ -1,0 +1,58 @@
+# Atalhos do OrangeOS
+
+> Decidido em 2026-10-07. Princípio: **jogar como no console original**. Os botões de jogo (A, B, L, R, Start, Select, direcional) são 100% do jogo; atalhos só existem em botões de sistema (POWER, VOL, MENU).
+
+## Sistema (qualquer tela)
+
+| Atalho | Ação | Onde está |
+|---|---|---|
+| POWER (toque) | Suspende; POWER de novo acorda | `keymon.c`, `HW_BTN_POWER` |
+| POWER (segurar) | Salva e desliga | `keymon.c`, `deepsleep()` |
+| VOL+ / VOL− | Volume | `keymon.c`, `HW_BTN_VOLUME_*` |
+| MENU + ↑ / ↓ | Brilho + / − | `keymon.c`, `HW_BTN_UP` / `HW_BTN_DOWN` |
+| MENU + R1 | Screenshot | `keymon.c`, `HW_BTN_R1` |
+
+No jogo, o `keymon` segura a entrada enquanto o MENU está apertado (`keyinput_disable`, em `menuButtonAction.h`): o botão do atalho não chega ao jogo.
+
+## No jogo
+
+| Atalho | Ação |
+|---|---|
+| MENU (toque) | Salva e volta à biblioteca. Reinserir o cartucho retoma de onde parou (`savestate_auto_save`/`_load` do RetroArch) |
+
+Valores em `config/keymap.json`: `ingame_single_press = 2`, `ingame_long_press = 0`, `ingame_double_press = 0`. Sem duplo toque, o MENU responde sem esperar 300 ms. Um `keymap.json` antigo do Onion com `1` (GameSwitcher) também volta à biblioteca.
+
+As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a cada jogo pelo `force_retroarch_cfg` do `runtime.sh`.
+
+## Na biblioteca
+
+| Atalho | Ação |
+|---|---|
+| ← / → | Cartucho anterior / próximo |
+| L1 / R1 | Sistema anterior / próximo |
+| L2 / R2 | Salta para a letra anterior / próxima |
+| A | Insere o cartucho (joga) |
+| B | Cancela a inserção |
+| START | Ajustes do OrangeOS |
+| MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
+| MENU (toque) | Sem função |
+
+Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screenshot sem trocar de sistema.
+
+## Removidos em relação ao Onion
+
+| Atalho | O que fazia |
+|---|---|
+| MENU + VOL± | Brilho (agora MENU + ↑/↓) |
+| MENU + POWER | Screenshot (agora MENU + R1) |
+| VOL+ e VOL− juntos | Mudo |
+| MENU 2 toques / segurar | Troca rápida / sair para o menu |
+| GameSwitcher | Menu de jogos recentes (binário fora do build) |
+| START + L2/R2 | Reforço de áudio |
+| MENU + B segurado | Filtro de luz azul |
+| MENU + A segurado | Gravador de tela |
+| SELECT + START + L1/R1 | Overclock |
+| SELECT + L2/R2 | Brilho (só no Mini) |
+| Hotkeys do RetroArch | Menu do RA, FPS, voltar no tempo, acelerar, salvar/carregar estado, slot, tela cheia |
+
+Os atalhos exclusivos do `MainUI` (Select, X, Y, código Konami) continuam no `keymon`, mas só valem no fallback `config/.useStockMainUI`.
