@@ -55,10 +55,18 @@ static const sistema_info_t SISTEMAS[NUM_SISTEMAS] = {
     {"pico8", "PICO-8", "PICO", COR_SYS_PICO8},
 };
 
+// De onde vem a imagem do label (ver "capas").
+typedef enum { CAPA_AUTO,
+               CAPA_GERADA,
+               CAPA_JOGO,
+               CAPA_CARTAO,
+               NUM_CAPAS } capa_t;
+
 typedef struct {
     char caminho[MAX_CAMINHO];
     char nome[MAX_NOME];
     sistema_t sistema;
+    capa_t capa; // escolha de quem usa; AUTO por padrao
 } jogo_t;
 
 typedef struct {
@@ -391,6 +399,254 @@ static void tingir_degrade(SDL_Surface *s, Uint32 rgb, lado_t lado)
     SDL_UnlockSurface(s);
 }
 
+// ------------------------------------------------------------------ capas
+//
+// O label do cartucho pode vir de tres fontes. AUTO usa a melhor disponivel:
+// a do proprio jogo (so PICO-8), a imagem do cartao (pasta Imgs, como o
+// scraper do Onion grava) e, sem nenhuma, o label gerado.
+
+static const char *CAPA_CHAVE[NUM_CAPAS] = {"auto", "gerada", "jogo", "cartao"};
+static const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Gerada", "Do jogo", "Do cartão"};
+
+// Paleta do PICO-8: 16 cores + 16 da paleta estendida ("secreta", 128-143),
+// que o .p8 grava como 'g'-'v' na secao __label__.
+static const Uint32 PALETA_PICO8[32] = {
+    0x000000,
+    0x1D2B53,
+    0x7E2553,
+    0x008751,
+    0xAB5236,
+    0x5F574F,
+    0xC2C3C7,
+    0xFFF1E8,
+    0xFF004D,
+    0xFFA300,
+    0xFFEC27,
+    0x00E436,
+    0x29ADFF,
+    0x83769C,
+    0xFF77A8,
+    0xFFCCAA,
+    0x291814,
+    0x111D35,
+    0x422136,
+    0x125359,
+    0x742F29,
+    0x49333B,
+    0xA28879,
+    0xF3EF7D,
+    0xBE1250,
+    0xFF6C24,
+    0xA8E72E,
+    0x00B543,
+    0x065AB5,
+    0x754665,
+    0xFF6E59,
+    0xFF9D81,
+};
+
+static SDL_Surface *superficie_32(int w, int h)
+{
+    return SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
+}
+
+// Formato 32 bits XRGB usado nas conversoes de capa (criado uma vez).
+static SDL_PixelFormat *formato_32(void)
+{
+    static SDL_Surface *modelo;
+    if (!modelo)
+        modelo = superficie_32(1, 1);
+    return modelo->format;
+}
+
+// Label de cor unica (cartucho salvo sem CTRL-7) conta como sem label. A
+// comparacao ignora os 2 bits baixos: no .p8.png eles guardam os dados do
+// jogo, entao um label "liso" tem pixels levemente diferentes.
+static bool uniforme(SDL_Surface *s)
+{
+    const Uint32 SEM_DADOS = 0xFCFCFC;
+    SDL_LockSurface(s);
+    Uint32 primeiro = *(Uint32 *)s->pixels & SEM_DADOS;
+    bool igual = true;
+    for (int y = 0; y < s->h && igual; y++) {
+        Uint32 *px = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
+        for (int x = 0; x < s->w && igual; x++)
+            igual = (px[x] & SEM_DADOS) == primeiro;
+    }
+    SDL_UnlockSurface(s);
+    return igual;
+}
+
+// .p8.png: imagem 160x205 do cartucho; o label fica em (16, 24), 128x128.
+// Os dados do jogo moram nos 2 bits baixos de cada cor: a imagem vale como esta.
+static SDL_Surface *label_p8png(const char *caminho)
+{
+    SDL_Surface *cart = IMG_Load(caminho);
+    if (!cart)
+        return NULL;
+    SDL_Surface *label = NULL;
+    if (cart->w == 160 && cart->h == 205) {
+        label = superficie_32(PICO8_LABEL, PICO8_LABEL);
+        SDL_Rect area = {16, 24, PICO8_LABEL, PICO8_LABEL};
+        SDL_SetAlpha(cart, 0, 255); // copia crua, sem misturar alfa
+        SDL_BlitSurface(cart, &area, label, NULL);
+    }
+    SDL_FreeSurface(cart);
+    return label;
+}
+
+// .p8 (texto): secao __label__ com 128 linhas de 128 caracteres, um por pixel.
+static SDL_Surface *label_p8(const char *caminho)
+{
+    FILE *f = fopen(caminho, "r");
+    if (!f)
+        return NULL;
+    char linha[512];
+    bool achou = false;
+    while (fgets(linha, sizeof(linha), f))
+        if (strncmp(linha, "__label__", 9) == 0) {
+            achou = true;
+            break;
+        }
+    SDL_Surface *label = NULL;
+    if (achou) {
+        label = superficie_32(PICO8_LABEL, PICO8_LABEL);
+        SDL_LockSurface(label);
+        for (int y = 0; y < PICO8_LABEL && fgets(linha, sizeof(linha), f); y++) {
+            Uint32 *px = (Uint32 *)((Uint8 *)label->pixels + y * label->pitch);
+            for (int x = 0; x < PICO8_LABEL && linha[x] && linha[x] != '\n'; x++) {
+                char c = tolower((unsigned char)linha[x]);
+                int i = isdigit((unsigned char)c) ? c - '0' : (c >= 'a' && c <= 'v') ? c - 'a' + 10
+                                                                                     : 0;
+                px[x] = PALETA_PICO8[i];
+            }
+        }
+        SDL_UnlockSurface(label);
+    }
+    fclose(f);
+    return label;
+}
+
+static SDL_Surface *label_do_jogo(const jogo_t *j)
+{
+    if (j->sistema != SIS_PICO8)
+        return NULL;
+    size_t n = strlen(j->caminho);
+    SDL_Surface *s = n > 4 && strcasecmp(j->caminho + n - 4, ".png") == 0 ? label_p8png(j->caminho) : label_p8(j->caminho);
+    if (s && uniforme(s)) {
+        SDL_FreeSurface(s);
+        return NULL;
+    }
+    return s;
+}
+
+// Imagem do cartao: <pasta da ROM>/Imgs/<nome do arquivo sem extensao>.png
+static void caminho_imagem(const jogo_t *j, char *saida, size_t n)
+{
+    const char *barra = strrchr(j->caminho, '/');
+    const char *base = barra ? barra + 1 : j->caminho;
+    int pasta = barra ? (int)(barra - j->caminho) : 0;
+    char nome[MAX_CAMINHO];
+    snprintf(nome, sizeof(nome), "%s", base);
+    char *ext = strstr(nome, ".p8.png");
+    if (!ext)
+        ext = strrchr(nome, '.');
+    if (ext)
+        *ext = '\0';
+    snprintf(saida, n, "%.*s/Imgs/%s.png", pasta, j->caminho, nome);
+}
+
+static bool existe(const char *caminho)
+{
+    struct stat st;
+    return stat(caminho, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+static bool capa_disponivel(const jogo_t *j, capa_t c)
+{
+    char img[MAX_CAMINHO * 2];
+    switch (c) {
+    case CAPA_AUTO:
+    case CAPA_GERADA:
+        return true;
+    case CAPA_JOGO: {
+        SDL_Surface *s = label_do_jogo(j);
+        if (s)
+            SDL_FreeSurface(s);
+        return s != NULL;
+    }
+    case CAPA_CARTAO:
+        caminho_imagem(j, img, sizeof(img));
+        return existe(img);
+    default:
+        return false;
+    }
+}
+
+// Imagem da capa escolhida (ou da melhor disponivel, em AUTO); NULL = gerada.
+static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
+{
+    char img[MAX_CAMINHO * 2];
+    if (c == CAPA_JOGO || c == CAPA_AUTO) {
+        SDL_Surface *s = label_do_jogo(j);
+        if (s || c == CAPA_JOGO)
+            return s;
+    }
+    if (c == CAPA_CARTAO || c == CAPA_AUTO) {
+        caminho_imagem(j, img, sizeof(img));
+        if (existe(img))
+            return IMG_Load(img);
+    }
+    return NULL;
+}
+
+// Recorta pelo centro para preencher w x h (sem faixas) e reduz pela media
+// dos pixels de cada area; ampliar usa o vizinho mais proximo. Feito uma vez
+// por cartucho no cache, nunca por quadro.
+static SDL_Surface *escalar_preencher(SDL_Surface *orig, int w, int h)
+{
+    SDL_Surface *src = SDL_ConvertSurface(orig, formato_32(), SDL_SWSURFACE);
+    double escala = fmax((double)w / src->w, (double)h / src->h);
+    double area_w = w / escala, area_h = h / escala; // area da origem que vira o destino
+    double x0 = (src->w - area_w) / 2, y0 = (src->h - area_h) / 2;
+    SDL_Surface *dst = superficie_32(w, h);
+    SDL_LockSurface(src);
+    SDL_LockSurface(dst);
+    for (int y = 0; y < h; y++) {
+        int sy0 = (int)(y0 + y / escala), sy1 = (int)(y0 + (y + 1) / escala);
+        if (sy1 <= sy0)
+            sy1 = sy0 + 1;
+        Uint32 *d = (Uint32 *)((Uint8 *)dst->pixels + y * dst->pitch);
+        for (int x = 0; x < w; x++) {
+            int sx0 = (int)(x0 + x / escala), sx1 = (int)(x0 + (x + 1) / escala);
+            if (sx1 <= sx0)
+                sx1 = sx0 + 1;
+            unsigned r = 0, g = 0, b = 0, n = 0;
+            for (int sy = sy0; sy < sy1 && sy < src->h; sy++) {
+                Uint32 *p = (Uint32 *)((Uint8 *)src->pixels + sy * src->pitch);
+                for (int sx = sx0; sx < sx1 && sx < src->w; sx++, n++) {
+                    r += (p[sx] >> 16) & 0xFF;
+                    g += (p[sx] >> 8) & 0xFF;
+                    b += p[sx] & 0xFF;
+                }
+            }
+            d[x] = n ? ((r / n) << 16) | ((g / n) << 8) | (b / n) : 0;
+        }
+    }
+    SDL_UnlockSurface(dst);
+    SDL_UnlockSurface(src);
+    SDL_FreeSurface(src);
+    return dst;
+}
+
+// Cola a capa (ja escalada para o retangulo) dentro do label do molde.
+static void colar_capa(SDL_Surface *cartucho, SDL_Rect lb, SDL_Surface *capa)
+{
+    SDL_Surface *s = escalar_preencher(capa, lb.w, lb.h);
+    SDL_BlitSurface(s, NULL, cartucho, &lb);
+    SDL_FreeSurface(s);
+}
+
 // Retangulos do label, iguais a res/cartuchos.json (gerado por tools/gerar_cartuchos.py).
 static void carregar_moldes(const char *res)
 {
@@ -410,11 +666,15 @@ static void carregar_moldes(const char *res)
     }
 }
 
-static SDL_Surface *compor_foco(sistema_t s, const char *nome)
+static SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
 {
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->foco);
     SDL_Rect lb = m->label_foco;
+    if (capa) {
+        colar_capa(c, lb, capa);
+        return c;
+    }
     Uint32 fundo = cor_label(nome);
     SDL_FillRect(c, &lb, mapear(c, fundo));
     Uint32 cor_texto = label_claro(fundo) ? COR_LABEL_TEXTO_ESCURO : COR_LABEL_TEXTO_CLARO;
@@ -434,11 +694,14 @@ static SDL_Surface *compor_foco(sistema_t s, const char *nome)
     return c;
 }
 
-static SDL_Surface *compor_vizinho(sistema_t s, const char *nome, lado_t lado)
+static SDL_Surface *compor_vizinho(sistema_t s, const char *nome, SDL_Surface *capa, lado_t lado)
 {
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->vizinho);
-    SDL_FillRect(c, &m->label_vizinho, mapear(c, cor_label(nome)));
+    if (capa)
+        colar_capa(c, m->label_vizinho, capa);
+    else
+        SDL_FillRect(c, &m->label_vizinho, mapear(c, cor_label(nome)));
     tingir_degrade(c, COR_FUNDO, lado);
     return c;
 }
@@ -472,9 +735,13 @@ static cache_t *obter(sistema_t s, int pos)
     }
     liberar_cache(livre);
     livre->indice = idx;
-    livre->foco = compor_foco(s, jogos[idx].nome);
+    // a capa e lida do disco uma vez e serve ao foco e aos dois vizinhos
+    SDL_Surface *capa = carregar_capa(&jogos[idx], jogos[idx].capa);
+    livre->foco = compor_foco(s, jogos[idx].nome, capa);
     for (int l = 0; l < NUM_LADOS; l++)
-        livre->vizinho[l] = compor_vizinho(s, jogos[idx].nome, l);
+        livre->vizinho[l] = compor_vizinho(s, jogos[idx].nome, capa, l);
+    if (capa)
+        SDL_FreeSurface(capa);
     return livre;
 }
 

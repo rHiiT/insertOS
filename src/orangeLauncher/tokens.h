@@ -136,6 +136,9 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define CANTO 2           // canto cortado: 1 pixel da fonte em 22 px
 #define BOTAO_TAM 22      // circulo ABXY e retangulo L/R
 
+// capas
+#define PICO8_LABEL 128 // label nativo do PICO-8; a janela do cartucho tem o mesmo tamanho
+
 // profundidade
 #define SOMBRA_DESLOC 8
 // vizinhos desbotam para o fundo rumo a borda da tela (degrade horizontal)
