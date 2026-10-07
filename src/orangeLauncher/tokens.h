@@ -130,6 +130,7 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define CARROSSEL_PASSO 248    // distancia entre cartuchos (vizinhos em x = 72 e 568)
 #define AJUSTES_TOPO 64        // primeira linha da lista de Ajustes
 #define AJUSTES_LINHA 48       // altura de cada item da lista de Ajustes
+#define AJUDA_LINHA 26         // linha de ajuda sob o item selecionado nos Ajustes
 #define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
 #define OPCOES_LISTA_X 330     // ...e lista a direita
 #define GRADE_PASSO 16         // grade de pontos do fundo
@@ -167,6 +168,13 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define CONECTAR_LINHA2_CY 348 // senha / PIN
 #define CONECTAR_EVENTO_CY 396 // o que o celular fez por ultimo
 #define QR_MARGEM 2            // modulos claros em volta do codigo (o fundo branco completa)
+
+// Controles: tabela de atalhos em duas colunas (a da direita tem os rotulos longos)
+#define CONTROLES_TOPO 64
+#define CONTROLES_LINHA 36
+#define CONTROLES_COL1_X 20
+#define CONTROLES_COL2_X 276
+#define TECLA_FOLGA 4 // entre o nome e a borda da tecla com nome (L1, MENU, POWER)
 
 // Fundo desfocado em volta do jogo (bordas da escala inteira)
 #define FUNDO_CELULAS_W 8 // a capa vira 8x6 cores antes de ampliar: o desfoque

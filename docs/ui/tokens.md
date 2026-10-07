@@ -101,6 +101,8 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 | `battery-full` / `-medium` / `-low` | pílula da bateria, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
 | `battery-warning` | pílula da bateria, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
 | `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
+| `gamepad-2` | Ajustes › Controles | `COR_TEXTO` |
+| `info` | Ajustes › Sobre | `COR_TEXTO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 

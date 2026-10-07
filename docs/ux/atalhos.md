@@ -48,10 +48,18 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
 | ← / → ou A | Altera o valor do item (ex.: Tema Escuro ↔ Claro, aplicado na hora) |
-| A ou → em Conectar celular | Abre a tela Conectar celular |
+| A ou → em Conectar celular, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, e **Conectar celular**.
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Conectar celular**, **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Preenche as laterais do jogo com as cores da capa.").
+
+### Controles
+
+Tabela de atalhos em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções, MENU + A RetroArch), **Sistema** (MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga) e **No jogo** (MENU salva e volta). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA` no launcher. **B** volta aos Ajustes.
+
+### Sobre
+
+Versão do sistema (`.tmp_update/onionVersion/version.txt`; no simulador, `ORANGE_VERSAO`, ou "dev") e espaço livre no cartão ("7,7 GB de 8,2 GB", unidades decimais como na etiqueta do cartão, lido da pasta de ROMs ao abrir a tela). **B** volta aos Ajustes.
 
 ## Em Conectar celular
 

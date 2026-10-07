@@ -39,6 +39,8 @@ ICONES = {
     "wifi": [24],
     "circle-check": [24],
     "frame": [24],
+    "gamepad-2": [24],
+    "info": [24],
 }
 
 

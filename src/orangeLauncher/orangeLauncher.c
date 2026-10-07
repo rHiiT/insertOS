@@ -21,6 +21,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -120,6 +121,16 @@ static bool label_claro(Uint32 rgb)
 static double ease_out(double t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
 static double ease_in(double t) { return t * t * t; }
 static double ease_in_out(double t) { return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2; }
+
+// Conteudo de um arquivo pequeno (status, versao); "" se nao abrir.
+static void ler_arquivo(const char *arquivo, char *saida, size_t n)
+{
+    FILE *f = fopen(arquivo, "r");
+    size_t k = f ? fread(saida, 1, n - 1, f) : 0;
+    saida[k] = '\0';
+    if (f)
+        fclose(f);
+}
 
 // ------------------------------------------------------------------- texto
 
@@ -639,6 +650,8 @@ typedef enum {
     IC_WIFI,
     IC_CONECTADO,
     IC_BORDAS,
+    IC_CONTROLE,
+    IC_SOBRE,
     NUM_ICONES
 } icone_t;
 
@@ -654,6 +667,8 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/wifi-24.png",
     "icones/circle-check-24.png",
     "icones/frame-24.png",
+    "icones/gamepad-2-24.png",
+    "icones/info-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -983,40 +998,224 @@ static void desenhar_vazio(void)
     desenhar_acoes("X", "Ajustes", 0, "A", "Conectar celular");
 }
 
-// Ajustes: lista de itens. O tema troca na hora; Conectar celular abre a tela.
+// Ajustes: lista de itens. Tema e bordas trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_BORDAS,
                AJ_CONECTAR,
+               AJ_CONTROLES,
+               AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular"};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular", "Controles", "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
+
+// O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
+// jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
+static const char *ajuste_ajuda(ajuste_t i)
+{
+    switch (i) {
+    case AJ_TEMA:
+        return "Cores da interface: escuro ou claro.";
+    case AJ_BORDAS:
+        return bordas_desfoque ? "Preenche as laterais do jogo com as cores da capa."
+                               : "Deixa as laterais do jogo pretas.";
+    case AJ_CONECTAR:
+        return "Envie jogos e capas pelo celular, via Wi-Fi.";
+    case AJ_CONTROLES:
+        return "Botões e atalhos do console.";
+    default:
+        return "Versão do sistema e espaço livre no cartão.";
+    }
+}
 
 static void desenhar_ajustes(int selecionado)
 {
     desenhar_fundo();
     desenhar_topo("Ajustes", NULL);
 
+    int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_AJUSTES; i++) {
-        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
         if (i == selecionado)
             faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
-        int x = MARGEM + PILULA_PADDING;
-        icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : i == AJ_BORDAS     ? IC_BORDAS
-                                                 : tema == &TEMA_ESCURO ? IC_LUA
-                                                                        : IC_SOL;
+        int x = MARGEM + PILULA_PADDING, x_rotulo = x + 24 + ESPACO_2;
+        icone_t ic = i == AJ_TEMA && tema != &TEMA_ESCURO ? IC_SOL : AJUSTES_ICONE[i];
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
-        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x + 24 + ESPACO_2, cy, false);
+        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x_rotulo, cy, false);
         char valor[64];
-        if (i == AJ_CONECTAR)
-            snprintf(valor, sizeof(valor), ">");
-        else if (i == AJ_BORDAS)
+        if (i == AJ_BORDAS)
             snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
-        else
+        else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else
+            snprintf(valor, sizeof(valor), ">"); // abre uma tela
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+        y += AJUSTES_LINHA + ESPACO_2;
+
+        // Ajuda sob o item selecionado, alinhada ao rotulo; empurra os de baixo
+        if (i == selecionado) {
+            char linhas[2][MAX_NOME];
+            int n = quebrar(fonte_body, ajuste_ajuda(i), 640 - MARGEM - PILULA_PADDING - x_rotulo, linhas, 2);
+            for (int k = 0; k < n; k++)
+                texto(fonte_body, linhas[k], COR_TEXTO_SECUNDARIO, x_rotulo, y + k * AJUDA_LINHA + AJUDA_LINHA / 2 - ESPACO_1,
+                      false);
+            y += n * AJUDA_LINHA + ESPACO_2;
+        }
     }
-    desenhar_acoes("A", selecionado == AJ_CONECTAR ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_BORDAS;
+    desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
+}
+
+// ------------------------------------------------------------- controles
+//
+// Tabela de atalhos (docs/ux/atalhos.md): o que nada na interface ensina,
+// como L2/R2, MENU + A e os atalhos do sistema. Cada linha tem as teclas
+// numa string: "(A)" e botao redondo, "+" liga uma combinacao e o resto e
+// tecla com nome (L1, MENU, POWER).
+
+typedef struct {
+    const char *teclas, *acao; // teclas NULL: titulo de secao
+} atalho_t;
+
+static const atalho_t ATALHOS_BIBLIOTECA[] = {
+    {NULL, "Na biblioteca"},
+    {"L1 R1", "Sistema"},
+    {"L2 R2", "Letra"},
+    {"(A)", "Jogar"},
+    {"(X)", "Ajustes"},
+    {"(Y)", "Opções"},
+    {"MENU + (A)", "RetroArch"},
+};
+static const atalho_t ATALHOS_SISTEMA[] = {
+    {NULL, "Sistema"},
+    {"MENU + ↑↓", "Brilho"},
+    {"MENU + R1", "Screenshot"},
+    {"VOL±", "Volume"},
+    {"POWER", "Toque: suspende"},
+    {"POWER", "Segure: desliga"},
+    {NULL, "No jogo"},
+    {"MENU", "Salva e volta"},
+};
+
+// Desenha (ou so mede, com `desenhar` falso) as teclas de um atalho a partir de `x`.
+static int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
+{
+    char copia[32];
+    snprintf(copia, sizeof(copia), "%s", teclas);
+    int x0 = x;
+    for (char *p = strtok(copia, " "); p; p = strtok(NULL, " ")) {
+        int w;
+        if (p[0] == '(') { // botao redondo: "(A)"
+            char letra[2] = {p[1], '\0'};
+            w = BOTAO_TAM;
+            if (desenhar)
+                botao_redondo(x, cy, letra, COR_ACAO, COR_ACAO_TEXTO);
+        }
+        else if (strcmp(p, "+") == 0) {
+            w = largura_texto(fonte_body, p);
+            if (desenhar)
+                texto(fonte_body, p, COR_TEXTO_SECUNDARIO, x, cy, false);
+        }
+        else {
+            w = largura_texto(fonte_body, p) + 2 * TECLA_FOLGA;
+            if (w < BOTAO_TAM)
+                w = BOTAO_TAM;
+            if (desenhar) {
+                retangulo_cortado(x, cy - BOTAO_TAM / 2, w, BOTAO_TAM, COR_ACAO);
+                texto(fonte_body, p, COR_ACAO_TEXTO, x + w / 2, cy, true);
+            }
+        }
+        x += w + ESPACO_1;
+    }
+    return x - x0 - ESPACO_1;
+}
+
+// Uma coluna da tabela: titulos em cor secundaria, acoes alinhadas depois
+// da maior fileira de teclas da coluna.
+static void coluna_atalhos(const atalho_t *at, int n, int x)
+{
+    int x_acao = 0;
+    for (int i = 0; i < n; i++)
+        if (at[i].teclas && teclas_atalho(at[i].teclas, 0, 0, false) > x_acao)
+            x_acao = teclas_atalho(at[i].teclas, 0, 0, false);
+    x_acao += x + ESPACO_2;
+    int cy = CONTROLES_TOPO + CONTROLES_LINHA / 2;
+    for (int i = 0; i < n; i++, cy += CONTROLES_LINHA) {
+        if (!at[i].teclas) {
+            if (i > 0)
+                cy += ESPACO_2; // respiro antes de uma secao nova
+            texto(fonte_body, at[i].acao, COR_TEXTO_SECUNDARIO, x, cy, false);
+            continue;
+        }
+        teclas_atalho(at[i].teclas, x, cy, true);
+        texto(fonte_body, at[i].acao, COR_TEXTO, x_acao, cy, false);
+    }
+}
+
+static void desenhar_controles(void)
+{
+    desenhar_fundo();
+    desenhar_topo("Controles", NULL);
+    coluna_atalhos(ATALHOS_BIBLIOTECA, sizeof(ATALHOS_BIBLIOTECA) / sizeof(ATALHOS_BIBLIOTECA[0]), CONTROLES_COL1_X);
+    coluna_atalhos(ATALHOS_SISTEMA, sizeof(ATALHOS_SISTEMA) / sizeof(ATALHOS_SISTEMA[0]), CONTROLES_COL2_X);
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+}
+
+// ----------------------------------------------------------------- sobre
+
+#define ARQ_VERSAO "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
+
+static char sobre_versao[32], sobre_espaco[64];
+
+// "12,3 GB" (decimal, como na etiqueta do cartao) ou "850 MB".
+static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
+{
+    if (bytes >= 1000000000ULL) {
+        unsigned long long dec = (bytes + 50000000ULL) / 100000000ULL; // decimos de GB
+        snprintf(saida, n, "%llu,%llu GB", dec / 10, dec % 10);
+    }
+    else
+        snprintf(saida, n, "%llu MB", (bytes + 500000ULL) / 1000000ULL);
+}
+
+// Le versao e espaco livre ao abrir a tela (nao a cada quadro). Versao:
+// ORANGE_VERSAO (simulador), o version.txt do cartao ou "dev".
+static void sobre_ler(const char *roms)
+{
+    const char *env = getenv("ORANGE_VERSAO");
+    sobre_versao[0] = '\0';
+    if (env)
+        snprintf(sobre_versao, sizeof(sobre_versao), "%s", env);
+    else
+        ler_arquivo(ARQ_VERSAO, sobre_versao, sizeof(sobre_versao));
+    sobre_versao[strcspn(sobre_versao, "\r\n")] = '\0';
+    if (!sobre_versao[0])
+        snprintf(sobre_versao, sizeof(sobre_versao), "dev");
+
+    struct statvfs fs;
+    if (statvfs(roms, &fs) == 0) {
+        char livre[24], total[24];
+        formatar_tamanho((unsigned long long)fs.f_bavail * fs.f_frsize, livre, sizeof(livre));
+        formatar_tamanho((unsigned long long)fs.f_blocks * fs.f_frsize, total, sizeof(total));
+        snprintf(sobre_espaco, sizeof(sobre_espaco), "%s de %s", livre, total);
+    }
+    else
+        snprintf(sobre_espaco, sizeof(sobre_espaco), "indisponível");
+}
+
+static void desenhar_sobre(void)
+{
+    desenhar_fundo();
+    desenhar_topo("Sobre", NULL);
+    const char *rotulos[] = {"Versão", "Espaço livre"};
+    const char *valores[] = {sobre_versao, sobre_espaco};
+    for (int i = 0; i < 2; i++) {
+        int cy = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2) + AJUSTES_LINHA / 2;
+        texto(fonte_body, rotulos[i], COR_TEXTO_SECUNDARIO, MARGEM + PILULA_PADDING, cy, false);
+        texto(fonte_body, valores[i], COR_TEXTO, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valores[i]),
+              cy, false);
+    }
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
 static void apresentar(void)
@@ -1182,15 +1381,6 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[512]; // ultima leitura de cada arquivo
-
-static void ler_arquivo(const char *arquivo, char *saida, size_t n)
-{
-    FILE *f = fopen(arquivo, "r");
-    size_t k = f ? fread(saida, 1, n - 1, f) : 0;
-    saida[k] = '\0';
-    if (f)
-        fclose(f);
-}
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 static void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1728,6 +1918,8 @@ int main(int argc, char **argv)
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
+    // Controles e Sobre abrem por cima dos Ajustes (AJ_CONTROLES/AJ_SOBRE); B volta. -1: nenhuma.
+    int ajuste_tela = -1;
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
     // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
@@ -1800,6 +1992,11 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (em_ajustes && ajuste_tela >= 0) {
+                    if (k == BTN_B)
+                        ajuste_tela = -1;
+                    continue;
+                }
                 if (em_ajustes) {
                     if (k == BTN_B || k == BTN_X)
                         em_ajustes = false;
@@ -1814,6 +2011,11 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
+                    }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && (ajuste_sel == AJ_CONTROLES || ajuste_sel == AJ_SOBRE)) {
+                        if (ajuste_sel == AJ_SOBRE)
+                            sobre_ler(argv[1]);
+                        ajuste_tela = ajuste_sel;
                     }
                     continue;
                 }
@@ -1950,6 +2152,12 @@ int main(int argc, char **argv)
         if (em_conectar) {
             conectar_atualizar();
             desenhar_conectar();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
+            desenhar_controles();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_SOBRE) {
+            desenhar_sobre();
         }
         else if (em_ajustes) {
             desenhar_ajustes(ajuste_sel);
