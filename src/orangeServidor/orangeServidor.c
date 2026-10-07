@@ -1133,8 +1133,20 @@ int main(int argc, char **argv)
     novo_pin();
     escrever_status();
 
-    const char *opcoes[] = {"listening_ports", cfg.porta, "num_threads", "4", "request_timeout_ms", "60000",
-                            "enable_keep_alive", "yes", NULL};
+    // ORANGE_LOG_ACESSO: um pedido por linha (metodo, caminho, status), para
+    // depurar no simulador; no aparelho fica desligado.
+    const char *log_acesso = getenv("ORANGE_LOG_ACESSO");
+    const char *opcoes[] = {"listening_ports",
+                            cfg.porta,
+                            "num_threads",
+                            "4",
+                            "request_timeout_ms",
+                            "60000",
+                            "enable_keep_alive",
+                            "yes",
+                            log_acesso ? "access_log_file" : NULL,
+                            log_acesso,
+                            NULL};
     mg_init_library(0);
     struct mg_callbacks cb;
     memset(&cb, 0, sizeof(cb));
