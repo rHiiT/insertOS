@@ -1,0 +1,2 @@
+CivetWeb 1.16 (MIT), https://github.com/civetweb/civetweb/releases/tag/v1.16
+So os arquivos usados pelo orangeServidor (sem SSL, Lua, Duktape, zlib, HTTP/2).
