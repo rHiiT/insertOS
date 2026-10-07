@@ -762,6 +762,15 @@ static void pilula(int x, int y, int w, int h, Uint32 cheia)
     retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_SUPERFICIE);
 }
 
+// Faixa do item selecionado em lista: miolo COR_DESTAQUE com contorno COR_FOCO.
+// So o miolo dava 1,1:1 (claro) e 1,3:1 (escuro) contra o fundo; o contorno
+// garante os 3:1 de indicador de foco (WCAG 1.4.11) nos dois temas.
+static void faixa_foco(int x, int y, int w, int h)
+{
+    retangulo_cortado(x, y, w, h, COR_FOCO);
+    retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_DESTAQUE);
+}
+
 // Circulo de pixel (sem suavizacao) de diametro BOTAO_TAM, linha a linha.
 static void botao_redondo(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
 {
@@ -986,7 +995,7 @@ static void desenhar_ajustes(int selecionado)
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
         if (i == selecionado)
-            retangulo_cortado(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA, COR_DESTAQUE);
+            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
         int x = MARGEM + PILULA_PADDING;
         icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : i == AJ_BORDAS     ? IC_BORDAS
                                                  : tema == &TEMA_ESCURO ? IC_LUA
@@ -1104,7 +1113,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
         if (i == (int)sel)
-            retangulo_cortado(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA, COR_DESTAQUE);
+            faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA);
         Uint32 cor = i == OP_APAGAR ? COR_PERIGO : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
         if (i == OP_CAPA) {
@@ -1134,7 +1143,7 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
     quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
     texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
     int ly = y + 104;
-    retangulo_cortado(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA, COR_DESTAQUE);
+    faixa_foco(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA);
     texto(fonte_body, "Saves também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
     const char *valor = com_saves ? "< Sim >" : "< Não >";
     texto(fonte_body, valor, COR_TEXTO, x + w - 2 * PILULA_PADDING - largura_texto(fonte_body, valor),
