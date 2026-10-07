@@ -111,7 +111,7 @@ Quem quer muitos sistemas, shaders, overclock e controle fino de cada core. O On
 | L2 / R2 | Salta para a letra anterior / próxima | Mostra a letra grande por ~0,5 s |
 | A | Inserir (jogar) | |
 | B | Durante a animação: cancela | Na biblioteca não faz nada (raiz) |
-| Start | Abre Ajustes | |
+| X | Abre Ajustes | No Miyoo, botão de cima |
 | Menu | Sem função sozinho | No jogo: salva e volta à biblioteca |
 | Menu + A | Ajustes do RetroArch | |
 | Menu + ↑ / ↓ / R1 | Brilho / screenshot (sistema) | Lista completa em [`atalhos.md`](atalhos.md) |
@@ -127,7 +127,7 @@ flowchart LR
   Scan -- sim --> Lib[Biblioteca: último sistema, último jogo em destaque]
   Lib -- ←/→ L2/R2 (ordem alfabética) --> Lib
   Lib -- L1/R1 --> Lib
-  Lib -- Start --> Ajustes --> Lib
+  Lib -- X --> Ajustes --> Lib
   Lib -- A --> Anim[Inserir ~300 ms]
   Anim -- B --> Lib
   Anim --> Grava[grava /tmp/cmd_to_run.sh e encerra]
@@ -157,7 +157,7 @@ flowchart LR
 │               Pokémon Emerald                  │  nome limpo, centralizado
 │                   12 / 48                      │  posição na pilha
 │                                                │
-│  Ⓐ Jogar          Start Ajustes                │  legenda de botões discreta
+│  Ⓐ Jogar                         Ⓧ Ajustes     │  legenda de botões discreta
 └────────────────────────────────────────────────┘
 ```
 
@@ -173,7 +173,7 @@ flowchart LR
 - **B cancela** enquanto a animação roda; apertar A de novo pula para o fim.
 - **Mesma animação para todos os sistemas.** No PICO-8, que não tem console físico, o destino do cartucho é uma moldura estilizada do PICO-8.
 
-### Ajustes (Start)
+### Ajustes (X)
 
 ```
 ┌────────────────────────────────────────────────┐

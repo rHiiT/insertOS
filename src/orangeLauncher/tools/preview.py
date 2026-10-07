@@ -137,8 +137,10 @@ def tela(sistema, jogos, foco, moldes, meta, f22, f33):
     d.rectangle([16, 446, 40, 470], fill=ACAO)
     d.text((28, 458), "A", font=f22, fill=ACAO_TEXTO, anchor="mm")
     d.text((50, 447), "Jogar", font=f22, fill=TXT)
-    d.text((440, 447), "START", font=f22, fill=SEC)
-    d.text((520, 447), "Ajustes", font=f22, fill=TXT)
+    x_aj = 640 - 16 - d.textlength("Ajustes", font=f22)
+    d.rectangle([x_aj - 32, 446, x_aj - 9, 469], outline=SEC, width=2)
+    d.text((x_aj - 20, 458), "X", font=f22, fill=SEC, anchor="mm")
+    d.text((x_aj, 447), "Ajustes", font=f22, fill=TXT)
     return im
 
 

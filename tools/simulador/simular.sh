@@ -8,7 +8,7 @@
 #
 # Uso: tools/simulador/simular.sh <pasta-de-roms>
 #
-# Teclado: setas, espaco = A, Ctrl esq. = B, E/T = L1/R1, Tab/Backspace =
+# Teclado: setas, espaco = A, Ctrl esq. = B, Shift esq. = X, E/T = L1/R1, Tab/Backspace =
 # L2/R2, Enter = START, Esc = MENU. Controle USB/Bluetooth: ver README.md.
 # Feche a janela para encerrar.
 set -euo pipefail

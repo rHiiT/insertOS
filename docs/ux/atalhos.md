@@ -33,7 +33,7 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 | L2 / R2 | Salta para a letra anterior / próxima |
 | A | Insere o cartucho (joga) |
 | B | Cancela a inserção |
-| START | Ajustes do OrangeOS |
+| X | Ajustes do OrangeOS |
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
 

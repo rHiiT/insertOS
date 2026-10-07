@@ -494,8 +494,15 @@ static void desenhar_legenda(void)
     SDL_FillRect(screen, &botao, mapear(screen, COR_ACAO));
     texto(fonte_body, "A", COR_ACAO_TEXTO, ESPACO_4 + 12, cy, true);
     texto(fonte_body, "Jogar", COR_TEXTO, 50, cy, false);
-    texto(fonte_body, "START", COR_TEXTO_SECUNDARIO, 440, cy, false);
-    texto(fonte_body, "Ajustes", COR_TEXTO, 520, cy, false);
+
+    // X: acao secundaria, so com contorno (o A, principal, e preenchido)
+    int x_ajustes = 640 - ESPACO_4 - largura_texto(fonte_body, "Ajustes");
+    SDL_Rect x = {x_ajustes - ESPACO_2 - 24, cy - 12, 24, 24};
+    SDL_FillRect(screen, &x, mapear(screen, COR_TEXTO_SECUNDARIO));
+    SDL_Rect miolo = {x.x + BORDA, x.y + BORDA, 24 - 2 * BORDA, 24 - 2 * BORDA};
+    SDL_FillRect(screen, &miolo, mapear(screen, COR_SUPERFICIE));
+    texto(fonte_body, "X", COR_TEXTO_SECUNDARIO, x.x + 12, cy, true);
+    texto(fonte_body, "Ajustes", COR_TEXTO, x_ajustes, cy, false);
 }
 
 // `pos` e a posicao animada (fracionaria) do carrossel; `dx`/`dy` deslocam

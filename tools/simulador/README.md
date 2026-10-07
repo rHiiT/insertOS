@@ -24,12 +24,13 @@ O launcher é compilado na imagem `orangeos-dev` (`make dev-image`) ou, se ela n
 | B | Ctrl esquerdo | A (botão de baixo) |
 | L1 / R1 | E / T | LB / RB |
 | L2 / R2 | Tab / Backspace | LT / RT |
+| X | Shift esquerdo | Y (botão de cima) |
 | START | Enter | Start |
 | MENU | Esc | Guide (botão central) |
 
 O mapa do controle segue a **posição** dos botões: o A do Miyoo fica à direita, como o B do Xbox.
 
-Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `ORANGE_CONTROLE_MAPA`, por exemplo `ORANGE_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,START=7,MENU=8"`.
+Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `ORANGE_CONTROLE_MAPA`, por exemplo `ORANGE_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,X=3,START=7,MENU=8"`.
 
 ## Variáveis
 
