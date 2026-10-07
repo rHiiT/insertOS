@@ -177,16 +177,17 @@ flowchart LR
 
 ```
 ┌────────────────────────────────────────────────┐
-│ Ajustes                                        │
-│  ▸ Brilho          ━━━━━━━━○━━  7              │
-│    Volume          ━━━━━○━━━━━  5              │
-│    Wi-Fi           Desligado          (v2)     │
-│    Sobre           OrangeOS 0.1 · SD 21 GB livre│
-│                                                │
-│  Ⓑ Voltar                                      │
+│                    Ajustes                     │
+├────────────────────────────────────────────────┤
+│ ▌Tema                          < Escuro >     ▐│  item selecionado com fundo de destaque
+│  Brilho        (próximo)                       │
+│  Volume        (próximo)                       │
+│  Wi-Fi         (v2)                            │
+├────────────────────────────────────────────────┤
+│ Ⓐ Alterar                           Ⓑ Voltar   │
 └────────────────────────────────────────────────┘
 ```
-Lista curta de propósito. Cada item novo precisa justificar por que o padrão não basta.
+Feito: **Tema** (escuro/claro, aplicado na hora e persistido). Brilho e volume dependem de integrar com as configurações do Miyoo que o keymon gerencia. Lista curta de propósito: cada item novo precisa justificar por que o padrão não basta.
 
 ### Estados
 

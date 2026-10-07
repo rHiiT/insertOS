@@ -279,7 +279,8 @@ static void montar_pilhas(void)
 
 // ------------------------------------------------------------------ estado
 
-// Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>".
+// Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>"
+// e "tema\t<escuro|claro>".
 static int carregar_estado(const char *arquivo)
 {
     int sistema = -1;
@@ -291,6 +292,10 @@ static int carregar_estado(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
+        if (tab && strncmp(linha, "tema\t", 5) == 0) {
+            tema = strcmp(tab + 1, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
+            continue;
+        }
         for (int s = 0; s < NUM_SISTEMAS; s++) {
             if (primeira && !tab && strcmp(linha, SISTEMAS[s].chave) == 0)
                 sistema = s;
@@ -313,6 +318,7 @@ static void salvar_estado(const char *arquivo, int sistema)
     if (!f)
         return;
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
+    fprintf(f, "tema\t%s\n", tema->chave);
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -340,23 +346,18 @@ static SDL_Surface *copiar(SDL_Surface *s)
     return SDL_ConvertSurface(s, s->format, s->flags);
 }
 
-// Multiplica o RGB por `fator` mantendo o alfa. Usado uma vez por cartucho,
-// nunca por quadro: o vizinho escurecido fica pronto no cache.
-static void escurecer(SDL_Surface *s, double fator, bool solido, Uint32 rgb_solido)
+// Mistura o RGB com `rgb` no `peso` dado (1 = cor solida), mantendo o alfa.
+// Usado uma vez por cartucho, nunca por quadro: o resultado fica no cache.
+static void tingir(SDL_Surface *s, Uint32 rgb, double peso)
 {
+    double r2 = (rgb >> 16) & 0xFF, g2 = (rgb >> 8) & 0xFF, b2 = rgb & 0xFF;
     SDL_LockSurface(s);
     for (int y = 0; y < s->h; y++) {
         Uint32 *px = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
         for (int x = 0; x < s->w; x++) {
             Uint8 r, g, b, a;
             SDL_GetRGBA(px[x], s->format, &r, &g, &b, &a);
-            if (solido) {
-                if (a)
-                    px[x] = SDL_MapRGBA(s->format, (rgb_solido >> 16) & 0xFF, (rgb_solido >> 8) & 0xFF,
-                                        rgb_solido & 0xFF, a);
-                continue;
-            }
-            px[x] = SDL_MapRGBA(s->format, r * fator, g * fator, b * fator, a);
+            px[x] = SDL_MapRGBA(s->format, r + (r2 - r) * peso, g + (g2 - g) * peso, b + (b2 - b) * peso, a);
         }
     }
     SDL_UnlockSurface(s);
@@ -375,8 +376,7 @@ static void carregar_moldes(const char *res)
         moldes[s].foco = carregar_png(res, nome);
         snprintf(nome, sizeof(nome), "cartucho-%s-vizinho.png", SISTEMAS[s].chave);
         moldes[s].vizinho = carregar_png(res, nome);
-        moldes[s].foco_sombra = copiar(moldes[s].foco);
-        escurecer(moldes[s].foco_sombra, 0, true, COR_SOMBRA);
+        moldes[s].foco_sombra = NULL; // feita em aplicar_tema: depende da cor do tema
         moldes[s].label_foco = LABEL_FOCO[s];
         moldes[s].label_vizinho = LABEL_VIZINHO[s];
     }
@@ -411,7 +411,7 @@ static SDL_Surface *compor_vizinho(sistema_t s, const char *nome)
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->vizinho);
     SDL_FillRect(c, &m->label_vizinho, mapear(c, cor_label(nome)));
-    escurecer(c, VIZINHO_BRILHO, false, 0);
+    tingir(c, COR_FUNDO, VIZINHO_MISTURA);
     return c;
 }
 
@@ -439,6 +439,28 @@ static cache_t *obter(sistema_t s, int pos)
     livre->foco = compor_foco(s, jogos[idx].nome);
     livre->vizinho = compor_vizinho(s, jogos[idx].nome);
     return livre;
+}
+
+// Troca o tema e refaz o que guarda cor do tema: a sombra dos moldes e os
+// cartuchos compostos no cache (os vizinhos se misturam com o fundo).
+static void aplicar_tema(const tema_t *novo)
+{
+    tema = novo;
+    for (int s = 0; s < NUM_SISTEMAS; s++) {
+        if (moldes[s].foco_sombra)
+            SDL_FreeSurface(moldes[s].foco_sombra);
+        moldes[s].foco_sombra = copiar(moldes[s].foco);
+        tingir(moldes[s].foco_sombra, COR_SOMBRA, 1);
+        for (int i = 0; i < JANELA_CACHE; i++) {
+            cache_t *c = &cache[s][i];
+            if (c->foco)
+                SDL_FreeSurface(c->foco);
+            if (c->vizinho)
+                SDL_FreeSurface(c->vizinho);
+            c->foco = c->vizinho = NULL;
+            c->indice = -1;
+        }
+    }
 }
 
 // ------------------------------------------------------------------ render
@@ -492,6 +514,21 @@ static void desenhar_abas(int sistema)
     }
 }
 
+// Tecla na legenda: acao principal preenchida, secundaria so com contorno.
+// Devolve o x logo depois do texto.
+static int legenda_botao(int x, int cy, const char *tecla, const char *rotulo, bool principal)
+{
+    SDL_Rect b = {x, cy - 12, 24, 24};
+    SDL_FillRect(screen, &b, mapear(screen, principal ? COR_ACAO : COR_TEXTO_SECUNDARIO));
+    if (!principal) {
+        SDL_Rect miolo = {b.x + BORDA, b.y + BORDA, 24 - 2 * BORDA, 24 - 2 * BORDA};
+        SDL_FillRect(screen, &miolo, mapear(screen, COR_SUPERFICIE));
+    }
+    texto(fonte_body, tecla, principal ? COR_ACAO_TEXTO : COR_TEXTO_SECUNDARIO, x + 12, cy, true);
+    texto(fonte_body, rotulo, COR_TEXTO, x + 24 + ESPACO_2, cy, false);
+    return x + 24 + ESPACO_2 + largura_texto(fonte_body, rotulo);
+}
+
 static void desenhar_legenda(void)
 {
     SDL_Rect barra = {0, 480 - BARRA_BASE, 640, BARRA_BASE};
@@ -499,19 +536,9 @@ static void desenhar_legenda(void)
     SDL_Rect borda = {0, 480 - BARRA_BASE, 640, BORDA};
     SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
     int cy = 480 - BARRA_BASE / 2;
-    SDL_Rect botao = {ESPACO_4, cy - 12, 24, 24};
-    SDL_FillRect(screen, &botao, mapear(screen, COR_ACAO));
-    texto(fonte_body, "A", COR_ACAO_TEXTO, ESPACO_4 + 12, cy, true);
-    texto(fonte_body, "Jogar", COR_TEXTO, 50, cy, false);
-
-    // X: acao secundaria, so com contorno (o A, principal, e preenchido)
-    int x_ajustes = 640 - ESPACO_4 - largura_texto(fonte_body, "Ajustes");
-    SDL_Rect x = {x_ajustes - ESPACO_2 - 24, cy - 12, 24, 24};
-    SDL_FillRect(screen, &x, mapear(screen, COR_TEXTO_SECUNDARIO));
-    SDL_Rect miolo = {x.x + BORDA, x.y + BORDA, 24 - 2 * BORDA, 24 - 2 * BORDA};
-    SDL_FillRect(screen, &miolo, mapear(screen, COR_SUPERFICIE));
-    texto(fonte_body, "X", COR_TEXTO_SECUNDARIO, x.x + 12, cy, true);
-    texto(fonte_body, "Ajustes", COR_TEXTO, x_ajustes, cy, false);
+    legenda_botao(ESPACO_4, cy, "A", "Jogar", true);
+    int x_ajustes = 640 - ESPACO_4 - largura_texto(fonte_body, "Ajustes") - ESPACO_2 - 24;
+    legenda_botao(x_ajustes, cy, "X", "Ajustes", false);
 }
 
 // `pos` e a posicao animada (fracionaria) do carrossel; `dx`/`dy` deslocam
@@ -556,6 +583,44 @@ static void desenhar_vazio(void)
     SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
     texto(fonte_body, "Copie seus jogos para a pasta", COR_TEXTO, 320, 220, true);
     texto(fonte_body, "Roms do cartão SD e reinicie.", COR_TEXTO, 320, 250, true);
+}
+
+// Ajustes: lista de itens com valor; por enquanto so o tema.
+typedef enum { AJ_TEMA,
+               NUM_AJUSTES } ajuste_t;
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema"};
+
+static void desenhar_ajustes(int selecionado)
+{
+    SDL_FillRect(screen, NULL, mapear(screen, COR_FUNDO));
+    SDL_Rect barra = {0, 0, 640, BARRA_TOPO};
+    SDL_FillRect(screen, &barra, mapear(screen, COR_SUPERFICIE));
+    SDL_Rect borda = {0, BARRA_TOPO - BORDA, 640, BORDA};
+    SDL_FillRect(screen, &borda, mapear(screen, COR_BORDA));
+    texto(fonte_body, "Ajustes", COR_TEXTO, 320, BARRA_TOPO / 2, true);
+
+    for (int i = 0; i < NUM_AJUSTES; i++) {
+        int y = BARRA_TOPO + ESPACO_4 + i * AJUSTES_LINHA;
+        int cy = y + AJUSTES_LINHA / 2;
+        if (i == selecionado) {
+            SDL_Rect linha = {ESPACO_4, y, 640 - 2 * ESPACO_4, AJUSTES_LINHA};
+            SDL_FillRect(screen, &linha, mapear(screen, COR_DESTAQUE));
+        }
+        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, ESPACO_8, cy, false);
+        char valor[64];
+        snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
+              640 - ESPACO_8 - largura_texto(fonte_body, valor), cy, false);
+    }
+
+    SDL_Rect base = {0, 480 - BARRA_BASE, 640, BARRA_BASE};
+    SDL_FillRect(screen, &base, mapear(screen, COR_SUPERFICIE));
+    SDL_Rect borda_base = {0, 480 - BARRA_BASE, 640, BORDA};
+    SDL_FillRect(screen, &borda_base, mapear(screen, COR_BORDA));
+    int cy = 480 - BARRA_BASE / 2;
+    legenda_botao(ESPACO_4, cy, "A", "Alterar", true);
+    int x_voltar = 640 - ESPACO_4 - largura_texto(fonte_body, "Voltar") - ESPACO_2 - 24;
+    legenda_botao(x_voltar, cy, "B", "Voltar", false);
 }
 
 static void apresentar(void)
@@ -629,7 +694,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, M/m MENU apertado/solto) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -650,6 +715,12 @@ static SDLKey tecla_roteiro(char c)
         return BTN_A;
     case 'b':
         return BTN_B;
+    case 'x':
+        return BTN_X;
+    case 'u':
+        return BTN_UP;
+    case 'd':
+        return BTN_DOWN;
     default:
         return SDLK_UNKNOWN;
     }
@@ -696,6 +767,7 @@ int main(int argc, char **argv)
     carregar_moldes(argv[2]);
 
     int sistema = carregar_estado(arq_estado);
+    aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
         sistema = proximo_sistema(NUM_SISTEMAS - 1, 1);
     bool vazio = num_jogos == 0;
@@ -712,6 +784,9 @@ int main(int argc, char **argv)
     // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
     // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o RetroArch.
     bool menu_apertado = false, abrir_retroarch = false;
+    // X abre os Ajustes por cima da biblioteca; B ou X fecham.
+    bool em_ajustes = false;
+    int ajuste_sel = 0;
 
     // medicao de desempenho
     Uint32 quadros = 0, soma_ms = 0, pior_ms = 0, t_relatorio = SDL_GetTicks();
@@ -752,6 +827,22 @@ int main(int argc, char **argv)
                         abrir_retroarch = true;
                         sair = true;
                     }
+                    continue;
+                }
+                if (em_ajustes) {
+                    if (k == BTN_B || k == BTN_X)
+                        em_ajustes = false;
+                    else if (k == BTN_UP && ajuste_sel > 0)
+                        ajuste_sel--;
+                    else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
+                        ajuste_sel++;
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
+                        aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                    continue;
+                }
+                if (k == BTN_X && anim == ANIM_NENHUMA) {
+                    em_ajustes = true;
+                    ajuste_sel = 0;
                     continue;
                 }
                 if (vazio)
@@ -821,7 +912,10 @@ int main(int argc, char **argv)
         if (prog > 1)
             prog = 1;
 
-        if (vazio) {
+        if (em_ajustes) {
+            desenhar_ajustes(ajuste_sel);
+        }
+        else if (vazio) {
             desenhar_vazio();
         }
         else {
@@ -891,8 +985,8 @@ int main(int argc, char **argv)
             SDL_Delay(16 - ms);
     }
 
-    if (!vazio)
-        salvar_estado(arq_estado, sistema);
+    // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
+    salvar_estado(arq_estado, sistema);
 
     if (abrir_retroarch) {
         // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do

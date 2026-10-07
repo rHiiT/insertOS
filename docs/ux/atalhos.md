@@ -39,6 +39,16 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 
 Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screenshot sem trocar de sistema.
 
+## Nos Ajustes (X)
+
+| Atalho | Ação |
+|---|---|
+| ↑ / ↓ | Item anterior / próximo |
+| ← / → ou A | Altera o valor do item (ex.: Tema Escuro ↔ Claro, aplicado na hora) |
+| B ou X | Volta à biblioteca |
+
+Itens hoje: **Tema** (escuro, padrão, ou claro). Guardado no arquivo de estado do launcher.
+
 ## Removidos em relação ao Onion
 
 | Atalho | O que fazia |

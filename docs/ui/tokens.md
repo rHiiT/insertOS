@@ -1,6 +1,6 @@
 # Sistema visual — Launcher do OrangeOS
 
-> Status: **v1** (2026-10-07): paleta zinc (a mesma do shadcn/ui), tema escuro. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
 > Referência visual: [`biblioteca-v1.png`](biblioteca-v1.png), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a proposta anterior, com neutros quentes e laranja.
 
 ## Personalidade
@@ -32,37 +32,44 @@ A fonte só é nítida em **múltiplos de 11 px**. Medido em 640×480 (tela de ~
 
 Duas camadas: **primitivos** (a escala) e **semânticos** (a função). O código só usa os semânticos; trocar de paleta é mudar para onde eles apontam.
 
-### Primitivos (zinc)
+### Primitivos
 
-| Token | Hex |
-|---|---|
-| `ZINC_950` | `#09090B` |
-| `ZINC_925` | `#0F0F11` |
-| `ZINC_900` | `#18181B` |
-| `ZINC_800` | `#27272A` |
-| `ZINC_700` | `#3F3F46` |
-| `ZINC_400` | `#A1A1AA` |
-| `ZINC_50` | `#FAFAFA` |
+Escala zinc do shadcn/ui e cores de status do Tailwind (ambos MIT): `BRANCO`, `ZINC_50` `#FAFAFA`, `ZINC_100` `#F4F4F5`, `ZINC_200` `#E4E4E7`, `ZINC_300` `#D4D4D8`, `ZINC_400` `#A1A1AA`, `ZINC_500` `#71717A`, `ZINC_700` `#3F3F46`, `ZINC_800` `#27272A`, `ZINC_900` `#18181B`, `ZINC_925` `#0F0F11`, `ZINC_950` `#09090B`; status `VERDE/AMBAR/VERMELHO_400` e `_600`.
 
-### Semânticos
+### Semânticos por tema
 
-| Token | Aponta para | Equivalente shadcn | Uso | Contraste sobre o fundo |
+O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativo (`tema_t` em `tokens.h`). Trocar de tema não toca nas telas.
+
+| Token | shadcn | Escuro (padrão) | Claro | Uso |
 |---|---|---|---|---|
-| `COR_FUNDO` | `ZINC_950` | `background` | fundo da tela | — |
-| `COR_SUPERFICIE` | `ZINC_925` | `card` | barras de abas e de legenda | — |
-| `COR_BORDA` | `ZINC_800` | `border` | linha de 2 px entre as barras e o fundo | — |
-| `COR_TEXTO` | `ZINC_50` | `foreground` | nome do jogo, aba ativa, ações | 19,1:1 |
-| `COR_TEXTO_SECUNDARIO` | `ZINC_400` | `muted-foreground` | abas inativas, contagem | 7,8:1 |
-| `COR_TEXTO_DESABILITADO` | `ZINC_700` | `input` | dicas L1/R1 (decorativo) | — |
-| `COR_ACAO` | `ZINC_50` | `primary` | botão da ação principal | — |
-| `COR_ACAO_TEXTO` | `ZINC_900` | `primary-foreground` | letra sobre a ação | 17,0:1 (sobre a ação) |
-| `COR_SOMBRA` | preto | — | sombra dura do cartucho em foco | — |
+| `COR_FUNDO` | `background` | `ZINC_950` | `BRANCO` | fundo da tela |
+| `COR_SUPERFICIE` | `card` | `ZINC_925` | `BRANCO` | barras de abas e de legenda |
+| `COR_BORDA` | `border` | `ZINC_800` | `ZINC_200` | linha de 2 px entre barras e fundo |
+| `COR_DESTAQUE` | `accent` | `ZINC_800` | `ZINC_100` | item selecionado em lista (Ajustes) |
+| `COR_TEXTO` | `foreground` | `ZINC_50` | `ZINC_950` | nome do jogo, aba ativa, ações |
+| `COR_TEXTO_SECUNDARIO` | `muted-foreground` | `ZINC_400` | `ZINC_500` | abas inativas, contagem, tecla secundária |
+| `COR_TEXTO_DESABILITADO` | `input` | `ZINC_700` | `ZINC_300` | dicas L1/R1 (decorativo) |
+| `COR_ACAO` | `primary` | `ZINC_50` | `ZINC_900` | botão da ação principal |
+| `COR_ACAO_TEXTO` | `primary-foreground` | `ZINC_900` | `ZINC_50` | letra sobre a ação |
+| `COR_SOMBRA` | — | preto | `ZINC_300` | sombra dura do cartucho em foco |
+| `COR_SUCESSO` / `COR_AVISO` / `COR_PERIGO` | `success` / `warning` / `danger` | tons 400 | tons 600 | status (ainda sem uso); sempre com ícone ou texto |
 
-As barras precisam da borda: `card` e `background` quase não se distinguem, como no shadcn, onde os cards também têm borda.
+**Contraste medido** (WCAG; AA pede 4,5:1 para texto):
+
+| Par | Escuro | Claro |
+|---|---|---|
+| texto sobre fundo | 19,1:1 | 19,9:1 |
+| secundário sobre fundo | 7,8:1 | 4,8:1 |
+| texto sobre destaque | 14,3:1 | 18,1:1 |
+| letra da ação sobre a ação | 17,0:1 | 17,0:1 |
+
+`card` e `background` quase não se distinguem no escuro e são iguais no claro: as barras dependem da borda, como os cards do shadcn.
+
+Os cartuchos vizinhos se **misturam 55% com o fundo** (`VIZINHO_MISTURA`): recuam para o preto no escuro e para o branco no claro. A sombra e os vizinhos guardam cor do tema, por isso `aplicar_tema` refaz a sombra dos moldes e esvazia o cache de cartuchos.
 
 ### Cor dos sistemas
 
-Identidade de cada console, só no sublinhado da aba ativa: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
+Identidade de cada console, só no sublinhado da aba ativa, igual nos dois temas. No claro o sublinhado tem contraste baixo (GBC 2,5:1), mas não é o único sinal: a aba ativa também troca a cor do texto. Cores: GB `#9BBC0F` (verde da tela original), GBC `#1FB5AC`, GBA `#7B6CF0`, PICO-8 `#FF77A8`.
 
 ## Espaço
 
@@ -81,7 +88,7 @@ Grade da tela:
 | `elevation-0` | sem sombra | vizinhos, barras |
 | `elevation-1` | sombra sólida `#0B0908`, deslocada 8 px para baixo e para a direita | cartucho em foco |
 
-Vizinhos ficam **escurecidos a 45%** de brilho, em variante **pré-renderizada** no cache. Assim não há mistura de transparência em tempo real.
+Vizinhos ficam **misturados 55% com o fundo** (`VIZINHO_MISTURA`), em variante **pré-renderizada** no cache. Assim não há mistura de transparência em tempo real.
 
 ## Movimento
 
