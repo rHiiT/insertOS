@@ -43,7 +43,13 @@ Mesma linguagem visual do launcher: zinc, Departure Mono (servida pelo console),
 Apagar, trocar capa e registrar recentes usam o mesmo código (`src/orangeLauncher/biblioteca.c`) no launcher e no servidor:
 
 - Apagar remove a ROM, a imagem da `Imgs`, a entrada nos recentes, a escolha de capa e, se pedido, os saves e estados `<nome>.*` de todos os cores.
-- **Repor save** grava `<nome>.srm` no core em uso (o do save existente ou o padrão do sistema: Gambatte, gpSP) e apaga o estado automático (`<nome>.state.auto`). Sem isso o `savestate_auto_load` carregaria o estado por cima do save novo. A página avisa: o jogo abre deste save.
+- **Repor save** grava `<nome>.srm` no core em uso (o do save existente; no GBA o Onion troca gpSP por mGBA em alguns jogos) ou no padrão do sistema (Gambatte, gpSP). O estado automático (`<nome>.state.auto`) sai do caminho: sem isso o `savestate_auto_load` carregaria o estado por cima do save novo. A página avisa: o jogo abre deste save.
+- **Proteção contra save do jogo errado.** Um save é a memória do cartucho crua, sem nada que identifique o jogo; o que dá para conferir é o tamanho, que cada jogo define:
+  - GB/GBC: o cabeçalho da ROM diz se o cartucho tem bateria (byte `0x147`) e o tamanho da RAM (`0x149`); o Gambatte grava exatamente esse tamanho. Saves de outros emuladores com o relógio no fim (até 48 bytes) são aceitos e cortados.
+  - GBA: o tipo de save aparece como texto na ROM (`EEPROM_V`, `SRAM_V`, `FLASH_V`, `FLASH512_V`, `FLASH1M_V`); vale o tamanho do tipo ou 128 KB (o gpSP sempre grava 128 KB).
+  - Recusado com o motivo: "tamanho errado para este jogo: ele usa 8 KB e o arquivo tem 32 KB. É de outro jogo?", "este jogo não grava saves no cartucho".
+  - Não pega dois jogos com o mesmo tamanho de save (ex.: dois GB de 8 KB). Para isso existe a cópia anterior.
+- **Cópia anterior.** Ao repor, o save atual vira `<nome>.srm.bak` (e o estado automático, `<nome>.state.auto.bak`). A página mostra "Save anterior" com **Restaurar**, que devolve os dois.
 - Envios chegam como `.<nome>.parcial` e só ganham o nome final inteiros: o launcher ignora ocultos, então um envio interrompido nunca vira cartucho quebrado. Sobras são limpas na próxima abertura.
 
 ## Capas do SteamGridDB (etapa 3)
@@ -56,6 +62,12 @@ No painel do jogo, **Buscar no SteamGridDB** (só aparece com a chave salva) bus
 - HTTPS pelo `curl` do Onion com `--cacert` (certificados da Mozilla no cartão, `.tmp_update/etc/ssl/cacert.pem`); o Onion usa `curl -k`, sem verificar o certificado, o que exporia a chave. A chave vai ao curl pela entrada padrão (`-K -`), não pela linha de comando, visível no `ps`.
 - **Só funciona com o console no Wi-Fi de casa**: na rede própria não há internet, e a página diz isso.
 - Erros em português: sem chave, chave recusada (401/403), sem internet, jogo sem capas no formato.
+- **Capas automáticas.** Ao salvar a chave (e no botão "Buscar capas para todos os jogos" dos Ajustes), a página busca capa para cada jogo sem capa: primeiro resultado da busca pelo nome ("Legend of Zelda, The - X" vira "The Legend of Zelda: X") e a capa mais votada. Pula PICO-8 (cartuchos têm o próprio label, e "celeste" traria o jogo de PC), jogos com imagem e jogos com capa escolhida à mão; pode rodar de novo. Mostra o progresso e, no fim, os jogos sem capa encontrada. Para no primeiro erro de internet ou de chave. O primeiro resultado pode ser o jogo errado: troca-se no painel do jogo.
+
+## Prévia e imagem da capa
+
+- O painel do jogo mostra o **cartucho com a capa**, desenhado num `canvas` com as regras do launcher: o mesmo molde (`/api/cartucho`, os PNG de `res/` do launcher), a mesma área do label, recorte pelo centro e, sem capa, o nome em Departure Mono sobre a cor da paleta escolhida pelo CRC32 do nome. Muda na hora ao trocar a capa. Limite: o label do `.p8` em texto (não `.p8.png`) aparece como gerado na prévia.
+- **Remover imagem** apaga a imagem enviada da pasta `Imgs`; se ela era a capa escolhida, o cartucho volta à automática.
 
 ## Arquitetura
 

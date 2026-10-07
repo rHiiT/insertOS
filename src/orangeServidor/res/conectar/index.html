@@ -66,7 +66,8 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 .jogo span:last-child { color: var(--texto-2); flex: none; }
 .detalhe { padding: 0 16px 16px; border-top: 2px solid var(--destaque); }
 .capa { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
-.capa img { width: 96px; height: 96px; object-fit: cover; image-rendering: pixelated; background: var(--destaque); }
+.capa canvas { width: 112px; height: auto; image-rendering: pixelated; flex: none; }
+.progresso { margin-top: 12px; }
 .capa > div { flex: 1; }
 .linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .linha > * { flex: 1; }
@@ -143,6 +144,11 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
           <button class="primario cortado">Salvar chave</button>
           <button type="button" class="cortado" id="sgdb-remover">Remover</button>
         </div>
+        <div class="linha"><button type="button" class="cortado" id="sgdb-todos" hidden>Buscar capas para todos os jogos</button></div>
+        <div class="progresso" id="sgdb-progresso" hidden>
+          <p class="sec" id="sgdb-progresso-msg"></p>
+          <div class="barra"><div id="sgdb-progresso-barra"></div></div>
+        </div>
       </form>
     </section>
   </section>
@@ -152,13 +158,14 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 <template id="tpl-detalhe">
   <div class="detalhe">
     <div class="capa">
-      <img alt="">
+      <canvas class="previa" role="img" aria-label="Prévia do cartucho com a capa"></canvas>
       <div>
         <label>Capa</label>
         <select class="cortado sel-capa"></select>
         <div class="linha">
           <label class="botao cortado">Enviar imagem<input type="file" class="arq-imagem" accept="image/*"></label>
         </div>
+        <div class="linha"><button class="cortado btn-remover-img" hidden>Remover imagem</button></div>
       </div>
     </div>
     <div class="linha"><button class="cortado btn-sgdb" hidden>Buscar no SteamGridDB</button></div>
@@ -169,6 +176,7 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
       <div class="grades"></div>
     </div>
     <h2>Saves</h2>
+    <p class="sec">Um save novo só entra se tiver o tamanho que este jogo usa; o anterior fica guardado como "Save anterior".</p>
     <div class="saves"></div>
     <div class="linha">
       <label class="botao cortado repor">Repor save<input type="file" class="arq-save"></label>
@@ -280,9 +288,8 @@ function desenharJogos() {
 
 function detalhe(sis, j) {
   const d = $("#tpl-detalhe").content.firstElementChild.cloneNode(true);
-  const img = $("img", d);
-  img.src = "/api/imagem?jogo=" + encodeURIComponent(j.id) + "&t=" + Date.now();
-  img.onerror = () => (img.style.visibility = "hidden");
+  const tela = $(".previa", d);
+  desenharCartucho(tela, sis, j, j.capa);
 
   // Capas possiveis: "Do jogo" so no PICO-8; "Do cartao" so com imagem na Imgs
   const sel = $(".sel-capa", d);
@@ -292,8 +299,19 @@ function detalhe(sis, j) {
     sel.add(new Option(rotulo, chave, false, chave === j.capa));
   }
   sel.onchange = async () => {
-    try { await api("/api/capa", { jogo: j.id, capa: sel.value }); j.capa = sel.value; aviso("Capa trocada."); }
-    catch (e) { aviso(e.message); }
+    try {
+      await api("/api/capa", { jogo: j.id, capa: sel.value });
+      j.capa = sel.value;
+      desenharCartucho(tela, sis, j, j.capa);
+      aviso("Capa trocada.");
+    } catch (e) { aviso(e.message); }
+  };
+  const remover = $(".btn-remover-img", d);
+  remover.hidden = !j.imagem;
+  remover.onclick = async () => {
+    if (!confirm(`Remover a imagem enviada para ${j.nome}? O cartucho volta à capa automática.`)) return;
+    try { await api("/api/imagem/remover", { jogo: j.id }); aviso("Imagem removida."); await carregar(); }
+    catch (err) { aviso(err.message); }
   };
   $(".arq-imagem", d).onchange = async e => {
     const arq = e.target.files[0];
@@ -310,25 +328,40 @@ function detalhe(sis, j) {
   buscaCapa(d, sis, j);
 
   const saves = $(".saves", d);
-  if (!j.saves.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
-  for (const s of j.saves) {
+  // Copias anteriores (".bak", feitas ao repor) aparecem como "Save anterior";
+  // a do estado automatico volta junto ao restaurar e nao precisa de linha propria.
+  const lista = j.saves.filter(s => !(s.tipo === "states" && s.arquivo.endsWith(".bak")));
+  if (!lista.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
+  for (const s of lista) {
+    const anterior = s.arquivo.endsWith(".bak");
     const linha = document.createElement("div");
     linha.className = "save";
     const nome = document.createElement("span");
-    nome.textContent = `${s.tipo === "saves" ? "Save" : "Estado"} · ${tamanho(s.tamanho)}`;
+    nome.textContent = `${anterior ? "Save anterior" : s.tipo === "saves" ? "Save" : "Estado"} · ${tamanho(s.tamanho)}`;
     const a = document.createElement("a");
     a.className = "botao cortado";
     a.textContent = "Baixar";
     a.download = s.arquivo;
     a.href = "/api/save?" + new URLSearchParams({ jogo: j.id, tipo: s.tipo, core: s.core, arquivo: s.arquivo });
     linha.append(nome, a);
+    if (anterior) {
+      const r = document.createElement("button");
+      r.className = "cortado";
+      r.textContent = "Restaurar";
+      r.onclick = async () => {
+        if (!confirm(`Voltar ao save anterior de ${j.nome}? O save atual será substituído por ele.`)) return;
+        try { await api("/api/save/restaurar", { jogo: j.id }); aviso("Save anterior restaurado."); await carregar(); }
+        catch (err) { aviso(err.message); }
+      };
+      linha.append(r);
+    }
     saves.append(linha);
   }
   if (sis.chave === "pico8") $(".repor", d).hidden = true;
   $(".arq-save", d).onchange = async e => {
     const arq = e.target.files[0];
     if (!arq) return;
-    if (!confirm(`Repor o save de ${j.nome}? O save atual será substituído e o jogo vai abrir deste save.`)) return;
+    if (!confirm(`Repor o save de ${j.nome}? O jogo vai abrir deste save; o atual fica guardado como "Save anterior".`)) return;
     const fd = new FormData();
     fd.append("save", arq, arq.name);
     try {
@@ -415,6 +448,140 @@ function buscaCapa(d, sis, j) {
       await carregar();
     } catch (err) { msg.textContent = err.message || "Não deu para usar esta capa."; }
   }
+}
+
+// ------------------------------------------------- previa do cartucho
+//
+// Mesmas regras do launcher (orangeLauncher.c): molde do sistema, area do
+// label, capa recortada pelo centro ou, sem capa, o nome sobre uma cor da
+// paleta escolhida pelo CRC32 do nome.
+const LABEL = { gb: [28, 44, 168, 160], gbc: [28, 56, 168, 160], gba: [20, 40, 192, 96], pico8: [16, 16, 128, 128] };
+const PALETA = ["#C83C2E", "#E89A1E", "#2E8B57", "#246BB8", "#7A3EA8", "#D95D8C", "#1E9A9A", "#EED89E"];
+const moldes = {};
+
+function crc32(texto) {
+  let crc = 0xFFFFFFFF;
+  for (const b of new TextEncoder().encode(texto)) {
+    crc ^= b;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+  }
+  return (~crc) >>> 0;
+}
+
+function labelClaro(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255)
+    .map(v => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
+}
+
+function carregarImagem(url) {
+  return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+}
+
+// De onde vem a imagem da capa: a do cartao (Imgs), a do proprio .p8.png ou
+// nenhuma (gerada). Automatica: a do jogo, depois a do cartao.
+function fonteDaCapa(sis, j, capa) {
+  const p8png = sis.chave === "pico8" && /\.p8\.png$/i.test(j.arquivo);
+  if (capa === "cartao") return "cartao";
+  if (capa === "jogo") return p8png ? "jogo" : null;
+  if (capa === "gerada") return null;
+  return p8png ? "jogo" : j.imagem ? "cartao" : null;
+}
+
+async function desenharCartucho(tela, sis, j, capa) {
+  moldes[sis.chave] = moldes[sis.chave] || carregarImagem("/api/cartucho?sistema=" + sis.chave);
+  const molde = await moldes[sis.chave];
+  if (!molde) { tela.hidden = true; return; }
+  tela.width = molde.width;
+  tela.height = molde.height;
+  const g = tela.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.drawImage(molde, 0, 0);
+  const [x, y, w, h] = LABEL[sis.chave];
+  const fonte = fonteDaCapa(sis, j, capa);
+  const img = fonte && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&fonte=${fonte}&t=${Date.now()}`));
+  if (img) {
+    // o .p8.png guarda o label em (16, 24), 128x128; a capa do cartao e recortada pelo centro
+    let [sx, sy, sw, sh] = fonte === "jogo" ? [16, 24, 128, 128] : [0, 0, img.width, img.height];
+    const escala = Math.max(w / sw, h / sh);
+    const aw = w / escala, ah = h / escala;
+    sx += (sw - aw) / 2;
+    sy += (sh - ah) / 2;
+    g.imageSmoothingEnabled = escala < 1; // reduzir suaviza (media), ampliar fica em pixels
+    g.drawImage(img, sx, sy, aw, ah, x, y, w, h);
+    return;
+  }
+  const cor = PALETA[crc32(j.nome) % PALETA.length];
+  g.fillStyle = cor;
+  g.fillRect(x, y, w, h);
+  await document.fonts.load('22px "Departure Mono"');
+  g.font = '22px "Departure Mono", monospace';
+  g.fillStyle = labelClaro(cor) ? "#09090B" : "#FAFAFA";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const max = Math.min(6, Math.floor((h - 12) / 22));
+  const linhas = [];
+  for (const p of j.nome.split(" ")) {
+    const atual = linhas.length ? linhas[linhas.length - 1] : null;
+    if (atual !== null && g.measureText(atual + " " + p).width <= w - 12) linhas[linhas.length - 1] = atual + " " + p;
+    else linhas.push(p);
+  }
+  if (linhas.length > max) {
+    linhas.length = max;
+    let u = linhas[max - 1];
+    while (u && g.measureText(u + "…").width > w - 12) u = u.slice(0, -1);
+    linhas[max - 1] = u + "…";
+  }
+  const y0 = y + (h - linhas.length * 22) / 2 + 11;
+  linhas.forEach((l, i) => g.fillText(l, x + w / 2, y0 + i * 22));
+}
+
+// --------------------------------------------- capas automaticas (SGDB)
+//
+// Com a chave salva, busca capa para cada jogo sem capa: primeiro resultado
+// da busca pelo nome e a capa mais votada. PICO-8 fica de fora (cartuchos
+// tem o proprio label, e nomes como "celeste" trariam o jogo de PC). Jogos
+// com imagem ou com capa escolhida a mao sao pulados; pode rodar de novo.
+function termoDeBusca(nome) {
+  return nome.replace(/^(.+), The\b/, "The $1").replace(/ - /g, ": ");
+}
+
+async function capasAutomaticas() {
+  const botao = $("#sgdb-todos"), caixa = $("#sgdb-progresso"), msg = $("#sgdb-progresso-msg"), barra = $("#sgdb-progresso-barra");
+  let bib;
+  try { bib = await api("/api/biblioteca"); } catch (e) { return; }
+  const alvos = bib.sistemas.filter(s => s.chave !== "pico8")
+    .flatMap(s => s.jogos.filter(j => !j.imagem && j.capa === "auto").map(j => ({ s, j })));
+  if (!alvos.length) { aviso("Todos os jogos já têm capa."); return; }
+  botao.disabled = true;
+  caixa.hidden = false;
+  let feitas = 0;
+  const semCapa = [];
+  for (let i = 0; i < alvos.length; i++) {
+    const { s, j } = alvos[i];
+    msg.textContent = `${i + 1} de ${alvos.length} · ${j.nome}`;
+    barra.style.width = (100 * i / alvos.length) + "%";
+    try {
+      const jogo = (await api("/api/sgdb/buscar?termo=" + encodeURIComponent(termoDeBusca(j.nome)))).data?.[0];
+      const grade = jogo && (await api(`/api/sgdb/grades?id=${jogo.id}&sistema=${s.chave}`)).data?.[0];
+      if (!grade) { semCapa.push(j.nome); continue; }
+      const r = await fetch("/api/sgdb/imagem?url=" + encodeURIComponent(grade.url));
+      if (!r.ok) throw new Error(await r.text());
+      const fd = new FormData();
+      fd.append("imagem", await reduzir(await r.blob()), "capa.png");
+      await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
+      feitas++;
+    } catch (err) {
+      // sem internet ou chave recusada: nao adianta seguir
+      if (/internet|chave/i.test(err.message)) { msg.textContent = err.message; botao.disabled = false; return; }
+      semCapa.push(j.nome);
+    }
+  }
+  barra.style.width = "100%";
+  msg.textContent = `${feitas} ${feitas === 1 ? "capa aplicada" : "capas aplicadas"}.` +
+    (semCapa.length ? ` Sem capa encontrada: ${semCapa.join(", ")}. Dá para buscar com outro nome no painel do jogo.` : "");
+  botao.disabled = false;
+  carregar();
 }
 
 // A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG
@@ -506,6 +673,7 @@ async function carregarAjustes() {
   $("#wifi-atual").textContent = a.wifi ? `Rede salva: ${a.wifi}` : "Nenhuma rede salva: o console cria a própria rede.";
   $("#sgdb-atual").textContent = a.sgdb ? `Chave salva (termina em ${a.sgdb}).` : "Nenhuma chave salva.";
   $("#sgdb-remover").hidden = !a.sgdb;
+  $("#sgdb-todos").hidden = !a.sgdb;
 }
 
 $("#form-wifi").addEventListener("submit", async e => {
@@ -523,10 +691,13 @@ $("#form-sgdb").addEventListener("submit", async e => {
   try {
     await api("/api/sgdb", { chave: $("#chave").value.trim() });
     $("#chave").value = "";
-    aviso("Chave salva.");
-    carregarAjustes();
+    aviso("Chave salva. Buscando capas para os jogos...");
+    await carregarAjustes();
+    capasAutomaticas();
   } catch (err) { aviso(err.message); }
 });
+
+$("#sgdb-todos").addEventListener("click", capasAutomaticas);
 
 $("#sgdb-remover").addEventListener("click", async () => {
   try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
