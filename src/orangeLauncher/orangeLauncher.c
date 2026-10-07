@@ -914,7 +914,12 @@ static void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32
 static void desenhar_pilha(int s, double pos, int dx, int dy_foco)
 {
     int foco = (int)floor(pos + 0.5);
-    for (int k = foco - 2; k <= foco + 2; k++) {
+    // Parada, a pilha mostra o foco e um vizinho de cada lado; o segundo so
+    // entra quando o carrossel anda. Na troca de sistema (dx != 0) a pilha
+    // inteira desliza: com o segundo vizinho, o do sistema que sai cruzava a
+    // tela e ficava no ultimo quadro da animacao.
+    int alcance = dx ? 1 : 2;
+    for (int k = foco - alcance; k <= foco + alcance; k++) {
         if (k < 0 || k >= tam_pilha[s])
             continue;
         int cx = 320 + (int)((k - pos) * CARROSSEL_PASSO) + dx;
