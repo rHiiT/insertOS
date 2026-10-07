@@ -40,7 +40,7 @@ ORANGE_LOG_ACESSO=/dev/stderr "$ORANGE_SERVIDOR" --roms "$ORANGE_ROMS" --web "$O
     --fonte "$ORANGE_RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf" \
     --estado "$estado" --recentes "$recentes" --wifi "$ORANGE_DADOS/wpa_supplicant.conf" \
     --chave "$ORANGE_DADOS/steamgriddb.key" --status "$status_servidor" --porta "$porta" \
-    --ca "$ORANGE_RAIZ/static/build/.tmp_update/etc/ssl/cacert.pem" &
+    --ca "$ORANGE_RAIZ/static/build/.tmp_update/etc/ssl/cacert.pem" --res "$ORANGE_RAIZ/src/orangeLauncher/res" &
 servidor=$!
 
 if [ "$modo" = hotspot ]; then

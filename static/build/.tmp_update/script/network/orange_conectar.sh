@@ -155,7 +155,7 @@ log "Conectar: $modo em $ip ($rede)"
 $sysdir/bin/orangeServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
     --wifi $wpa_conf --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 \
-    --ca $sysdir/etc/ssl/cacert.pem &
+    --ca $sysdir/etc/ssl/cacert.pem --res $sysdir/res &
 servidor=$!
 
 if [ "$modo" = hotspot ]; then

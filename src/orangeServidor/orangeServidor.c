@@ -15,7 +15,7 @@
 //
 // Uso: orangeServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--wifi <wpa_supplicant.conf>]
-//        [--chave <arq>] [--status <arq>] [--ca <cacert.pem>]
+//        [--chave <arq>] [--status <arq>] [--ca <cacert.pem>] [--res <res do launcher>]
 
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -42,7 +42,7 @@
 #define MAX_SAVE_BYTES (1 << 20) // saves de GB/GBA tem ate 128 KiB; 1 MiB de folga
 
 static struct {
-    const char *roms, *web, *fonte, *estado, *recentes, *wifi, *chave, *status, *ca;
+    const char *roms, *web, *fonte, *estado, *recentes, *wifi, *chave, *status, *ca, *res;
     char capas[MAX_CAMINHO + 8];
     const char *porta;
 } cfg = {.porta = "80"};
@@ -389,20 +389,24 @@ static int api_capa(struct mg_connection *conn)
     return ok(conn);
 }
 
-// Imagem que a pagina mostra como capa: a da pasta Imgs ou, no PICO-8
-// .p8.png, o proprio cartucho (que ja e uma imagem).
+// Imagem da capa para a pagina. fonte=cartao: a da pasta Imgs; fonte=jogo:
+// o proprio .p8.png (a pagina recorta o label). Sem fonte, a primeira que
+// existir, nessa ordem.
 static int api_imagem_get(struct mg_connection *conn, const char *query)
 {
-    char id[MAX_CAMINHO], caminho[MAX_CAMINHO * 2] = "";
+    char id[MAX_CAMINHO], fonte[16] = "", caminho[MAX_CAMINHO * 2] = "";
     if (!campo(query, "jogo", id, sizeof(id)))
         return erro(conn, 400, "Pedido inválido.");
+    campo(query, "fonte", fonte, sizeof(fonte));
     pthread_mutex_lock(&trava);
     reescanear();
     int i = jogo_por_id(id);
     if (i >= 0) {
-        caminho_imagem(jogos[i].caminho, caminho, sizeof(caminho));
         size_t n = strlen(jogos[i].caminho);
-        if (!existe(caminho) && n > 7 && strcasecmp(jogos[i].caminho + n - 7, ".p8.png") == 0)
+        bool p8png = n > 7 && strcasecmp(jogos[i].caminho + n - 7, ".p8.png") == 0;
+        if (strcmp(fonte, "jogo") != 0)
+            caminho_imagem(jogos[i].caminho, caminho, sizeof(caminho));
+        if (strcmp(fonte, "cartao") != 0 && !existe(caminho) && p8png)
             snprintf(caminho, sizeof(caminho), "%s", jogos[i].caminho);
     }
     pthread_mutex_unlock(&trava);
@@ -410,6 +414,47 @@ static int api_imagem_get(struct mg_connection *conn, const char *query)
         return erro(conn, 404, "Sem imagem.");
     mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: no-store\r\n");
     return 200;
+}
+
+// Tira a imagem da pasta Imgs. Se a capa escolhida era ela, volta a automatica.
+static int api_imagem_remover(struct mg_connection *conn)
+{
+    char corpo[MAX_CAMINHO * 3], id[MAX_CAMINHO];
+    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "jogo", id, sizeof(id)))
+        return erro(conn, 400, "Pedido inválido.");
+    pthread_mutex_lock(&trava);
+    reescanear();
+    int i = jogo_por_id(id);
+    char img[MAX_CAMINHO * 2] = "";
+    if (i >= 0)
+        caminho_imagem(jogos[i].caminho, img, sizeof(img));
+    if (i < 0 || !existe(img)) {
+        pthread_mutex_unlock(&trava);
+        return erro(conn, 404, "Este jogo não tem imagem enviada.");
+    }
+    remove(img);
+    if (jogos[i].capa == CAPA_CARTAO) {
+        jogos[i].capa = CAPA_AUTO;
+        salvar_capas(cfg.capas, jogos, num_jogos);
+    }
+    registrar_evento(true, "Imagem removida: %s", jogos[i].nome);
+    pthread_mutex_unlock(&trava);
+    return ok(conn);
+}
+
+// Molde do cartucho do sistema (o mesmo do launcher), para a previa da capa.
+static int api_cartucho(struct mg_connection *conn, const char *query)
+{
+    char sis[16], caminho[MAX_CAMINHO];
+    if (!cfg.res || !campo(query, "sistema", sis, sizeof(sis)))
+        return erro(conn, 404, "Sem molde.");
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        if (strcmp(sis, SISTEMAS[s].chave) == 0) {
+            snprintf(caminho, sizeof(caminho), "%s/cartucho-%s.png", cfg.res, SISTEMAS[s].chave);
+            mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: max-age=3600\r\n");
+            return 200;
+        }
+    return erro(conn, 404, "Sem molde.");
 }
 
 // ------------------------------------------------------------------- envios
@@ -424,7 +469,9 @@ typedef enum { ENVIO_JOGOS,
 
 typedef struct {
     envio_tipo_t tipo;
-    jogo_t alvo; // imagem e save: copia do jogo, para receber sem segurar a trava
+    jogo_t alvo;         // imagem e save: copia do jogo, para receber sem segurar a trava
+    char core[MAX_NOME]; // save: pasta do core onde ele vai
+    char msg_save[160];  // save recusado: o porque, com os tamanhos
     char final[MAX_ENVIO_ARQS][MAX_CAMINHO * 2 + 16];
     char parcial[MAX_ENVIO_ARQS][MAX_CAMINHO * 2 + 32];
     char nome[MAX_ENVIO_ARQS][MAX_NOME];
@@ -446,6 +493,105 @@ static void parcial_de(const char *final, char *saida, size_t n)
 {
     const char *barra = strrchr(final, '/');
     snprintf(saida, n, "%.*s/.%s.parcial", (int)(barra - final), final, barra + 1);
+}
+
+// Pasta de core de um save existente do jogo ("<prefixo>srm").
+static void core_do_save(const char *tipo, const char *core, const char *arquivo, const char *caminho, void *dados)
+{
+    (void)caminho;
+    envio_t *e = dados;
+    size_t n = strlen(arquivo);
+    if (strcmp(tipo, "saves") == 0 && n > 4 && strcmp(arquivo + n - 4, ".srm") == 0)
+        snprintf(e->core, sizeof(e->core), "%s", core);
+}
+
+static const char *tamanho_legivel(long long n, char *saida, size_t m)
+{
+    if (n >= 1024)
+        snprintf(saida, m, "%lld KB", n / 1024);
+    else
+        snprintf(saida, m, "%lld bytes", n);
+    return saida;
+}
+
+// Confere se o save combina com o jogo. Um save e a memoria do cartucho crua,
+// sem identificacao do jogo; o que da para conferir e o tamanho, que o jogo
+// define:
+// - GB/GBC: o cabecalho da ROM diz se o cartucho tem bateria (0x147) e o
+//   tamanho da RAM (0x149); o Gambatte grava exatamente esse tamanho. Saves
+//   de outros emuladores com o relogio no fim (ate 48 bytes) sao cortados.
+// - GBA: o tipo de save aparece como texto na ROM (EEPROM_V, SRAM_V,
+//   FLASH_V, FLASH512_V, FLASH1M_V). O gpSP grava sempre 128 KB, entao 128 KB
+//   tambem vale.
+// ROM curta demais para ter cabecalho (arquivo de teste): sem conferencia.
+// Devolve NULL se ok ou a mensagem de recusa.
+static const char *validar_save(const jogo_t *j, const char *save, long long tam, char *msg, size_t n)
+{
+    FILE *f = fopen(j->caminho, "rb");
+    if (!f)
+        return NULL;
+    char a[32], b[32];
+    if (j->sistema == SIS_GB || j->sistema == SIS_GBC) {
+        unsigned char h[0x150];
+        size_t lido = fread(h, 1, sizeof(h), f);
+        fclose(f);
+        if (lido < sizeof(h))
+            return NULL;
+        static const unsigned char BATERIA[] = {0x03, 0x06, 0x09, 0x0D, 0x0F, 0x10, 0x13,
+                                                0x1B, 0x1E, 0x22, 0xFC, 0xFE, 0xFF};
+        bool bateria = memchr(BATERIA, h[0x147], sizeof(BATERIA)) != NULL;
+        static const long long RAM[] = {0, 2048, 8192, 32768, 131072, 65536};
+        long long esperado = h[0x147] == 0x05 || h[0x147] == 0x06 ? 512 : h[0x149] < 6 ? RAM[h[0x149]]
+                                                                                       : 0;
+        if (!bateria || esperado == 0)
+            return "este jogo não grava saves no cartucho";
+        if (tam > esperado && tam <= esperado + 48) {
+            if (truncate(save, esperado) != 0)
+                return "não deu para ajustar o save";
+            return NULL;
+        }
+        if (tam != esperado) {
+            snprintf(msg, n, "tamanho errado para este jogo: ele usa %s e o arquivo tem %s. É de outro jogo?",
+                     tamanho_legivel(esperado, a, sizeof(a)), tamanho_legivel(tam, b, sizeof(b)));
+            return msg;
+        }
+        return NULL;
+    }
+    if (j->sistema != SIS_GBA) {
+        fclose(f);
+        return NULL;
+    }
+    // GBA: procura o tipo de save no texto da ROM, em blocos com sobreposicao
+    static const struct {
+        const char *tag;
+        long long tam[2];
+    } TIPOS[] = {{"EEPROM_V", {512, 8192}}, {"SRAM_V", {32768, 0}}, {"SRAM_F_V", {32768, 0}}, {"FLASH_V", {65536, 0}}, {"FLASH512_V", {65536, 0}}, {"FLASH1M_V", {131072, 0}}};
+    enum { BLOCO = 1 << 20,
+           SOBRA = 16 };
+    char *buf = malloc(BLOCO + SOBRA);
+    int tipo = -1;
+    size_t guardado = 0, lido, total = 0;
+    while (buf && tipo < 0 && (lido = fread(buf + guardado, 1, BLOCO, f)) > 0) {
+        size_t k = guardado + lido;
+        total += lido;
+        for (size_t t = 0; t < sizeof(TIPOS) / sizeof(TIPOS[0]) && tipo < 0; t++)
+            if (memmem(buf, k, TIPOS[t].tag, strlen(TIPOS[t].tag)))
+                tipo = t;
+        guardado = k < SOBRA ? k : SOBRA;
+        memmove(buf, buf + k - guardado, guardado);
+    }
+    free(buf);
+    fclose(f);
+    if (total < 0xC0) // sem cabecalho de GBA
+        return NULL;
+    if (tipo < 0)
+        return "não encontrei o tipo de save deste jogo: ele parece não gravar saves";
+    if (tam == 131072 || tam == TIPOS[tipo].tam[0] || tam == TIPOS[tipo].tam[1])
+        return NULL;
+    snprintf(msg, n, "tamanho errado para este jogo: ele usa %s e o arquivo tem %s. É de outro jogo?",
+             tamanho_legivel(TIPOS[tipo].tam[1] ? TIPOS[tipo].tam[1] : TIPOS[tipo].tam[0], a, sizeof(a)),
+             tamanho_legivel(tam, b, sizeof(b)));
+    return msg;
 }
 
 static int envio_campo(const char *key, const char *filename, char *path, size_t pathlen, void *dados)
@@ -483,15 +629,18 @@ static int envio_campo(const char *key, const char *filename, char *path, size_t
         mkdir(pasta, 0755);
     }
     else {
-        // Save novo no core em uso (o do save que ja existe) ou no padrao do
-        // sistema. A extensao vira .srm, a do RetroArch, seja qual for a do
-        // arquivo (.sav de outros emuladores).
+        // Save novo no core em uso (o do save que ja existe; no GBA o Onion
+        // troca gpSP por mGBA em alguns jogos) ou no padrao do sistema. A
+        // extensao vira .srm, a do RetroArch, seja qual for a do arquivo
+        // (.sav de outros emuladores).
         const jogo_t *j = &e->alvo;
         char prefixo[MAX_CAMINHO], pasta[MAX_CAMINHO];
         prefixo_saves(j->caminho, prefixo, sizeof(prefixo));
+        snprintf(e->core, sizeof(e->core), "%s", SISTEMAS[j->sistema].core);
+        listar_saves(j->caminho, core_do_save, e);
         snprintf(pasta, sizeof(pasta), "%s/saves", pasta_saves());
         mkdir(pasta, 0755);
-        snprintf(pasta, sizeof(pasta), "%s/saves/%s", pasta_saves(), SISTEMAS[j->sistema].core);
+        snprintf(pasta, sizeof(pasta), "%s/saves/%s", pasta_saves(), e->core);
         mkdir(pasta, 0755);
         snprintf(e->final[k], sizeof(e->final[k]), "%s/%ssrm", pasta, prefixo);
     }
@@ -518,8 +667,21 @@ static int envio_guardado(const char *path, long long tam, void *dados)
     if (tam <= 0 || (e->tipo == ENVIO_SAVE && tam > MAX_SAVE_BYTES)) {
         e->falha[k] = tam <= 0 ? "arquivo vazio" : "grande demais para um save";
         remove(path);
+        return MG_FORM_FIELD_HANDLE_NEXT;
     }
-    else if (rename(path, e->final[k]) != 0) {
+    if (e->tipo == ENVIO_SAVE) {
+        e->falha[k] = validar_save(&e->alvo, path, tam, e->msg_save, sizeof(e->msg_save));
+        if (e->falha[k]) {
+            remove(path);
+            return MG_FORM_FIELD_HANDLE_NEXT;
+        }
+        // O save atual vira a copia anterior (".bak"): da para desfazer
+        char bak[MAX_CAMINHO * 2 + 24];
+        snprintf(bak, sizeof(bak), "%s.bak", e->final[k]);
+        if (existe(e->final[k]))
+            rename(e->final[k], bak);
+    }
+    if (rename(path, e->final[k]) != 0) {
         e->falha[k] = "não deu para gravar no cartão";
         remove(path);
     }
@@ -600,12 +762,16 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
         // save novo: sem ele, o jogo abre do save, como num console.
         char prefixo[MAX_CAMINHO], estado[MAX_CAMINHO * 2];
         prefixo_saves(e->alvo.caminho, prefixo, sizeof(prefixo));
-        const char *exts[] = {"state.auto", "state.auto.png"};
-        for (int k = 0; k < 2; k++) {
-            snprintf(estado, sizeof(estado), "%s/states/%s/%s%s", pasta_saves(), SISTEMAS[e->alvo.sistema].core,
-                     prefixo, exts[k]);
-            remove(estado);
-        }
+        // O estado vira copia anterior junto com o save (restaurar devolve os dois).
+        char bak[MAX_CAMINHO * 2 + 8];
+        snprintf(estado, sizeof(estado), "%s/states/%s/%sstate.auto", pasta_saves(), e->core, prefixo);
+        snprintf(bak, sizeof(bak), "%s.bak", estado);
+        if (existe(estado))
+            rename(estado, bak);
+        else
+            remove(bak); // a copia de estado antiga nao combina com o save anterior novo
+        snprintf(estado, sizeof(estado), "%s/states/%s/%sstate.auto.png", pasta_saves(), e->core, prefixo);
+        remove(estado);
         registrar_evento(true, "Save: %s", e->alvo.nome);
     }
     pthread_mutex_unlock(&trava);
@@ -644,6 +810,36 @@ static int api_save_get(struct mg_connection *conn, const char *query)
     snprintf(cabecalho, sizeof(cabecalho), "Content-Disposition: attachment; filename=\"%s\"\r\n", arquivo);
     mg_send_mime_file2(conn, caminho, "application/octet-stream", cabecalho);
     return 200;
+}
+
+// Devolve a copia anterior do save (e do estado automatico) do jogo.
+static void restaurar_um(const char *tipo, const char *core, const char *arquivo, const char *caminho, void *dados)
+{
+    (void)tipo;
+    (void)core;
+    size_t n = strlen(arquivo);
+    if (n < 4 || strcmp(arquivo + n - 4, ".bak") != 0)
+        return;
+    char destino[MAX_CAMINHO * 3];
+    snprintf(destino, sizeof(destino), "%.*s", (int)(strlen(caminho) - 4), caminho);
+    if (rename(caminho, destino) == 0)
+        (*(int *)dados)++;
+}
+
+static int api_save_restaurar(struct mg_connection *conn)
+{
+    char corpo[MAX_CAMINHO * 3], id[MAX_CAMINHO];
+    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "jogo", id, sizeof(id)))
+        return erro(conn, 400, "Pedido inválido.");
+    pthread_mutex_lock(&trava);
+    reescanear();
+    int i = jogo_por_id(id), restaurados = 0;
+    if (i >= 0)
+        listar_saves(jogos[i].caminho, restaurar_um, &restaurados);
+    if (restaurados > 0)
+        registrar_evento(true, "Save restaurado: %s", jogos[i].nome);
+    pthread_mutex_unlock(&trava);
+    return restaurados > 0 ? ok(conn) : erro(conn, 404, "Não há cópia anterior deste save.");
 }
 
 // ------------------------------------------------------------------ ajustes
@@ -1051,6 +1247,12 @@ static int rotear(struct mg_connection *conn, void *dados)
         return receber(conn, ENVIO_SAVE, query);
     if (post && strcmp(uri, "/api/apagar") == 0)
         return api_apagar(conn);
+    if (post && strcmp(uri, "/api/imagem/remover") == 0)
+        return api_imagem_remover(conn);
+    if (post && strcmp(uri, "/api/save/restaurar") == 0)
+        return api_save_restaurar(conn);
+    if (get && strcmp(uri, "/api/cartucho") == 0)
+        return api_cartucho(conn, query);
     if (post && strcmp(uri, "/api/capa") == 0)
         return api_capa(conn);
     if (post && strcmp(uri, "/api/wifi") == 0)
@@ -1116,10 +1318,12 @@ int main(int argc, char **argv)
             cfg.porta = v;
         else if (strcmp(k, "--ca") == 0)
             cfg.ca = v;
+        else if (strcmp(k, "--res") == 0)
+            cfg.res = v;
     }
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
-                        "[--recentes <arq>] [--wifi <conf>] [--chave <arq>] [--status <arq>] [--ca <pem>]\n",
+                        "[--recentes <arq>] [--wifi <conf>] [--chave <arq>] [--status <arq>] [--ca <pem>] [--res <pasta>]\n",
                 argv[0]);
         return 2;
     }
