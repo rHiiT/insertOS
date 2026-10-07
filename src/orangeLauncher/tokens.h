@@ -35,7 +35,8 @@ typedef struct {
     unsigned int fundo;              // background
     unsigned int superficie;         // card: barras de abas e de legenda
     unsigned int borda;              // border: separa as barras do fundo
-    unsigned int destaque;           // accent: item selecionado em lista
+    unsigned int destaque;           // accent: faixa do item selecionado em lista
+    unsigned int foco;               // ring: contorno da faixa, >= 3:1 contra o fundo (WCAG 1.4.11)
     unsigned int texto;              // foreground
     unsigned int texto_secundario;   // muted-foreground: abas inativas, contagem
     unsigned int texto_desabilitado; // input: dicas L1/R1
@@ -54,6 +55,7 @@ static const tema_t TEMA_ESCURO = {
     .superficie = ZINC_925,
     .borda = ZINC_800,
     .destaque = ZINC_800,
+    .foco = ZINC_400, // 7,8:1 sobre o fundo (a faixa zinc-800 sozinha da 1,3:1)
     .texto = ZINC_50,
     .texto_secundario = ZINC_400,
     .texto_desabilitado = ZINC_700,
@@ -72,6 +74,7 @@ static const tema_t TEMA_CLARO = {
     .superficie = BRANCO,
     .borda = ZINC_200,
     .destaque = ZINC_100,
+    .foco = ZINC_500, // 4,8:1 sobre o fundo (a faixa zinc-100 sozinha da 1,1:1)
     .texto = ZINC_950,
     .texto_secundario = ZINC_500,
     .texto_desabilitado = ZINC_300,
@@ -90,6 +93,7 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define COR_SUPERFICIE (tema->superficie)
 #define COR_BORDA (tema->borda)
 #define COR_DESTAQUE (tema->destaque)
+#define COR_FOCO (tema->foco)
 #define COR_TEXTO (tema->texto)
 #define COR_TEXTO_SECUNDARIO (tema->texto_secundario)
 #define COR_TEXTO_DESABILITADO (tema->texto_desabilitado)
@@ -126,6 +130,7 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define CARROSSEL_PASSO 248    // distancia entre cartuchos (vizinhos em x = 72 e 568)
 #define AJUSTES_TOPO 64        // primeira linha da lista de Ajustes
 #define AJUSTES_LINHA 48       // altura de cada item da lista de Ajustes
+#define AJUDA_LINHA 26         // linha de ajuda sob o item selecionado nos Ajustes
 #define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
 #define OPCOES_LISTA_X 330     // ...e lista a direita
 #define GRADE_PASSO 16         // grade de pontos do fundo
@@ -155,14 +160,23 @@ static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 #define LETRA_FUNDO 96 // quadrado atras da letra do salto (66 px + folga)
 
 // Conectar celular: QR de ate 200 px por coluna (metade da tela cada)
-#define CONECTAR_LEITURA 250   // ms entre leituras dos arquivos de status
-#define CONECTAR_TITULO_CY 76  // "1. Entre na rede" / "2. Abra a pagina"
-#define CONECTAR_QR_Y 96       // topo dos codigos
-#define CONECTAR_QR_LADO 200   // lado maximo de cada codigo, com a margem
-#define CONECTAR_LINHA1_CY 320 // rede / endereco, abaixo do codigo
-#define CONECTAR_LINHA2_CY 348 // senha / PIN
-#define CONECTAR_EVENTO_CY 396 // o que o celular fez por ultimo
-#define QR_MARGEM 2            // modulos claros em volta do codigo (o fundo branco completa)
+#define CONECTAR_LEITURA 250     // ms entre leituras dos arquivos de status
+#define CONECTAR_TITULO_CY 76    // "1. Entre na rede" / "2. Abra a pagina"
+#define CONECTAR_QR_Y 96         // topo dos codigos
+#define CONECTAR_QR_LADO 200     // lado maximo de cada codigo, com a margem
+#define CONECTAR_LINHA1_CY 320   // rede / endereco, abaixo do codigo
+#define CONECTAR_LINHA2_CY 348   // senha / PIN
+#define CONECTAR_EVENTO_CY 396   // o que o celular fez por ultimo
+#define CONECTAR_EVENTO_ALTO 388 // com o resumo do que mudou, o evento sobe...
+#define CONECTAR_RESUMO_CY 416   // ...e o resumo fica embaixo
+#define QR_MARGEM 2              // modulos claros em volta do codigo (o fundo branco completa)
+
+// Controles: tabela de atalhos em duas colunas (a da direita tem os rotulos longos)
+#define CONTROLES_TOPO 64
+#define CONTROLES_LINHA 36
+#define CONTROLES_COL1_X 20
+#define CONTROLES_COL2_X 276
+#define TECLA_FOLGA 4 // entre o nome e a borda da tecla com nome (L1, MENU, POWER)
 
 // Fundo desfocado em volta do jogo (bordas da escala inteira)
 #define FUNDO_CELULAS_W 8 // a capa vira 8x6 cores antes de ampliar: o desfoque

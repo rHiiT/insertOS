@@ -78,7 +78,22 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 .barra > div { height: 100%; width: 0; background: var(--texto); }
 .ok { color: var(--sucesso); }
 .erro { color: var(--perigo); }
-#aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 12px 16px; background: var(--acao); color: var(--acao-texto); }
+/* Aviso no pe da tela: sucesso some sozinho; erro (cor de perigo) fica ate ser tocado */
+#aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 0 0 0 16px; display: flex; align-items: center; gap: 8px; background: var(--superficie); color: var(--texto); outline: 2px solid var(--sucesso); outline-offset: -2px; cursor: pointer; }
+#aviso > span { flex: 1; padding: 12px 0; }
+#aviso > button { flex: none; min-width: 44px; padding: 8px; background: none; font-size: 20px; }
+#aviso.erro-aviso { background: var(--perigo); color: #09090b; outline: 0; }
+body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao fica preso sob o aviso */
+/* Lembrete de que o console so ve as mudancas ao fechar a tela */
+#mudancas { position: sticky; top: 0; z-index: 1; margin: 0 0 8px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#busca { margin: 4px 0 4px; }
+#caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+.fila { background: var(--superficie); margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
+.fechar { margin-top: 24px; } /* longe do Apagar jogo */
+.campo-senha { display: flex; gap: 8px; }
+.campo-senha input { flex: 1; }
+.campo-senha button { flex: none; }
 .sgdb { margin-top: 12px; }
 .grades { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .grades button { padding: 0; min-height: 0; background: var(--destaque); aspect-ratio: 1; overflow: hidden; }
@@ -94,6 +109,7 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 
   <!-- Entrada: PIN do console. Pelo QR code ele ja vem na URL. -->
   <section id="entrar" hidden>
+    <p class="cortado" id="caiu" role="alert" hidden>A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código.</p>
     <p>Digite o PIN que aparece na tela do console.</p>
     <form id="form-pin">
       <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required class="cortado">
@@ -108,8 +124,11 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
       <button class="cortado" data-aba="enviar">Enviar</button>
       <button class="cortado" data-aba="ajustes">Ajustes</button>
     </nav>
+    <p id="mudancas" class="cortado" role="status" hidden>As mudanças aparecem no console ao fechar Conectar celular.</p>
 
     <section data-painel="jogos">
+      <label for="busca" class="so-leitor">Buscar jogo</label>
+      <input id="busca" type="search" placeholder="Buscar jogo" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" class="cortado">
       <div class="chips" id="sistemas"></div>
       <ul class="lista" id="jogos"></ul>
       <p class="sec" id="vazio" hidden>Nenhum jogo neste sistema. Use a aba Enviar.</p>
@@ -119,6 +138,10 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
       <p>Escolha jogos de GB, GBC, GBA ou PICO-8 (.gb, .gbc, .gba, .p8, .p8.png). Cada um vai para a pasta do seu sistema.</p>
       <p class="sec">No iPhone: Escolher jogos › Escolher Arquivo, e navegue até a pasta dos jogos (o app Arquivos abre na última pasta usada).</p>
       <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple></label>
+      <div class="envio fila cortado" id="fila" hidden>
+        <div class="save"><span id="fila-msg" aria-live="polite"></span><button type="button" class="cortado" id="cancelar">Cancelar</button></div>
+        <div class="barra" role="progressbar" aria-label="Envio dos jogos" aria-valuemin="0" aria-valuemax="100" id="fila-barra-caixa"><div id="fila-barra"></div></div>
+      </div>
       <ul class="lista" id="envios"></ul>
     </section>
 
@@ -129,7 +152,10 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
         <label for="ssid">Nome da rede</label>
         <input id="ssid" autocomplete="off" autocapitalize="off" maxlength="32" required class="cortado">
         <label for="senha">Senha</label>
-        <input id="senha" type="password" autocomplete="off" maxlength="63" class="cortado">
+        <div class="campo-senha">
+          <input id="senha" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63" class="cortado">
+          <button type="button" class="cortado" id="ver-senha" aria-controls="senha" aria-pressed="false">Mostrar</button>
+        </div>
         <p class="sec">Na próxima vez que você abrir "Conectar celular", o console entra nesta rede. Se ela não estiver ao alcance, ele cria a própria rede de novo.</p>
         <button class="primario cortado">Salvar rede</button>
       </form>
@@ -146,14 +172,15 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
         </div>
         <div class="linha"><button type="button" class="cortado" id="sgdb-todos" hidden>Buscar capas para todos os jogos</button></div>
         <div class="progresso" id="sgdb-progresso" hidden>
-          <p class="sec" id="sgdb-progresso-msg"></p>
+          <p class="sec" id="sgdb-progresso-msg" aria-live="polite"></p>
           <div class="barra"><div id="sgdb-progresso-barra"></div></div>
+          <div class="linha"><button type="button" class="cortado" id="sgdb-parar" hidden>Parar</button></div>
         </div>
       </form>
     </section>
   </section>
 </main>
-<div id="aviso" class="cortado" hidden></div>
+<div id="aviso" class="cortado" aria-live="polite" hidden><span></span><button type="button" aria-label="Fechar aviso">×</button></div>
 
 <template id="tpl-detalhe">
   <div class="detalhe">
@@ -179,11 +206,12 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
     <p class="sec">Um save novo só entra se tiver o tamanho que este jogo usa; o anterior fica guardado como "Save anterior".</p>
     <div class="saves"></div>
     <div class="linha">
-      <label class="botao cortado repor">Repor save<input type="file" class="arq-save"></label>
+      <label class="botao cortado enviar-save">Enviar save<input type="file" class="arq-save"></label>
     </div>
     <h2>Apagar</h2>
     <label style="color:inherit"><input type="checkbox" class="com-saves" style="display:inline;width:auto;min-height:0"> Apagar os saves também</label>
     <div class="linha"><button class="perigo cortado btn-apagar">Apagar jogo</button></div>
+    <div class="linha fechar"><button class="cortado btn-fechar">Fechar</button></div>
   </div>
 </template>
 
@@ -193,26 +221,43 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const CAPAS = { auto: "Automática", gerada: "Gerada", jogo: "Do jogo", cartao: "Do cartão" };
 let biblioteca = null, sistemaAtual = null, aberto = null, temChave = false;
+let entrou = false; // ja passou do PIN: perder a sessao depois disso e a tela ter fechado
 
-function aviso(texto) {
+// Aviso no pe da tela. Sucesso some em 3 s; erro fica ate ser tocado, para
+// dar tempo de ler o motivo.
+function aviso(texto, erro = false) {
   const a = $("#aviso");
-  a.textContent = texto;
+  $("span", a).textContent = texto;
+  a.classList.toggle("erro-aviso", erro);
+  a.setAttribute("role", erro ? "alert" : "status");
   a.hidden = false;
   clearTimeout(aviso.t);
-  aviso.t = setTimeout(() => (a.hidden = true), 3000);
+  if (!erro) aviso.t = setTimeout(() => (a.hidden = true), 3000);
 }
+const avisoErro = texto => aviso(texto, true);
+$("#aviso").addEventListener("click", () => { clearTimeout(aviso.t); $("#aviso").hidden = true; });
+
+// Algo mudou no cartao: o launcher so reescaneia ao fechar a tela, entao a
+// pagina avisa (uma vez, e fica).
+function mudou() { $("#mudancas").hidden = false; }
 
 function tamanho(n) {
-  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + " MB";
+  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1).replace(".", ",") + " MB";
   if (n >= 1 << 10) return Math.round(n / (1 << 10)) + " KB";
   return n + " B";
 }
 
-// Pedido a API. 401 = sessao perdida (o console fechou a tela e abriu de novo).
+// Pedido a API. 401 = sessao perdida (o console fechou a tela e abriu de
+// novo); sem resposta nenhuma = o servidor parou (a tela fechou).
 async function api(caminho, corpo) {
   const opcoes = corpo ? { method: "POST", body: corpo instanceof FormData ? corpo : new URLSearchParams(corpo) } : {};
-  const r = await fetch(caminho, opcoes);
-  if (r.status === 401) { mostrarEntrada(); throw new Error(await r.text()); }
+  let r;
+  try { r = await fetch(caminho, opcoes); }
+  catch (e) {
+    if (entrou) sessaoCaiu();
+    throw new Error("Sem conexão com o console.");
+  }
+  if (r.status === 401) { if (entrou) sessaoCaiu(); else mostrarEntrada(); throw new Error(await r.text()); }
   if (!r.ok) throw new Error(await r.text());
   return r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.text();
 }
@@ -223,12 +268,34 @@ function mostrarEntrada() {
   $("#pin").focus();
 }
 
-async function entrar(pin) {
-  const r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) });
-  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(); return; }
+// Ja tinha entrado e a sessao acabou: explica, em vez de so pedir o PIN.
+function sessaoCaiu() {
+  entrou = false;
+  cancelarEnvios();
+  pararCapas();
+  $("#aviso").hidden = true;
+  $("#erro-pin").textContent = "";
+  $("#caiu").hidden = false;
+  $("#estado").textContent = "";
+  mostrarEntrada();
+}
+
+function abrirApp() {
+  entrou = true;
+  $("#caiu").hidden = true;
   $("#entrar").hidden = true;
   $("#app").hidden = false;
   carregar();
+}
+
+async function entrar(pin) {
+  let r;
+  try { r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) }); }
+  catch (e) { $("#erro-pin").textContent = "Sem conexão com o console."; mostrarEntrada(); return; }
+  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(); return; }
+  $("#erro-pin").textContent = "";
+  $("#pin").value = "";
+  abrirApp();
 }
 
 $("#form-pin").addEventListener("submit", e => { e.preventDefault(); entrar($("#pin").value); });
@@ -255,8 +322,13 @@ async function carregar() {
   desenharJogos();
 }
 
+// Busca: ignora maiusculas e acentos ("pokemon" acha "Pokémon")
+const normalizar = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+$("#busca").addEventListener("input", () => { aberto = null; desenharSistemas(); desenharJogos(); });
+
 function desenharSistemas() {
   const c = $("#sistemas");
+  c.hidden = !!$("#busca").value.trim(); // a busca vale para todos os sistemas
   c.replaceChildren(...biblioteca.sistemas.map(s => {
     const b = document.createElement("button");
     b.className = "cortado";
@@ -267,18 +339,29 @@ function desenharSistemas() {
   }));
 }
 
+// Com busca: jogos de todos os sistemas cujo nome tem o termo, com o sistema
+// ao lado. Sem busca: os do sistema escolhido nos chips.
 function desenharJogos() {
-  const sis = biblioteca.sistemas.find(s => s.chave === sistemaAtual);
-  const jogos = [...sis.jogos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }));
-  $("#vazio").hidden = jogos.length > 0;
-  $("#jogos").replaceChildren(...jogos.map(j => {
+  const digitado = $("#busca").value.trim(), termo = normalizar(digitado);
+  const atual = biblioteca.sistemas.find(s => s.chave === sistemaAtual);
+  const itens = termo
+    ? biblioteca.sistemas.flatMap(s => s.jogos.filter(j => normalizar(j.nome).includes(termo)).map(j => ({ s, j })))
+    : atual.jogos.map(j => ({ s: atual, j }));
+  itens.sort((a, b) => a.j.nome.localeCompare(b.j.nome, "pt-BR", { sensitivity: "base" }));
+  const vazio = $("#vazio");
+  vazio.hidden = itens.length > 0;
+  vazio.textContent = termo ? `Nenhum jogo com "${digitado}".` : "Nenhum jogo neste sistema. Use a aba Enviar.";
+  $("#jogos").replaceChildren(...itens.map(({ s: sis, j }) => {
     const li = document.createElement("li");
     li.className = "cortado";
     const b = document.createElement("button");
     b.className = "jogo";
+    b.dataset.id = j.id;
+    b.setAttribute("aria-expanded", aberto === j.id);
     b.innerHTML = "<span></span><span></span>";
     b.firstChild.textContent = j.nome;
-    b.lastChild.textContent = j.saves.some(s => s.tipo === "saves") ? "save" : "";
+    const save = j.saves.some(x => x.tipo === "saves") ? "save" : "";
+    b.lastChild.textContent = termo ? [sis.rotulo, save].filter(Boolean).join(" · ") : save;
     b.onclick = () => { aberto = aberto === j.id ? null : j.id; desenharJogos(); };
     li.append(b);
     if (aberto === j.id) li.append(detalhe(sis, j));
@@ -286,8 +369,17 @@ function desenharJogos() {
   }));
 }
 
+// Fecha o painel aberto e devolve o foco ao nome do jogo
+function fecharDetalhe(id) {
+  aberto = null;
+  desenharJogos();
+  const b = $$("#jogos .jogo").find(x => x.dataset.id === id);
+  if (b) { b.focus(); b.scrollIntoView({ block: "nearest" }); }
+}
+
 function detalhe(sis, j) {
   const d = $("#tpl-detalhe").content.firstElementChild.cloneNode(true);
+  $(".btn-fechar", d).onclick = () => fecharDetalhe(j.id);
   const tela = $(".previa", d);
   desenharCartucho(tela, sis, j, j.capa);
 
@@ -303,15 +395,16 @@ function detalhe(sis, j) {
       await api("/api/capa", { jogo: j.id, capa: sel.value });
       j.capa = sel.value;
       desenharCartucho(tela, sis, j, j.capa);
+      mudou();
       aviso("Capa trocada.");
-    } catch (e) { aviso(e.message); }
+    } catch (e) { avisoErro(e.message); }
   };
   const remover = $(".btn-remover-img", d);
   remover.hidden = !j.imagem;
   remover.onclick = async () => {
     if (!confirm(`Remover a imagem enviada para ${j.nome}? O cartucho volta à capa automática.`)) return;
-    try { await api("/api/imagem/remover", { jogo: j.id }); aviso("Imagem removida."); await carregar(); }
-    catch (err) { aviso(err.message); }
+    try { await api("/api/imagem/remover", { jogo: j.id }); mudou(); aviso("Imagem removida."); await carregar(); }
+    catch (err) { avisoErro(err.message); }
   };
   $(".arq-imagem", d).onchange = async e => {
     const arq = e.target.files[0];
@@ -320,15 +413,16 @@ function detalhe(sis, j) {
       const fd = new FormData();
       fd.append("imagem", await reduzir(arq), "capa.png");
       await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
+      mudou();
       aviso("Capa enviada.");
       await carregar();
-    } catch (err) { aviso(err.message || "Não deu para ler a imagem."); }
+    } catch (err) { avisoErro(err.message || "Não deu para ler a imagem."); }
   };
 
   buscaCapa(d, sis, j);
 
   const saves = $(".saves", d);
-  // Copias anteriores (".bak", feitas ao repor) aparecem como "Save anterior";
+  // Copias anteriores (".bak", feitas ao enviar um save) aparecem como "Save anterior";
   // a do estado automatico volta junto ao restaurar e nao precisa de linha propria.
   const lista = j.saves.filter(s => !(s.tipo === "states" && s.arquivo.endsWith(".bak")));
   if (!lista.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
@@ -350,26 +444,28 @@ function detalhe(sis, j) {
       r.textContent = "Restaurar";
       r.onclick = async () => {
         if (!confirm(`Voltar ao save anterior de ${j.nome}? O save atual será substituído por ele.`)) return;
-        try { await api("/api/save/restaurar", { jogo: j.id }); aviso("Save anterior restaurado."); await carregar(); }
-        catch (err) { aviso(err.message); }
+        try { await api("/api/save/restaurar", { jogo: j.id }); mudou(); aviso("Save anterior restaurado."); await carregar(); }
+        catch (err) { avisoErro(err.message); }
       };
       linha.append(r);
     }
     saves.append(linha);
   }
-  if (sis.chave === "pico8") $(".repor", d).hidden = true;
+  if (sis.chave === "pico8") $(".enviar-save", d).hidden = true;
   $(".arq-save", d).onchange = async e => {
     const arq = e.target.files[0];
     if (!arq) return;
-    if (!confirm(`Repor o save de ${j.nome}? O jogo vai abrir deste save; o atual fica guardado como "Save anterior".`)) return;
+    e.target.value = ""; // o mesmo arquivo pode ser escolhido de novo
+    if (!confirm(`Enviar este save para ${j.nome}? O jogo vai abrir deste save; o atual fica guardado como "Save anterior".`)) return;
     const fd = new FormData();
     fd.append("save", arq, arq.name);
     try {
       const r = await api("/api/save?jogo=" + encodeURIComponent(j.id), fd);
       const f = r.arquivos[0];
-      aviso(f && !f.erro ? "Save reposto." : "Save recusado: " + (f ? f.erro : "nenhum arquivo"));
+      if (f && !f.erro) { mudou(); aviso("Save enviado."); }
+      else avisoErro("Save recusado: " + (f ? f.erro : "nenhum arquivo"));
       await carregar();
-    } catch (err) { aviso(err.message); }
+    } catch (err) { avisoErro(err.message); }
   };
 
   $(".btn-apagar", d).onclick = async () => {
@@ -378,9 +474,10 @@ function detalhe(sis, j) {
     try {
       await api("/api/apagar", { jogo: j.id, saves: comSaves ? "1" : "0" });
       aberto = null;
+      mudou();
       aviso("Jogo apagado.");
       await carregar();
-    } catch (err) { aviso(err.message); }
+    } catch (err) { avisoErro(err.message); }
   };
   return d;
 }
@@ -444,6 +541,7 @@ function buscaCapa(d, sis, j) {
       const fd = new FormData();
       fd.append("imagem", await reduzir(await r.blob()), "capa.png");
       await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
+      mudou();
       aviso("Capa aplicada.");
       await carregar();
     } catch (err) { msg.textContent = err.message || "Não deu para usar esta capa."; }
@@ -542,6 +640,11 @@ async function desenharCartucho(tela, sis, j, capa) {
 // da busca pelo nome e a capa mais votada. PICO-8 fica de fora (cartuchos
 // tem o proprio label, e nomes como "celeste" trariam o jogo de PC). Jogos
 // com imagem ou com capa escolhida a mao sao pulados; pode rodar de novo.
+// "Parar" vale entre um jogo e outro: o jogo em andamento termina.
+let pararCapasPedido = false;
+function pararCapas() { pararCapasPedido = true; }
+$("#sgdb-parar").addEventListener("click", () => { pararCapas(); $("#sgdb-parar").disabled = true; });
+
 function termoDeBusca(nome) {
   return nome.replace(/^(.+), The\b/, "The $1").replace(/ - /g, ": ");
 }
@@ -553,11 +656,17 @@ async function capasAutomaticas() {
   const alvos = bib.sistemas.filter(s => s.chave !== "pico8")
     .flatMap(s => s.jogos.filter(j => !j.imagem && j.capa === "auto").map(j => ({ s, j })));
   if (!alvos.length) { aviso("Todos os jogos já têm capa."); return; }
+  const parar = $("#sgdb-parar");
   botao.disabled = true;
   caixa.hidden = false;
-  let feitas = 0;
+  parar.hidden = false;
+  parar.disabled = false;
+  pararCapasPedido = false;
+  let feitas = 0, parouEm = -1;
   const semCapa = [];
+  const fim = () => { botao.disabled = false; parar.hidden = true; if (feitas) { mudou(); carregar(); } };
   for (let i = 0; i < alvos.length; i++) {
+    if (pararCapasPedido) { parouEm = i; break; }
     const { s, j } = alvos[i];
     msg.textContent = `${i + 1} de ${alvos.length} · ${j.nome}`;
     barra.style.width = (100 * i / alvos.length) + "%";
@@ -573,15 +682,16 @@ async function capasAutomaticas() {
       feitas++;
     } catch (err) {
       // sem internet ou chave recusada: nao adianta seguir
-      if (/internet|chave/i.test(err.message)) { msg.textContent = err.message; botao.disabled = false; return; }
+      if (/internet|chave|conexão/i.test(err.message)) { msg.textContent = err.message; fim(); return; }
       semCapa.push(j.nome);
     }
   }
-  barra.style.width = "100%";
-  msg.textContent = `${feitas} ${feitas === 1 ? "capa aplicada" : "capas aplicadas"}.` +
-    (semCapa.length ? ` Sem capa encontrada: ${semCapa.join(", ")}. Dá para buscar com outro nome no painel do jogo.` : "");
-  botao.disabled = false;
-  carregar();
+  if (parouEm < 0) barra.style.width = "100%";
+  const aplicadas = `${feitas} ${feitas === 1 ? "capa aplicada" : "capas aplicadas"}.`;
+  msg.textContent = (parouEm >= 0 ? `Parado: ${parouEm} de ${alvos.length} jogos vistos, ${aplicadas}` : aplicadas) +
+    (semCapa.length ? ` Sem capa encontrada: ${semCapa.join(", ")}. Dá para buscar com outro nome no painel do jogo.` : "") +
+    (parouEm >= 0 ? " Toque em Buscar capas para todos os jogos para continuar." : "");
+  fim();
 }
 
 // A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG
@@ -606,24 +716,63 @@ function reduzir(arquivo) {
 // ------------------------------------------------------------- envio
 
 // Um arquivo por pedido, em fila: barra de progresso propria e um erro nao
-// derruba os outros.
-$("#arquivos").addEventListener("change", async e => {
+// derruba os outros. O quadro do topo mostra o total ("2 de 5 · 18 MB") e
+// cancela o envio atual e os que faltam; o servidor apaga o .parcial do
+// arquivo interrompido. Escolher mais jogos no meio entra na mesma fila.
+const fila = { itens: [], atual: 0, bytes: 0, prontos: 0, enviados: 0, xhr: null, rodando: false, cancelar: false };
+
+$("#arquivos").addEventListener("change", e => {
   const arquivos = [...e.target.files];
   e.target.value = "";
-  const itens = arquivos.map(a => {
+  for (const a of arquivos) {
     const li = document.createElement("li");
     li.className = "envio cortado";
     li.innerHTML = '<div class="save"><span></span><small></small></div><div class="barra"><div></div></div>';
     $("span", li).textContent = a.name;
     $("small", li).textContent = tamanho(a.size);
     $("#envios").prepend(li);
-    return li;
-  });
-  for (let i = 0; i < arquivos.length; i++) {
-    if (ehJogo(arquivos[i].name)) await enviar(arquivos[i], itens[i]);
-    else recusar(itens[i], "não é um jogo de GB, GBC, GBA ou PICO-8");
+    fila.itens.push({ arquivo: a, li });
+    fila.bytes += a.size;
   }
+  if (!fila.rodando) processarFila();
 });
+
+function mostrarFila(carregado = 0) {
+  const n = fila.itens.length;
+  $("#fila-msg").textContent = `${Math.min(fila.atual + 1, n)} de ${n} · ${tamanho(fila.bytes)}`;
+  const pct = fila.bytes ? Math.min(100, (100 * (fila.prontos + carregado)) / fila.bytes) : 0;
+  $("#fila-barra").style.width = pct + "%";
+  $("#fila-barra-caixa").setAttribute("aria-valuenow", Math.round(pct));
+}
+
+async function processarFila() {
+  fila.rodando = true;
+  fila.cancelar = false;
+  $("#fila").hidden = false;
+  $("#cancelar").disabled = false;
+  for (; fila.atual < fila.itens.length; fila.atual++) {
+    const { arquivo, li } = fila.itens[fila.atual];
+    if (fila.cancelar) { recusar(li, "Cancelado", true); continue; }
+    mostrarFila();
+    if (ehJogo(arquivo.name)) { if (await enviar(arquivo, li)) fila.enviados++; }
+    else recusar(li, "não é um jogo de GB, GBC, GBA ou PICO-8");
+    fila.prontos += arquivo.size;
+  }
+  const enviados = fila.enviados, cancelado = fila.cancelar;
+  Object.assign(fila, { itens: [], atual: 0, bytes: 0, prontos: 0, enviados: 0, xhr: null, rodando: false });
+  $("#fila").hidden = true;
+  if (enviados) {
+    mudou();
+    aviso(`${enviados} ${enviados === 1 ? "jogo enviado" : "jogos enviados"}${cancelado ? "; o resto foi cancelado" : ""}.`);
+  } else if (cancelado && entrou) aviso("Envio cancelado.");
+}
+
+function cancelarEnvios() {
+  if (!fila.rodando) return;
+  fila.cancelar = true;
+  if (fila.xhr) fila.xhr.abort();
+}
+$("#cancelar").addEventListener("click", () => { $("#cancelar").disabled = true; cancelarEnvios(); });
 
 // Sem "accept" no campo: o iOS so libera extensoes que conhece, e .gb/.gba
 // ficavam cinza. A extensao e conferida aqui (o servidor confere de novo).
@@ -631,36 +780,44 @@ function ehJogo(nome) {
   return /\.(gb|gbc|gba|p8)$/i.test(nome) || /\.p8\.png$/i.test(nome);
 }
 
-function recusar(li, msg) {
+// `neutro`: cancelado por quem enviou, nao e erro
+function recusar(li, msg, neutro = false) {
   const s = $("small", li);
   s.textContent = msg;
-  s.className = "erro";
+  s.className = neutro ? "sec" : "erro";
   $(".barra", li).hidden = true;
 }
 
+// Resolve true se o jogo entrou no cartao.
 function enviar(arquivo, li) {
   return new Promise(fim => {
     const fd = new FormData();
     fd.append("arquivo", arquivo, arquivo.name);
     const x = new XMLHttpRequest();
+    fila.xhr = x;
     x.open("POST", "/api/jogos");
-    x.upload.onprogress = e => { if (e.lengthComputable) $(".barra > div", li).style.width = (100 * e.loaded / e.total) + "%"; };
-    x.onload = () => {
-      let msg = "", ok = false;
-      if (x.status === 401) { mostrarEntrada(); msg = "Sessão encerrada"; }
-      else if (x.status !== 200) msg = x.responseText;
-      else {
-        const f = JSON.parse(x.responseText).arquivos[0];
-        ok = f && !f.erro;
-        msg = ok ? "Enviado" : (f ? f.erro : "Recusado");
-      }
+    x.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      $(".barra > div", li).style.width = (100 * e.loaded / e.total) + "%";
+      mostrarFila(arquivo.size * e.loaded / e.total);
+    };
+    const terminar = (msg, ok, neutro = false) => {
+      fila.xhr = null;
       const s = $("small", li);
       s.textContent = msg;
-      s.className = ok ? "ok" : "erro";
+      s.className = ok ? "ok" : neutro ? "sec" : "erro";
       $(".barra", li).hidden = true;
-      fim();
+      fim(ok);
     };
-    x.onerror = () => { const s = $("small", li); s.textContent = "Conexão perdida"; s.className = "erro"; fim(); };
+    x.onload = () => {
+      if (x.status === 401) { terminar("Sessão encerrada", false); if (entrou) sessaoCaiu(); return; }
+      if (x.status !== 200) return terminar(x.responseText, false);
+      const f = JSON.parse(x.responseText).arquivos[0];
+      const ok = !!(f && !f.erro);
+      terminar(ok ? "Enviado" : (f ? f.erro : "Recusado"), ok);
+    };
+    x.onabort = () => terminar("Cancelado", false, true);
+    x.onerror = () => { terminar("Conexão perdida", false); if (entrou) sessaoCaiu(); };
     x.send(fd);
   });
 }
@@ -683,7 +840,15 @@ $("#form-wifi").addEventListener("submit", async e => {
     $("#senha").value = "";
     aviso("Rede salva.");
     carregarAjustes();
-  } catch (err) { aviso(err.message); }
+  } catch (err) { avisoErro(err.message); }
+});
+
+// Mostrar a senha: um erro de digitacao so apareceria no console, na proxima vez
+$("#ver-senha").addEventListener("click", () => {
+  const campo = $("#senha"), b = $("#ver-senha"), ver = campo.type === "password";
+  campo.type = ver ? "text" : "password";
+  b.textContent = ver ? "Ocultar" : "Mostrar";
+  b.setAttribute("aria-pressed", ver);
 });
 
 $("#form-sgdb").addEventListener("submit", async e => {
@@ -694,14 +859,14 @@ $("#form-sgdb").addEventListener("submit", async e => {
     aviso("Chave salva. Buscando capas para os jogos...");
     await carregarAjustes();
     capasAutomaticas();
-  } catch (err) { aviso(err.message); }
+  } catch (err) { avisoErro(err.message); }
 });
 
 $("#sgdb-todos").addEventListener("click", capasAutomaticas);
 
 $("#sgdb-remover").addEventListener("click", async () => {
   try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
-  catch (err) { aviso(err.message); }
+  catch (err) { avisoErro(err.message); }
 });
 
 // ------------------------------------------------------------ inicio
@@ -712,7 +877,7 @@ if (pinUrl) {
   history.replaceState(null, "", "/");
   entrar(pinUrl);
 } else {
-  api("/api/biblioteca").then(() => { $("#app").hidden = false; carregar(); }).catch(() => {});
+  api("/api/biblioteca").then(abrirApp).catch(() => {});
 }
 </script>
 </body>

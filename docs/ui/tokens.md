@@ -44,7 +44,8 @@ O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativ
 | `COR_FUNDO` | `background` | `ZINC_950` | `BRANCO` | fundo da tela |
 | `COR_SUPERFICIE` | `card` | `ZINC_925` | `BRANCO` | miolo das pílulas de contorno |
 | `COR_BORDA` | `border` | `ZINC_800` | `ZINC_200` | contorno de 2 px das pílulas; pontos da grade do fundo |
-| `COR_DESTAQUE` | `accent` | `ZINC_800` | `ZINC_100` | item selecionado em lista (Ajustes) |
+| `COR_DESTAQUE` | `accent` | `ZINC_800` | `ZINC_100` | miolo da faixa do item selecionado em lista (Ajustes, Opções, confirmações) |
+| `COR_FOCO` | `ring` | `ZINC_400` | `ZINC_500` | contorno de 2 px da faixa do item selecionado (`faixa_foco`) |
 | `COR_TEXTO` | `foreground` | `ZINC_50` | `ZINC_950` | texto das pílulas de contorno, Ajustes |
 | `COR_TEXTO_SECUNDARIO` | `muted-foreground` | `ZINC_400` | `ZINC_500` | ícones, valor não selecionado |
 | `COR_TEXTO_DESABILITADO` | `input` | `ZINC_700` | `ZINC_300` | dicas L1/R1 (decorativo) |
@@ -61,6 +62,16 @@ O código usa só os semânticos (`COR_FUNDO`...), que resolvem para o tema ativ
 | secundário sobre fundo | 7,8:1 | 4,8:1 |
 | texto sobre destaque | 14,3:1 | 18,1:1 |
 | letra da ação sobre a ação | 17,0:1 | 17,0:1 |
+
+**Indicador de foco** (WCAG 1.4.11, componentes não textuais pedem 3:1). A faixa do item selecionado sozinha não chegava lá: `ZINC_100` sobre branco dá **1,1:1** e `ZINC_800` sobre `ZINC_950`, **1,3:1** (no claro ela quase sumia). Por isso a faixa ganhou um contorno de 2 px em `COR_FOCO`, desenhado por `faixa_foco()` em toda lista:
+
+| Par | Escuro | Claro |
+|---|---|---|
+| contorno (`COR_FOCO`) sobre fundo | 7,8:1 | 4,8:1 |
+| contorno sobre o miolo da faixa | 5,8:1 | 4,4:1 |
+| miolo da faixa sobre fundo (sem contorno, antes) | 1,3:1 | 1,1:1 |
+
+O contorno usa o mesmo tom do texto secundário: já passa de 4,5:1 nos dois temas e não compete com o texto do item. Valores calculados com a fórmula de luminância relativa da WCAG 2.x.
 
 `card` e `background` quase não se distinguem no escuro e são iguais no claro: as pílulas dependem do contorno, como os cards do shadcn.
 
@@ -90,6 +101,8 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 | `battery-full` / `-medium` / `-low` | pílula da bateria, ≥70% / ≥30% / abaixo | `COR_TEXTO_SECUNDARIO` |
 | `battery-warning` | pílula da bateria, abaixo de 10% (`BATERIA_ALERTA`) | `COR_PERIGO`, com o número ao lado |
 | `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
+| `gamepad-2` | Ajustes › Controles | `COR_TEXTO` |
+| `info` | Ajustes › Sobre | `COR_TEXTO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 

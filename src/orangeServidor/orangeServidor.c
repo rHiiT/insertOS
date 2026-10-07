@@ -11,7 +11,9 @@
 // um cookie de sessao que vale ate o servidor parar.
 //
 // O estado vai para o arquivo --status (chave=valor por linha), que o
-// launcher le para mostrar o PIN e o que o celular fez.
+// launcher le para mostrar o PIN e o que o celular fez: pin, celulares,
+// seq, evento, enviando (arquivo chegando agora; vazio sem envio) e os
+// contadores da sessao jogos, capas, saves e apagados.
 //
 // Uso: orangeServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--wifi <wpa_supplicant.conf>]
@@ -40,6 +42,7 @@
 #define TENTATIVAS_PIN 5         // erros antes de trocar o PIN
 #define MAX_ENVIO_ARQS 64        // arquivos por envio
 #define MAX_SAVE_BYTES (1 << 20) // saves de GB/GBA tem ate 128 KiB; 1 MiB de folga
+#define MAX_ENVIOS 8             // envios ao mesmo tempo (o CivetWeb roda 4 threads)
 
 static struct {
     const char *roms, *web, *fonte, *estado, *recentes, *wifi, *chave, *status, *ca, *res;
@@ -56,6 +59,18 @@ static char sessoes[MAX_SESSOES][TAM_TOKEN + 1];
 static int num_sessoes;
 static char evento[256];
 static int seq; // muda a cada alteracao na biblioteca: o launcher reescaneia ao fechar
+// Contadores da sessao, para o console mostrar quanto mudou
+static struct {
+    int jogos, capas, saves, apagados;
+} feitos;
+// Envios em andamento: o status mostra o arquivo do mais recente (o launcher
+// pede confirmacao para fechar a tela no meio de um envio)
+static struct {
+    bool ocupado;
+    unsigned long ordem; // quando o arquivo atual comecou; o maior aparece no status
+    char nome[MAX_NOME];
+} envios[MAX_ENVIOS];
+static unsigned long ordem_envio;
 static jogo_t jogos[MAX_JOGOS];
 static int num_jogos;
 static volatile sig_atomic_t parar;
@@ -92,7 +107,17 @@ static void escrever_status(void)
     FILE *f = fopen(tmp, "w");
     if (!f)
         return;
-    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\n", pin, num_sessoes, seq, evento);
+    const char *enviando = "";
+    unsigned long ordem = 0;
+    for (int i = 0; i < MAX_ENVIOS; i++)
+        if (envios[i].ocupado && envios[i].nome[0] && envios[i].ordem >= ordem) {
+            enviando = envios[i].nome;
+            ordem = envios[i].ordem;
+        }
+    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\nenviando=%s\n", pin, num_sessoes, seq, evento,
+            enviando);
+    fprintf(f, "jogos=%d\ncapas=%d\nsaves=%d\napagados=%d\n", feitos.jogos, feitos.capas, feitos.saves,
+            feitos.apagados);
     fclose(f);
     rename(tmp, cfg.status);
 }
@@ -358,6 +383,7 @@ static int api_apagar(struct mg_connection *conn)
     apagar_arquivos_do_jogo(jogos[i].caminho, strcmp(saves, "1") == 0, cfg.recentes);
     reescanear();
     salvar_capas(cfg.capas, jogos, num_jogos); // tira a escolha de capa do jogo apagado
+    feitos.apagados++;
     registrar_evento(true, "Apagado: %s", nome);
     pthread_mutex_unlock(&trava);
     return ok(conn);
@@ -384,6 +410,7 @@ static int api_capa(struct mg_connection *conn)
     }
     jogos[i].capa = c;
     salvar_capas(cfg.capas, jogos, num_jogos);
+    feitos.capas++;
     registrar_evento(true, "Capa: %s", jogos[i].nome);
     pthread_mutex_unlock(&trava);
     return ok(conn);
@@ -437,6 +464,7 @@ static int api_imagem_remover(struct mg_connection *conn)
         jogos[i].capa = CAPA_AUTO;
         salvar_capas(cfg.capas, jogos, num_jogos);
     }
+    feitos.capas++;
     registrar_evento(true, "Imagem removida: %s", jogos[i].nome);
     pthread_mutex_unlock(&trava);
     return ok(conn);
@@ -477,6 +505,7 @@ typedef struct {
     char nome[MAX_ENVIO_ARQS][MAX_NOME];
     const char *falha[MAX_ENVIO_ARQS];
     int n, recebidos;
+    int vaga; // posicao em `envios` (-1: sem vaga, nao aparece no status)
 } envio_t;
 
 static bool nome_seguro(const char *nome)
@@ -604,6 +633,18 @@ static int envio_campo(const char *key, const char *filename, char *path, size_t
     int k = e->n++;
     snprintf(e->nome[k], sizeof(e->nome[k]), "%s", filename);
     e->falha[k] = NULL;
+    // Status: este arquivo esta chegando (mesmo recusado, os bytes dele ainda
+    // vem pela conexao)
+    if (e->vaga >= 0) {
+        pthread_mutex_lock(&trava);
+        envios[e->vaga].ordem = ++ordem_envio;
+        snprintf(envios[e->vaga].nome, sizeof(envios[e->vaga].nome), "%s", filename);
+        for (char *c = envios[e->vaga].nome; *c; c++)
+            if (*c == '\n' || *c == '\r')
+                *c = ' ';
+        escrever_status();
+        pthread_mutex_unlock(&trava);
+    }
 
     if (e->tipo == ENVIO_JOGOS) {
         int s = sistema_por_extensao(filename);
@@ -728,6 +769,17 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
             return erro(conn, 404, "Jogo não encontrado.");
         }
     }
+    // Vaga no status de envios; o nome entra em envio_campo
+    pthread_mutex_lock(&trava);
+    e->vaga = -1;
+    for (int v = 0; v < MAX_ENVIOS && e->vaga < 0; v++)
+        if (!envios[v].ocupado) {
+            envios[v].ocupado = true;
+            envios[v].nome[0] = '\0';
+            e->vaga = v;
+        }
+    pthread_mutex_unlock(&trava);
+
     // Sem a trava: uma ROM de GBA leva dezenas de segundos para chegar
     struct mg_form_data_handler fdh = {envio_campo, envio_valor, envio_guardado, e};
     mg_handle_form_request(conn, &fdh);
@@ -739,7 +791,11 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
     }
 
     pthread_mutex_lock(&trava);
+    // Fim do envio (completo, recusado ou conexao caida): sai do status
+    if (e->vaga >= 0)
+        envios[e->vaga].ocupado = false;
     if (e->recebidos > 0 && tipo == ENVIO_JOGOS) {
+        feitos.jogos += e->recebidos;
         if (e->recebidos == 1) {
             for (int k = 0; k < e->n; k++)
                 if (!e->falha[k])
@@ -755,6 +811,7 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
             jogos[i].capa = CAPA_CARTAO; // quem mandou a imagem quer ve-la no cartucho
             salvar_capas(cfg.capas, jogos, num_jogos);
         }
+        feitos.capas++;
         registrar_evento(true, "Capa: %s", e->alvo.nome);
     }
     else if (e->recebidos > 0) {
@@ -772,8 +829,11 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
             remove(bak); // a copia de estado antiga nao combina com o save anterior novo
         snprintf(estado, sizeof(estado), "%s/states/%s/%sstate.auto.png", pasta_saves(), e->core, prefixo);
         remove(estado);
+        feitos.saves++;
         registrar_evento(true, "Save: %s", e->alvo.nome);
     }
+    else if (e->vaga >= 0)
+        escrever_status(); // nada recebido: so tira o `enviando`
     pthread_mutex_unlock(&trava);
     int r = responder_envio(conn, e);
     free(e);
@@ -836,8 +896,10 @@ static int api_save_restaurar(struct mg_connection *conn)
     int i = jogo_por_id(id), restaurados = 0;
     if (i >= 0)
         listar_saves(jogos[i].caminho, restaurar_um, &restaurados);
-    if (restaurados > 0)
+    if (restaurados > 0) {
+        feitos.saves++;
         registrar_evento(true, "Save restaurado: %s", jogos[i].nome);
+    }
     pthread_mutex_unlock(&trava);
     return restaurados > 0 ? ok(conn) : erro(conn, 404, "Não há cópia anterior deste save.");
 }

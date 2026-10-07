@@ -21,6 +21,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -120,6 +121,16 @@ static bool label_claro(Uint32 rgb)
 static double ease_out(double t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
 static double ease_in(double t) { return t * t * t; }
 static double ease_in_out(double t) { return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2; }
+
+// Conteudo de um arquivo pequeno (status, versao); "" se nao abrir.
+static void ler_arquivo(const char *arquivo, char *saida, size_t n)
+{
+    FILE *f = fopen(arquivo, "r");
+    size_t k = f ? fread(saida, 1, n - 1, f) : 0;
+    saida[k] = '\0';
+    if (f)
+        fclose(f);
+}
 
 // ------------------------------------------------------------------- texto
 
@@ -639,6 +650,8 @@ typedef enum {
     IC_WIFI,
     IC_CONECTADO,
     IC_BORDAS,
+    IC_CONTROLE,
+    IC_SOBRE,
     NUM_ICONES
 } icone_t;
 
@@ -654,6 +667,8 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/wifi-24.png",
     "icones/circle-check-24.png",
     "icones/frame-24.png",
+    "icones/gamepad-2-24.png",
+    "icones/info-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -760,6 +775,15 @@ static void pilula(int x, int y, int w, int h, Uint32 cheia)
     }
     retangulo_cortado(x, y, w, h, COR_BORDA);
     retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_SUPERFICIE);
+}
+
+// Faixa do item selecionado em lista: miolo COR_DESTAQUE com contorno COR_FOCO.
+// So o miolo dava 1,1:1 (claro) e 1,3:1 (escuro) contra o fundo; o contorno
+// garante os 3:1 de indicador de foco (WCAG 1.4.11) nos dois temas.
+static void faixa_foco(int x, int y, int w, int h)
+{
+    retangulo_cortado(x, y, w, h, COR_FOCO);
+    retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_DESTAQUE);
 }
 
 // Circulo de pixel (sem suavizacao) de diametro BOTAO_TAM, linha a linha.
@@ -876,7 +900,8 @@ static void hora_atual(char *saida, size_t n)
 }
 
 // Topo: relogio | centro (sistema com L/R, ou titulo da tela) | bateria.
-static void desenhar_topo(const char *centro, bool com_gatilhos)
+// `posicao` ("3/12", so na biblioteca) vai na pilula do sistema, entre os gatilhos.
+static void desenhar_topo(const char *centro, const char *posicao)
 {
     char hora[8];
     hora_atual(hora, sizeof(hora));
@@ -884,9 +909,12 @@ static void desenhar_topo(const char *centro, bool com_gatilhos)
     chip(MARGEM, TOPO_CY, ANCORA_ESQ, 0, relogio, 1);
 
     if (centro) {
-        item_t sis[] = {{IT_GATILHO, "L", 0, 0}, {IT_TEXTO, centro, 0, 0}, {IT_GATILHO, "R", 0, 0}};
-        if (com_gatilhos)
-            chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 3);
+        item_t sis[] = {{IT_GATILHO, "L", 0, 0},
+                        {IT_TEXTO, centro, 0, 0},
+                        {IT_TEXTO, posicao, 0, COR_TEXTO_SECUNDARIO},
+                        {IT_GATILHO, "R", 0, 0}};
+        if (posicao)
+            chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 4);
         else
             chip(320, TOPO_CY, ANCORA_CENTRO, 0, &sis[1], 1);
     }
@@ -962,7 +990,7 @@ static void desenhar_nome(int s, int dx)
 static void desenhar_vazio(void)
 {
     desenhar_fundo();
-    desenhar_topo(NULL, false);
+    desenhar_topo(NULL, NULL);
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
     texto(fonte_body, "Nenhum jogo no cartão.", COR_TEXTO, 320, 230, true);
     texto(fonte_body, "Envie pelo celular ou copie", COR_TEXTO_SECUNDARIO, 320, 270, true);
@@ -970,40 +998,224 @@ static void desenhar_vazio(void)
     desenhar_acoes("X", "Ajustes", 0, "A", "Conectar celular");
 }
 
-// Ajustes: lista de itens. O tema troca na hora; Conectar celular abre a tela.
+// Ajustes: lista de itens. Tema e bordas trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_BORDAS,
                AJ_CONECTAR,
+               AJ_CONTROLES,
+               AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular"};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular", "Controles", "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
+
+// O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
+// jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
+static const char *ajuste_ajuda(ajuste_t i)
+{
+    switch (i) {
+    case AJ_TEMA:
+        return "Cores da interface: escuro ou claro.";
+    case AJ_BORDAS:
+        return bordas_desfoque ? "Preenche as laterais do jogo com as cores da capa."
+                               : "Deixa as laterais do jogo pretas.";
+    case AJ_CONECTAR:
+        return "Envie jogos e capas pelo celular, via Wi-Fi.";
+    case AJ_CONTROLES:
+        return "Botões e atalhos do console.";
+    default:
+        return "Versão do sistema e espaço livre no cartão.";
+    }
+}
 
 static void desenhar_ajustes(int selecionado)
 {
     desenhar_fundo();
-    desenhar_topo("Ajustes", false);
+    desenhar_topo("Ajustes", NULL);
 
+    int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_AJUSTES; i++) {
-        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
         if (i == selecionado)
-            retangulo_cortado(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA, COR_DESTAQUE);
-        int x = MARGEM + PILULA_PADDING;
-        icone_t ic = i == AJ_CONECTAR ? IC_CELULAR : i == AJ_BORDAS     ? IC_BORDAS
-                                                 : tema == &TEMA_ESCURO ? IC_LUA
-                                                                        : IC_SOL;
+            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
+        int x = MARGEM + PILULA_PADDING, x_rotulo = x + 24 + ESPACO_2;
+        icone_t ic = i == AJ_TEMA && tema != &TEMA_ESCURO ? IC_SOL : AJUSTES_ICONE[i];
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
-        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x + 24 + ESPACO_2, cy, false);
+        texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x_rotulo, cy, false);
         char valor[64];
-        if (i == AJ_CONECTAR)
-            snprintf(valor, sizeof(valor), ">");
-        else if (i == AJ_BORDAS)
+        if (i == AJ_BORDAS)
             snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
-        else
+        else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else
+            snprintf(valor, sizeof(valor), ">"); // abre uma tela
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+        y += AJUSTES_LINHA + ESPACO_2;
+
+        // Ajuda sob o item selecionado, alinhada ao rotulo; empurra os de baixo
+        if (i == selecionado) {
+            char linhas[2][MAX_NOME];
+            int n = quebrar(fonte_body, ajuste_ajuda(i), 640 - MARGEM - PILULA_PADDING - x_rotulo, linhas, 2);
+            for (int k = 0; k < n; k++)
+                texto(fonte_body, linhas[k], COR_TEXTO_SECUNDARIO, x_rotulo, y + k * AJUDA_LINHA + AJUDA_LINHA / 2 - ESPACO_1,
+                      false);
+            y += n * AJUDA_LINHA + ESPACO_2;
+        }
     }
-    desenhar_acoes("A", selecionado == AJ_CONECTAR ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_BORDAS;
+    desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
+}
+
+// ------------------------------------------------------------- controles
+//
+// Tabela de atalhos (docs/ux/atalhos.md): o que nada na interface ensina,
+// como L2/R2, MENU + A e os atalhos do sistema. Cada linha tem as teclas
+// numa string: "(A)" e botao redondo, "+" liga uma combinacao e o resto e
+// tecla com nome (L1, MENU, POWER).
+
+typedef struct {
+    const char *teclas, *acao; // teclas NULL: titulo de secao
+} atalho_t;
+
+static const atalho_t ATALHOS_BIBLIOTECA[] = {
+    {NULL, "Na biblioteca"},
+    {"L1 R1", "Sistema"},
+    {"L2 R2", "Letra"},
+    {"(A)", "Jogar"},
+    {"(X)", "Ajustes"},
+    {"(Y)", "Opções"},
+    {"MENU + (A)", "RetroArch"},
+};
+static const atalho_t ATALHOS_SISTEMA[] = {
+    {NULL, "Sistema"},
+    {"MENU + ↑↓", "Brilho"},
+    {"MENU + R1", "Screenshot"},
+    {"VOL±", "Volume"},
+    {"POWER", "Toque: suspende"},
+    {"POWER", "Segure: desliga"},
+    {NULL, "No jogo"},
+    {"MENU", "Salva e volta"},
+};
+
+// Desenha (ou so mede, com `desenhar` falso) as teclas de um atalho a partir de `x`.
+static int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
+{
+    char copia[32];
+    snprintf(copia, sizeof(copia), "%s", teclas);
+    int x0 = x;
+    for (char *p = strtok(copia, " "); p; p = strtok(NULL, " ")) {
+        int w;
+        if (p[0] == '(') { // botao redondo: "(A)"
+            char letra[2] = {p[1], '\0'};
+            w = BOTAO_TAM;
+            if (desenhar)
+                botao_redondo(x, cy, letra, COR_ACAO, COR_ACAO_TEXTO);
+        }
+        else if (strcmp(p, "+") == 0) {
+            w = largura_texto(fonte_body, p);
+            if (desenhar)
+                texto(fonte_body, p, COR_TEXTO_SECUNDARIO, x, cy, false);
+        }
+        else {
+            w = largura_texto(fonte_body, p) + 2 * TECLA_FOLGA;
+            if (w < BOTAO_TAM)
+                w = BOTAO_TAM;
+            if (desenhar) {
+                retangulo_cortado(x, cy - BOTAO_TAM / 2, w, BOTAO_TAM, COR_ACAO);
+                texto(fonte_body, p, COR_ACAO_TEXTO, x + w / 2, cy, true);
+            }
+        }
+        x += w + ESPACO_1;
+    }
+    return x - x0 - ESPACO_1;
+}
+
+// Uma coluna da tabela: titulos em cor secundaria, acoes alinhadas depois
+// da maior fileira de teclas da coluna.
+static void coluna_atalhos(const atalho_t *at, int n, int x)
+{
+    int x_acao = 0;
+    for (int i = 0; i < n; i++)
+        if (at[i].teclas && teclas_atalho(at[i].teclas, 0, 0, false) > x_acao)
+            x_acao = teclas_atalho(at[i].teclas, 0, 0, false);
+    x_acao += x + ESPACO_2;
+    int cy = CONTROLES_TOPO + CONTROLES_LINHA / 2;
+    for (int i = 0; i < n; i++, cy += CONTROLES_LINHA) {
+        if (!at[i].teclas) {
+            if (i > 0)
+                cy += ESPACO_2; // respiro antes de uma secao nova
+            texto(fonte_body, at[i].acao, COR_TEXTO_SECUNDARIO, x, cy, false);
+            continue;
+        }
+        teclas_atalho(at[i].teclas, x, cy, true);
+        texto(fonte_body, at[i].acao, COR_TEXTO, x_acao, cy, false);
+    }
+}
+
+static void desenhar_controles(void)
+{
+    desenhar_fundo();
+    desenhar_topo("Controles", NULL);
+    coluna_atalhos(ATALHOS_BIBLIOTECA, sizeof(ATALHOS_BIBLIOTECA) / sizeof(ATALHOS_BIBLIOTECA[0]), CONTROLES_COL1_X);
+    coluna_atalhos(ATALHOS_SISTEMA, sizeof(ATALHOS_SISTEMA) / sizeof(ATALHOS_SISTEMA[0]), CONTROLES_COL2_X);
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+}
+
+// ----------------------------------------------------------------- sobre
+
+#define ARQ_VERSAO "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
+
+static char sobre_versao[32], sobre_espaco[64];
+
+// "12,3 GB" (decimal, como na etiqueta do cartao) ou "850 MB".
+static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
+{
+    if (bytes >= 1000000000ULL) {
+        unsigned long long dec = (bytes + 50000000ULL) / 100000000ULL; // decimos de GB
+        snprintf(saida, n, "%llu,%llu GB", dec / 10, dec % 10);
+    }
+    else
+        snprintf(saida, n, "%llu MB", (bytes + 500000ULL) / 1000000ULL);
+}
+
+// Le versao e espaco livre ao abrir a tela (nao a cada quadro). Versao:
+// ORANGE_VERSAO (simulador), o version.txt do cartao ou "dev".
+static void sobre_ler(const char *roms)
+{
+    const char *env = getenv("ORANGE_VERSAO");
+    sobre_versao[0] = '\0';
+    if (env)
+        snprintf(sobre_versao, sizeof(sobre_versao), "%s", env);
+    else
+        ler_arquivo(ARQ_VERSAO, sobre_versao, sizeof(sobre_versao));
+    sobre_versao[strcspn(sobre_versao, "\r\n")] = '\0';
+    if (!sobre_versao[0])
+        snprintf(sobre_versao, sizeof(sobre_versao), "dev");
+
+    struct statvfs fs;
+    if (statvfs(roms, &fs) == 0) {
+        char livre[24], total[24];
+        formatar_tamanho((unsigned long long)fs.f_bavail * fs.f_frsize, livre, sizeof(livre));
+        formatar_tamanho((unsigned long long)fs.f_blocks * fs.f_frsize, total, sizeof(total));
+        snprintf(sobre_espaco, sizeof(sobre_espaco), "%s de %s", livre, total);
+    }
+    else
+        snprintf(sobre_espaco, sizeof(sobre_espaco), "indisponível");
+}
+
+static void desenhar_sobre(void)
+{
+    desenhar_fundo();
+    desenhar_topo("Sobre", NULL);
+    const char *rotulos[] = {"Versão", "Espaço livre"};
+    const char *valores[] = {sobre_versao, sobre_espaco};
+    for (int i = 0; i < 2; i++) {
+        int cy = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2) + AJUSTES_LINHA / 2;
+        texto(fonte_body, rotulos[i], COR_TEXTO_SECUNDARIO, MARGEM + PILULA_PADDING, cy, false);
+        texto(fonte_body, valores[i], COR_TEXTO, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valores[i]),
+              cy, false);
+    }
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
 static void apresentar(void)
@@ -1088,23 +1300,32 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 {
     jogo_t *j = &jogos[pilha[s][foco_pilha[s]]];
     desenhar_fundo();
-    desenhar_topo("Opções", false);
+    desenhar_topo("Opções", NULL);
 
     SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC,
                        CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
     blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
-    char nome[1][MAX_NOME];
-    quebrar(fonte_body, j->nome, OPCOES_LISTA_X - MARGEM - 2 * PILULA_PADDING, nome, 1);
-    item_t rotulo[] = {{IT_TEXTO, nome[0], 0, 0}};
-    chip(OPCOES_CARTUCHO_CX, NOME_CY, ANCORA_CENTRO, 0, rotulo, 1);
+    // Nome em ate 2 linhas: a pilula cresce para baixo, o topo fica onde a
+    // pilula de uma linha comeca. Centrada no cartucho, ela nao passa da margem.
+    char nome[2][MAX_NOME];
+    int n = quebrar(fonte_body, j->nome, 2 * (OPCOES_CARTUCHO_CX - MARGEM - PILULA_PADDING), nome, 2);
+    int w = 0;
+    for (int i = 0; i < n; i++)
+        if (largura_texto(fonte_body, nome[i]) > w)
+            w = largura_texto(fonte_body, nome[i]);
+    w += 2 * PILULA_PADDING;
+    int topo = NOME_CY - PILULA_ALTURA / 2;
+    pilula(OPCOES_CARTUCHO_CX - w / 2, topo, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
+    for (int i = 0; i < n; i++)
+        texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 
     const char *rotulos[NUM_OPCOES] = {"Capa", "Apagar jogo"};
     for (int i = 0; i < NUM_OPCOES; i++) {
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
         if (i == (int)sel)
-            retangulo_cortado(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA, COR_DESTAQUE);
+            faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA);
         Uint32 cor = i == OP_APAGAR ? COR_PERIGO : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
         if (i == OP_CAPA) {
@@ -1114,10 +1335,11 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
                   640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
         }
     }
+    // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
     else
-        desenhar_acoes("A", "Salvar", COR_ACAO, "B", "Voltar");
+        desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
 
 // Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
@@ -1126,7 +1348,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 {
     desenhar_fundo();
-    desenhar_topo("Apagar", false);
+    desenhar_topo("Apagar", NULL);
     int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
     pilula(x, y, w, h, 0);
     texto(fonte_body, "Apagar este jogo?", COR_TEXTO, 320, y + 36, true);
@@ -1134,7 +1356,7 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
     quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
     texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
     int ly = y + 104;
-    retangulo_cortado(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA, COR_DESTAQUE);
+    faixa_foco(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA);
     texto(fonte_body, "Saves também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
     const char *valor = com_saves ? "< Sim >" : "< Não >";
     texto(fonte_body, valor, COR_TEXTO, x + w - 2 * PILULA_PADDING - largura_texto(fonte_body, valor),
@@ -1146,8 +1368,9 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 // ------------------------------------------------- conectar celular
 //
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
-// o orange_conectar.sh (rede: etapa, modo, rede, senha, url) e o
-// orangeServidor que ele sobe (pin, celulares, seq, evento). O launcher le os
+// o orange_conectar.sh (rede: etapa, modo, fase, rede, espera, aviso, senha,
+// url) e o orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
+// jogos, capas, saves, apagados). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
 
@@ -1158,16 +1381,9 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
-static char conectar_rede[512], conectar_servidor[512]; // ultima leitura de cada arquivo
-
-static void ler_arquivo(const char *arquivo, char *saida, size_t n)
-{
-    FILE *f = fopen(arquivo, "r");
-    size_t k = f ? fread(saida, 1, n - 1, f) : 0;
-    saida[k] = '\0';
-    if (f)
-        fclose(f);
-}
+static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
+// Quando a tela viu a busca pela rede de casa comecar (contagem regressiva); 0: ainda nao
+static Uint32 conectar_casa_desde;
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 static void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1204,6 +1420,7 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_REDE);
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
+    conectar_casa_desde = 0;
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -1295,10 +1512,90 @@ static void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, 
     texto(f, linha, cor, x, y, centralizado);
 }
 
+// Texto com reticencias andando (a tela nao parece travada); a posicao vem
+// do texto completo, para ele nao pular a cada ponto.
+static void texto_andando(const char *s, Uint32 cor, int cy)
+{
+    char msg[160], cheio[160];
+    snprintf(cheio, sizeof(cheio), "%s...", s);
+    snprintf(msg, sizeof(msg), "%s%.*s", s, (int)(SDL_GetTicks() / 400 % 4), "...");
+    int w = largura_texto(fonte_body, cheio);
+    if (w > 640 - 2 * MARGEM)
+        w = 640 - 2 * MARGEM;
+    texto_cortado(fonte_body, msg, cor, 320 - w / 2, cy, 640 - 2 * MARGEM, false);
+}
+
+// Enquanto a rede sobe. Com a rede de casa salva o script pode passar ate
+// `espera` s procurando por ela e depois cair para o hotspot: a tela diz o
+// que esta acontecendo, quanto falta e por que trocou de rede.
+static void desenhar_espera_rede(const char *modo, const char *fase, const char *rede, const char *espera,
+                                 const char *aviso)
+{
+    desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
+    char linha[160];
+    if (strcmp(fase, "casa") == 0) {
+        if (!conectar_casa_desde)
+            conectar_casa_desde = SDL_GetTicks() | 1;
+        int resta = atoi(espera) - (int)((SDL_GetTicks() - conectar_casa_desde) / 1000);
+        snprintf(linha, sizeof(linha), "Procurando %s", rede[0] ? rede : "a rede de casa");
+        texto_andando(linha, COR_TEXTO, 230);
+        if (atoi(espera) > 0) {
+            snprintf(linha, sizeof(linha), "Esperando até %d s. Se não responder,", resta > 1 ? resta : 1);
+            texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, 270, true);
+            texto(fonte_body, "o console cria a própria rede.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+        }
+    }
+    else if (strcmp(modo, "hotspot") == 0) {
+        int cy = 230;
+        if (aviso[0]) { // a rede de casa nao respondeu
+            snprintf(linha, sizeof(linha), "%s:", aviso);
+            texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, cy, 640 - 2 * MARGEM, true);
+            cy += 32;
+        }
+        texto_andando(aviso[0] ? "criando a rede do console" : "Criando a rede do console", COR_TEXTO, cy);
+    }
+    else
+        texto_andando("Ligando o Wi-Fi", COR_TEXTO, 230);
+    desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+}
+
+// "2 jogos recebidos · 1 capa": o que o celular mudou na sessao, sem zeros.
+// Se nao cabe numa linha, vai a forma curta ("2 jogos · 1 capa · 1 apagado").
+static void resumo_sessao(char *saida, size_t n)
+{
+    static const struct {
+        const char *chave, *um, *varios, *um_curto, *varios_curto;
+    } ITENS[] = {
+        {"jogos", "jogo recebido", "jogos recebidos", "jogo", "jogos"},
+        {"capas", "capa", "capas", "capa", "capas"},
+        {"saves", "save", "saves", "save", "saves"},
+        {"apagados", "jogo apagado", "jogos apagados", "apagado", "apagados"},
+    };
+    for (int curto = 0; curto < 2; curto++) {
+        size_t k = 0;
+        saida[0] = '\0';
+        for (size_t i = 0; i < sizeof(ITENS) / sizeof(ITENS[0]) && k < n; i++) {
+            char v[16];
+            valor_kv(conectar_servidor, ITENS[i].chave, v, sizeof(v));
+            int q = atoi(v);
+            const char *rotulo = curto ? (q == 1 ? ITENS[i].um_curto : ITENS[i].varios_curto)
+                                       : (q == 1 ? ITENS[i].um : ITENS[i].varios);
+            if (q > 0)
+                k += snprintf(saida + k, n - k, "%s%d %s", k ? " · " : "", q, rotulo);
+        }
+        if (largura_texto(fonte_body, saida) <= 640 - 2 * MARGEM)
+            return;
+    }
+}
+
 static void desenhar_conectar(void)
 {
-    char etapa[16], modo[16], rede[64], senha[64], url[96], erro[128], pin[8], celulares[8], evento[256];
+    char etapa[16], modo[16], fase[16], rede[64], espera[8], aviso[128], senha[64], url[96], erro[128], pin[8],
+        celulares[8], evento[256];
     valor_kv(conectar_rede, "etapa", etapa, sizeof(etapa));
+    valor_kv(conectar_rede, "fase", fase, sizeof(fase));
+    valor_kv(conectar_rede, "espera", espera, sizeof(espera));
+    valor_kv(conectar_rede, "aviso", aviso, sizeof(aviso));
     valor_kv(conectar_rede, "modo", modo, sizeof(modo));
     valor_kv(conectar_rede, "rede", rede, sizeof(rede));
     valor_kv(conectar_rede, "senha", senha, sizeof(senha));
@@ -1309,7 +1606,7 @@ static void desenhar_conectar(void)
     valor_kv(conectar_servidor, "evento", evento, sizeof(evento));
 
     desenhar_fundo();
-    desenhar_topo("Conectar celular", false);
+    desenhar_topo("Conectar celular", NULL);
 
     if (strcmp(etapa, "erro") == 0) {
         desenhar_icone(IC_WIFI, 320, 170, COR_PERIGO);
@@ -1319,15 +1616,7 @@ static void desenhar_conectar(void)
         return;
     }
     if (strcmp(etapa, "pronto") != 0 || !pin[0]) {
-        // reticencias andando: a tela nao parece travada enquanto a rede sobe
-        char msg[64];
-        int pontos = SDL_GetTicks() / 400 % 4;
-        snprintf(msg, sizeof(msg), "%s%.*s", strcmp(modo, "hotspot") == 0 ? "Criando a rede do console" : "Ligando o Wi-Fi",
-                 pontos, "...");
-        desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
-        int w = largura_texto(fonte_body, strcmp(modo, "hotspot") == 0 ? "Criando a rede do console..." : "Ligando o Wi-Fi...");
-        texto(fonte_body, msg, COR_TEXTO, 320 - w / 2, 230, false);
-        desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+        desenhar_espera_rede(modo, fase, rede, espera, aviso);
         return;
     }
 
@@ -1365,19 +1654,48 @@ static void desenhar_conectar(void)
         texto(fonte_display, pin, COR_TEXTO, x, y + 188, false);
     }
 
-    // Retorno do que o celular fez; antes da primeira conexao, a dica
+    // Retorno do que o celular fez (ultimo evento e, embaixo, o acumulado da
+    // sessao); antes da primeira conexao, o motivo do hotspot ou a dica
+    char resumo[160];
+    resumo_sessao(resumo, sizeof(resumo));
     if (atoi(celulares) > 0 && evento[0]) {
+        int cy = resumo[0] ? CONECTAR_EVENTO_ALTO : CONECTAR_EVENTO_CY;
         int w = largura_texto(fonte_body, evento);
         if (w > 640 - 2 * MARGEM - 24 - ESPACO_2)
             w = 640 - 2 * MARGEM - 24 - ESPACO_2;
         int x = 320 - (w + 24 + ESPACO_2) / 2;
-        desenhar_icone(IC_CONECTADO, x + 12, CONECTAR_EVENTO_CY, COR_SUCESSO);
-        texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, CONECTAR_EVENTO_CY, w, false);
+        desenhar_icone(IC_CONECTADO, x + 12, cy, COR_SUCESSO);
+        texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, cy, w, false);
+        if (resumo[0])
+            texto_cortado(fonte_body, resumo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_RESUMO_CY, 640 - 2 * MARGEM, true);
+    }
+    else if (aviso[0] && strcmp(modo, "hotspot") == 0) {
+        char motivo[160];
+        snprintf(motivo, sizeof(motivo), "%s.", aviso);
+        texto_cortado(fonte_body, motivo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY, 640 - 2 * MARGEM, true);
     }
     else
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
               true);
     desenhar_acoes("B", "Fechar", 0, NULL, NULL);
+}
+
+// Nome do arquivo que o celular esta enviando agora; "" se nenhum.
+static void conectar_enviando(char *saida, size_t n) { valor_kv(conectar_servidor, "enviando", saida, n); }
+
+// Fechar no meio de um envio derruba o servidor e o arquivo se perde: B
+// pede confirmacao, sozinha na tela como a de apagar.
+static void desenhar_confirmar_fechar(const char *arquivo)
+{
+    desenhar_fundo();
+    desenhar_topo("Conectar celular", NULL);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    pilula(x, y, w, h, 0);
+    texto(fonte_body, "Um envio está em andamento:", COR_TEXTO, 320, y + 36, true);
+    texto_cortado(fonte_body, arquivo, COR_TEXTO_SECUNDARIO, 320, y + 70, w - 2 * PILULA_PADDING, true);
+    texto(fonte_body, "Fechar mesmo?", COR_TEXTO, 320, y + 116, true);
+    texto(fonte_body, "O arquivo não será recebido.", COR_PERIGO, 320, y + h - 22, true);
+    desenhar_acoes("A", "Fechar", COR_PERIGO, "B", "Continuar");
 }
 
 // Le de novo a pasta de ROMs depois do celular mexer nela, mantendo o foco
@@ -1705,13 +2023,16 @@ int main(int argc, char **argv)
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
+    // Controles e Sobre abrem por cima dos Ajustes (AJ_CONTROLES/AJ_SOBRE); B volta. -1: nenhuma.
+    int ajuste_tela = -1;
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
-    // Y abre as Opcoes do jogo em foco; a capa muda ao vivo na previa e so
-    // e gravada no A. Apagar passa por uma confirmacao.
+    // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
+    bool confirmando_fechar = false;
+    // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
+    // muda a previa e e gravada. Apagar passa por uma confirmacao.
     bool em_opcoes = false, confirmando = false, com_saves = false;
     opcao_t opcao_sel = OP_CAPA;
-    capa_t capa_original = CAPA_AUTO;
     SDL_Surface *previa = NULL;
 
     // medicao de desempenho
@@ -1761,10 +2082,27 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (em_conectar) {
-                    if (k == BTN_B) {
+                    // B fecha; com um envio em andamento, so depois de confirmar (A)
+                    char enviando[256];
+                    conectar_enviando(enviando, sizeof(enviando));
+                    bool fechar = false;
+                    if (confirmando_fechar) {
+                        if (k == BTN_A)
+                            fechar = true;
+                        else if (k == BTN_B)
+                            confirmando_fechar = false;
+                    }
+                    else if (k == BTN_B) {
+                        if (enviando[0])
+                            confirmando_fechar = true;
+                        else
+                            fechar = true;
+                    }
+                    if (fechar) {
+                        confirmando_fechar = false;
                         // Desligar a rede leva um instante: a tela avisa antes
                         desenhar_fundo();
-                        desenhar_topo("Conectar celular", false);
+                        desenhar_topo("Conectar celular", NULL);
                         texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
                         apresentar();
                         if (conectar_fechar()) {
@@ -1776,6 +2114,11 @@ int main(int argc, char **argv)
                         }
                         em_conectar = false;
                     }
+                    continue;
+                }
+                if (em_ajustes && ajuste_tela >= 0) {
+                    if (k == BTN_B)
+                        ajuste_tela = -1;
                     continue;
                 }
                 if (em_ajustes) {
@@ -1792,6 +2135,11 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
+                    }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && (ajuste_sel == AJ_CONTROLES || ajuste_sel == AJ_SOBRE)) {
+                        if (ajuste_sel == AJ_SOBRE)
+                            sobre_ler(argv[1]);
+                        ajuste_tela = ajuste_sel;
                     }
                     continue;
                 }
@@ -1814,23 +2162,21 @@ int main(int argc, char **argv)
                             pos = foco_pilha[sistema];
                         }
                     }
-                    else if (k == BTN_B || k == BTN_Y) {
-                        j->capa = capa_original;
+                    else if (k == BTN_B || k == BTN_Y)
                         fechar = true;
-                    }
                     else if (k == BTN_UP && opcao_sel > 0)
                         opcao_sel--;
                     else if (k == BTN_DOWN && opcao_sel < NUM_OPCOES - 1)
                         opcao_sel++;
-                    else if ((k == BTN_LEFT || k == BTN_RIGHT) && opcao_sel == OP_CAPA) {
-                        j->capa = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
-                        SDL_FreeSurface(previa);
-                        previa = montar_previa(sistema, j);
-                    }
-                    else if (k == BTN_A && opcao_sel == OP_CAPA) {
-                        salvar_capas(arq_capas, jogos, num_jogos);
-                        esvaziar_cache();
-                        fechar = true;
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPA) {
+                        capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
+                        if (nova != j->capa) {
+                            j->capa = nova;
+                            salvar_capas(arq_capas, jogos, num_jogos);
+                            esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
+                            SDL_FreeSurface(previa);
+                            previa = montar_previa(sistema, j);
+                        }
                     }
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
@@ -1845,7 +2191,6 @@ int main(int argc, char **argv)
                 }
                 if (k == BTN_Y && anim == ANIM_NENHUMA && !vazio) {
                     jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
-                    capa_original = j->capa;
                     opcao_sel = OP_CAPA;
                     previa = montar_previa(sistema, j);
                     em_opcoes = true;
@@ -1930,7 +2275,20 @@ int main(int argc, char **argv)
 
         if (em_conectar) {
             conectar_atualizar();
-            desenhar_conectar();
+            char enviando[256];
+            conectar_enviando(enviando, sizeof(enviando));
+            if (confirmando_fechar && !enviando[0])
+                confirmando_fechar = false; // o envio terminou: nada mais a perder
+            if (confirmando_fechar)
+                desenhar_confirmar_fechar(enviando);
+            else
+                desenhar_conectar();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
+            desenhar_controles();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_SOBRE) {
+            desenhar_sobre();
         }
         else if (em_ajustes) {
             desenhar_ajustes(ajuste_sel);
@@ -1968,7 +2326,13 @@ int main(int argc, char **argv)
                 desenhar_pilha(sistema, pos, 0, 0);
                 desenhar_nome(sistema, 0);
             }
-            desenhar_topo(SISTEMAS[sistema].rotulo, true);
+            // Posicao no carrossel: o numero tem a largura do total (fonte
+            // monoespacada), entao a pilula nao muda de tamanho ao andar
+            char posicao[16];
+            int total = tam_pilha[sistema];
+            snprintf(posicao, sizeof(posicao), "%*d/%d", snprintf(NULL, 0, "%d", total), foco_pilha[sistema] + 1,
+                     total);
+            desenhar_topo(SISTEMAS[sistema].rotulo, posicao);
             desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
             letra_na_tela = SDL_GetTicks() < letra_ate;
             if (letra_na_tela) {
