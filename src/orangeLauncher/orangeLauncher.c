@@ -885,7 +885,8 @@ static void hora_atual(char *saida, size_t n)
 }
 
 // Topo: relogio | centro (sistema com L/R, ou titulo da tela) | bateria.
-static void desenhar_topo(const char *centro, bool com_gatilhos)
+// `posicao` ("3/12", so na biblioteca) vai na pilula do sistema, entre os gatilhos.
+static void desenhar_topo(const char *centro, const char *posicao)
 {
     char hora[8];
     hora_atual(hora, sizeof(hora));
@@ -893,9 +894,12 @@ static void desenhar_topo(const char *centro, bool com_gatilhos)
     chip(MARGEM, TOPO_CY, ANCORA_ESQ, 0, relogio, 1);
 
     if (centro) {
-        item_t sis[] = {{IT_GATILHO, "L", 0, 0}, {IT_TEXTO, centro, 0, 0}, {IT_GATILHO, "R", 0, 0}};
-        if (com_gatilhos)
-            chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 3);
+        item_t sis[] = {{IT_GATILHO, "L", 0, 0},
+                        {IT_TEXTO, centro, 0, 0},
+                        {IT_TEXTO, posicao, 0, COR_TEXTO_SECUNDARIO},
+                        {IT_GATILHO, "R", 0, 0}};
+        if (posicao)
+            chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 4);
         else
             chip(320, TOPO_CY, ANCORA_CENTRO, 0, &sis[1], 1);
     }
@@ -971,7 +975,7 @@ static void desenhar_nome(int s, int dx)
 static void desenhar_vazio(void)
 {
     desenhar_fundo();
-    desenhar_topo(NULL, false);
+    desenhar_topo(NULL, NULL);
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
     texto(fonte_body, "Nenhum jogo no cartão.", COR_TEXTO, 320, 230, true);
     texto(fonte_body, "Envie pelo celular ou copie", COR_TEXTO_SECUNDARIO, 320, 270, true);
@@ -989,7 +993,7 @@ static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Con
 static void desenhar_ajustes(int selecionado)
 {
     desenhar_fundo();
-    desenhar_topo("Ajustes", false);
+    desenhar_topo("Ajustes", NULL);
 
     for (int i = 0; i < NUM_AJUSTES; i++) {
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
@@ -1097,7 +1101,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 {
     jogo_t *j = &jogos[pilha[s][foco_pilha[s]]];
     desenhar_fundo();
-    desenhar_topo("Opções", false);
+    desenhar_topo("Opções", NULL);
 
     SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC,
                        CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
@@ -1135,7 +1139,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 {
     desenhar_fundo();
-    desenhar_topo("Apagar", false);
+    desenhar_topo("Apagar", NULL);
     int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
     pilula(x, y, w, h, 0);
     texto(fonte_body, "Apagar este jogo?", COR_TEXTO, 320, y + 36, true);
@@ -1318,7 +1322,7 @@ static void desenhar_conectar(void)
     valor_kv(conectar_servidor, "evento", evento, sizeof(evento));
 
     desenhar_fundo();
-    desenhar_topo("Conectar celular", false);
+    desenhar_topo("Conectar celular", NULL);
 
     if (strcmp(etapa, "erro") == 0) {
         desenhar_icone(IC_WIFI, 320, 170, COR_PERIGO);
@@ -1773,7 +1777,7 @@ int main(int argc, char **argv)
                     if (k == BTN_B) {
                         // Desligar a rede leva um instante: a tela avisa antes
                         desenhar_fundo();
-                        desenhar_topo("Conectar celular", false);
+                        desenhar_topo("Conectar celular", NULL);
                         texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
                         apresentar();
                         if (conectar_fechar()) {
@@ -1977,7 +1981,13 @@ int main(int argc, char **argv)
                 desenhar_pilha(sistema, pos, 0, 0);
                 desenhar_nome(sistema, 0);
             }
-            desenhar_topo(SISTEMAS[sistema].rotulo, true);
+            // Posicao no carrossel: o numero tem a largura do total (fonte
+            // monoespacada), entao a pilula nao muda de tamanho ao andar
+            char posicao[16];
+            int total = tam_pilha[sistema];
+            snprintf(posicao, sizeof(posicao), "%*d/%d", snprintf(NULL, 0, "%d", total), foco_pilha[sistema] + 1,
+                     total);
+            desenhar_topo(SISTEMAS[sistema].rotulo, posicao);
             desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
             letra_na_tela = SDL_GetTicks() < letra_ate;
             if (letra_na_tela) {
