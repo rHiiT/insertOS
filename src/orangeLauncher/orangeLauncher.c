@@ -29,7 +29,11 @@
 #define MAX_NOME 128
 #define JANELA_CACHE 7 // foco, 2 vizinhos visiveis e 2 de folga de cada lado
 
-typedef enum { SIS_GB, SIS_GBC, SIS_GBA, SIS_PICO8, NUM_SISTEMAS } sistema_t;
+typedef enum { SIS_GB,
+               SIS_GBC,
+               SIS_GBA,
+               SIS_PICO8,
+               NUM_SISTEMAS } sistema_t;
 
 typedef struct {
     const char *chave;
@@ -74,7 +78,14 @@ static TTF_Font *fonte_body, *fonte_title, *fonte_display;
 static SDL_Surface *video, *screen;
 
 static const Uint32 PALETA_LABEL[] = {
-    0xC83C2E, 0xE89A1E, 0x2E8B57, 0x246BB8, 0x7A3EA8, 0xD95D8C, 0x1E9A9A, 0xEED89E,
+    0xC83C2E,
+    0xE89A1E,
+    0x2E8B57,
+    0x246BB8,
+    0x7A3EA8,
+    0xD95D8C,
+    0x1E9A9A,
+    0xEED89E,
 };
 #define NUM_PALETA_LABEL (sizeof(PALETA_LABEL) / sizeof(PALETA_LABEL[0]))
 
@@ -530,7 +541,10 @@ static void apresentar(void)
 
 // -------------------------------------------------------------------- main
 
-typedef enum { ANIM_NENHUMA, ANIM_CARROSSEL, ANIM_SISTEMA, ANIM_INSERIR } anim_t;
+typedef enum { ANIM_NENHUMA,
+               ANIM_CARROSSEL,
+               ANIM_SISTEMA,
+               ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B) um por vez, esperando cada
@@ -538,15 +552,24 @@ typedef enum { ANIM_NENHUMA, ANIM_CARROSSEL, ANIM_SISTEMA, ANIM_INSERIR } anim_t
 static SDLKey tecla_roteiro(char c)
 {
     switch (c) {
-    case 'L': return BTN_LEFT;
-    case 'R': return BTN_RIGHT;
-    case 'e': return BTN_L1;
-    case 't': return BTN_R1;
-    case '[': return BTN_L2;
-    case ']': return BTN_R2;
-    case 'a': return BTN_A;
-    case 'b': return BTN_B;
-    default: return SDLK_UNKNOWN;
+    case 'L':
+        return BTN_LEFT;
+    case 'R':
+        return BTN_RIGHT;
+    case 'e':
+        return BTN_L1;
+    case 't':
+        return BTN_R1;
+    case '[':
+        return BTN_L2;
+    case ']':
+        return BTN_R2;
+    case 'a':
+        return BTN_A;
+    case 'b':
+        return BTN_B;
+    default:
+        return SDLK_UNKNOWN;
     }
 }
 
