@@ -27,6 +27,11 @@ typedef enum {
     IC_BORDAS,
     IC_CONTROLE,
     IC_SOBRE,
+    IC_WIFI_DESLIGADO,
+    IC_WIFI_ZERO, // sinal: zero, baixo, alto e IC_WIFI (cheio)
+    IC_WIFI_BAIXO,
+    IC_WIFI_ALTO,
+    IC_CADEADO,
     NUM_ICONES
 } icone_t;
 

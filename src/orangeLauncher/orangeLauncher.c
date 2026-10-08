@@ -36,6 +36,7 @@
 #include "qrcodegen.h"
 #include "simulador.h"
 #include "tokens.h"
+#include "wifi.h"
 
 #define JANELA_CACHE 7 // foco, 2 vizinhos visiveis e 2 de folga de cada lado
 
@@ -675,6 +676,11 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/frame-24.png",
     "icones/gamepad-2-24.png",
     "icones/info-24.png",
+    "icones/wifi-off-24.png",
+    "icones/wifi-zero-24.png",
+    "icones/wifi-low-24.png",
+    "icones/wifi-high-24.png",
+    "icones/lock-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -992,12 +998,14 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e bordas trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_BORDAS,
+               AJ_WIFI,
                AJ_CONECTAR,
                AJ_CONTROLES,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular", "Controles", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Wi-Fi", "Conectar celular", "Controles",
+                                                  "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
 // jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
@@ -1009,6 +1017,8 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_BORDAS:
         return bordas_desfoque ? "Preenche as laterais do jogo com as cores da capa."
                                : "Deixa as laterais do jogo pretas.";
+    case AJ_WIFI:
+        return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
         return "Envie jogos e capas pelo celular, via Wi-Fi.";
     case AJ_CONTROLES:
@@ -1037,6 +1047,11 @@ static void desenhar_ajustes(int selecionado)
             snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else if (i == AJ_WIFI) {
+            char resumo[48];
+            wifi_resumo(resumo, sizeof(resumo));
+            snprintf(valor, sizeof(valor), "%s >", resumo);
+        }
         else
             snprintf(valor, sizeof(valor), ">"); // abre uma tela
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
@@ -1861,7 +1876,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; 'w' espera 500 ms (tela Conectar celular); ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -1890,6 +1905,8 @@ static SDLKey tecla_roteiro(char c)
         return BTN_UP;
     case 'd':
         return BTN_DOWN;
+    case 's':
+        return BTN_START;
     default:
         return SDLK_UNKNOWN;
     }
@@ -2060,6 +2077,11 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (em_ajustes && ajuste_tela == AJ_WIFI) {
+                    if (!wifi_tecla(k))
+                        ajuste_tela = -1;
+                    continue;
+                }
                 if (em_ajustes && ajuste_tela >= 0) {
                     if (k == BTN_B)
                         ajuste_tela = -1;
@@ -2076,6 +2098,10 @@ int main(int argc, char **argv)
                         bordas_desfoque = !bordas_desfoque;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_WIFI) {
+                        wifi_abrir();
+                        ajuste_tela = AJ_WIFI;
+                    }
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
@@ -2227,6 +2253,9 @@ int main(int argc, char **argv)
                 desenhar_confirmar_fechar(enviando);
             else
                 desenhar_conectar();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_WIFI) {
+            wifi_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
             desenhar_controles();
