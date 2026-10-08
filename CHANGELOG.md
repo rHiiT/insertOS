@@ -2,9 +2,9 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
-## [0.1.0-alpha.1] - não lançado
+## [0.1.0-alpha.1] - 2026-10-07
 
-Primeira versão para teste no aparelho. Parte do Onion 4.4.0-beta-20260120.
+Primeira versão para teste no aparelho ([como instalar](docs/instalacao.md)). Parte do Onion 4.4.0-beta-20260120.
 
 ### Biblioteca
 - Launcher próprio no lugar do MainUI: carrossel de cartuchos em pixel art, um sistema por vez (GB, GBC, GBA, PICO-8), L1/R1 troca de sistema, L2/R2 pula de letra, posição na pílula do sistema.
@@ -23,4 +23,5 @@ Primeira versão para teste no aparelho. Parte do Onion 4.4.0-beta-20260120.
 - Página no celular: enviar e apagar jogos, trocar e buscar capas (inclusive para todos os jogos), prévia do cartucho, baixar e enviar saves com proteção contra save do jogo errado e cópia anterior, Wi-Fi de casa e chave do SteamGridDB.
 
 ### Sistema
+- Instalação sem escolhas: os emuladores de GB, GBC, GBA e PICO-8 vêm instalados; o instalador não abre mais o manual nem o gerenciador de pacotes do Onion.
 - Atualização pela rede (OTA) do Onion desligada.
