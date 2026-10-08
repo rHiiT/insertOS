@@ -4,7 +4,7 @@ SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game 
 
 A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A biblioteca é um carrossel de cartuchos em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
 
-> Em desenvolvimento inicial. Ainda não há imagem para instalar. Versão de teste: **0.1.0-alpha.1**, a primeira no aparelho: [como instalar](docs/instalacao.md), [mudanças](CHANGELOG.md), [versões](docs/versao.md).
+> Em desenvolvimento inicial. Ainda não há imagem para instalar. Versão de teste: **0.1.0-alpha.1**, a primeira no aparelho; a próxima, 0.1.0-alpha.2, está em [mudanças](CHANGELOG.md): [como instalar](docs/instalacao.md), [mudanças](CHANGELOG.md), [versões](docs/versao.md).
 
 ![Biblioteca do OrangeOS: cartucho de GBA em foco no carrossel](docs/ui/telas/biblioteca-escuro.png)
 
@@ -13,8 +13,9 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 - **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
 - **Jogar como no console original**: sem fast-forward, save state ou rewind. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
 - **Pixels nítidos**: escala inteira, sem filtro (GB, GBC e PICO-8 em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
-- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB com a sua chave. Sem capa, o label é gerado.
-- **Conectar celular**: o console mostra um QR code e o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves, Wi-Fi de casa.
+- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave. Sem capa, o label é gerado.
+- **Conectar celular**: o console cria a própria rede e mostra dois QR codes; o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves.
+- **Wi-Fi**: em Ajustes, desligado por padrão; lista as redes e a senha se digita num teclado na tela. Serve para buscar capas.
 - **Temas escuro e claro**, paleta zinc, fonte Departure Mono e ícones Lucide.
 
 ## Telas
@@ -22,18 +23,24 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 | Biblioteca (tema claro) | PICO-8 |
 |---|---|
 | ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Cartucho de PICO-8 em foco](docs/ui/telas/pico8.png) |
-| **Opções do jogo (Y)**: capa e apagar | **Ajustes (X)** |
-| ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo e conectar celular](docs/ui/telas/ajustes.png) |
-| **Conectar celular**: na primeira vez, o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |
+| **Opções do jogo (Y)**: capa, buscar capa e apagar | **Ajustes (X)** |
+| ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo, Wi-Fi, conectar celular, buscar capas, controles e sobre](docs/ui/telas/ajustes.png) |
+| **Conectar celular**: o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |
 | ![Dois QR codes: entrar na rede do console e abrir a página](docs/ui/telas/conectar.png) | ![Biblioteca vazia com a ação Conectar celular](docs/ui/telas/vazia.png) |
 
 **No jogo**: pixel perfect com as bordas preenchidas pelo fundo desfocado da capa (cena de exemplo, sem conteúdo de jogo real).
 
 ![Jogo de GBA em 2× com fundo desfocado nas bordas](docs/ui/telas/jogo-bordas.png)
 
-**Página do celular**: biblioteca, painel do jogo (capa, SteamGridDB, saves, apagar) e ajustes.
+**Wi-Fi (Ajustes)**: redes ao alcance e teclado na tela para a senha.
 
-![Página do celular: lista de jogos, painel do jogo e ajustes](docs/ui/telas/celular.png)
+| Redes | Teclado |
+|---|---|
+| ![Lista de redes Wi-Fi com sinal, cadeado e rede conectada](docs/ui/telas/wifi-redes.png) | ![Teclado na tela digitando a senha](docs/ui/telas/wifi-teclado.png) |
+
+**Página do celular**: biblioteca e painel do jogo (capa, saves, apagar); a aba Ajustes guarda a chave do SteamGridDB.
+
+![Página do celular: lista de jogos e painel do jogo](docs/ui/telas/celular.png)
 
 As telas saem do simulador de mesa (`tools/simulador/`) com a biblioteca de exemplo; os labels são gerados, nenhuma arte oficial é distribuída.
 
@@ -44,11 +51,11 @@ As telas saem do simulador de mesa (`tools/simulador/`) com a biblioteca de exem
 | `src/orangeLauncher/` | Launcher novo (C + SDL 1.2), que substitui o `MainUI` |
 | `src/orangeServidor/` | Servidor da tela "Conectar celular": página para o celular enviar jogos, trocar capas e gerenciar saves |
 | `tools/simulador/` | Simulador de mesa: o launcher no PC, para testes de UX e UI |
-| `docs/ux/` | Planejamento de UX e decisões: [atalhos](docs/ux/atalhos.md), [conectar celular](docs/ux/conectar-celular.md), [imagem do jogo](docs/ux/imagem-do-jogo.md) |
-| `docs/ui/` | Sistema visual: [tokens](docs/ui/tokens.md), mockups e telas |
+| `docs/ux/` | Planejamento de UX e decisões: [atalhos](docs/ux/atalhos.md), [conectar celular](docs/ux/conectar-celular.md), [Wi-Fi](docs/ux/wifi.md), [imagem do jogo](docs/ux/imagem-do-jogo.md) |
+| `docs/ui/` | Sistema visual: [tokens](docs/ui/tokens.md), [marca](docs/ui/marca.md), mockups e telas |
 | `static/build/.tmp_update/res/fonts/` | Fonte Departure Mono (SIL OFL) |
 
-O restante (boot, runtime, integração com o RetroArch, emuladores, salvar e retomar) vem do Onion.
+Boot, instalação e carregamento usam a marca do OrangeOS (`tools/marca/`). O restante (runtime, integração com o RetroArch, emuladores, salvar e retomar) vem do Onion.
 
 ## Simulador no PC
 
