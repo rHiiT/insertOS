@@ -9,6 +9,8 @@ QRCODEGEN = ../../third-party/qrcodegen
 CJSON = ../../include/cjson
 # Rotinas do sistema que o keymon tambem usa (brilho, volume): sistema.c e comum.c
 COMUM = ../common
+# Registro de uso (docs/registro.md), o mesmo do keymon e do servidor
+REGISTRO = $(COMUM)/registro/registro.c
 # -ldl: a libsqlite3 das horas jogadas abre so quando preciso (atividade.c)
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl
 
@@ -27,9 +29,9 @@ all: $(BUILD_DIR)/$(TARGET)
 # Cada tela grande fica num modulo proprio (wifi.c, sgdb.c...); interface.h liga todos.
 FONTES = $(wildcard *.c)
 
-$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO) $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
 res:

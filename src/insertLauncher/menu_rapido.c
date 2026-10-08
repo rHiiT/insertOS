@@ -17,6 +17,7 @@
 #include "interface.h"
 #include "keymap.h"
 #include "menu_rapido.h"
+#include "registro_launcher.h"
 #include "sistema.h"
 #include "wifi.h"
 
@@ -51,6 +52,7 @@ static bool por_jogo; // o jogo tem perfil proprio
 static bool carregando;
 static Uint32 carga_lida;
 static SDL_TimerID timer;
+static long long aberto_desde; // registro de uso: quanto tempo ficou aberto
 
 // ------------------------------------------------------------ desempenho
 
@@ -236,6 +238,7 @@ void menu_rapido_abrir(const char *estado, bool jogo, const char *caminho_rom)
         itens[num_itens++] = MR_AJUSTES_RA;
     sel = 0;
     aberto = true;
+    aberto_desde = registro_inicio();
     // Na biblioteca o launcher dorme ate um evento: o temporizador mantem a
     // bateria e o "Ligando..." do Wi-Fi andando. No jogo nao ha SDL_Init (o
     // laco do modo_menu_rapido redesenha sozinho).
@@ -247,6 +250,10 @@ bool menu_rapido_aberto(void) { return aberto; }
 
 void menu_rapido_fechar(void)
 {
+    if (aberto) // como ficou ao fechar; o perfil aplicado o desempenho.sh tambem registra
+        registro_resultado(REG_LAUNCHER, "menu_rapido", NULL, registro_fim(aberto_desde),
+                           "no_jogo=%d perfil=%s por_jogo=%d brilho=%d volume=%d bordas_desfoque=%d", no_jogo,
+                           PERFIL_CHAVE[perfil_atual()], por_jogo, brilho, volume, bordas_desfoque);
     if (timer) {
         SDL_RemoveTimer(timer);
         timer = NULL;

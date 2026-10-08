@@ -36,7 +36,7 @@ O que os três cores pedem (contado em `gambatte-libretro/libgambatte/libretro/l
 | `GET_CORE_OPTIONS_VERSION`, `SET_CORE_OPTIONS(_INTL)`, `SET_CORE_OPTIONS_V2(_INTL)`, `SET_VARIABLES`, `GET_VARIABLE`, `SET_VARIABLE`, `GET_VARIABLE_UPDATE`, `SET_CORE_OPTIONS_DISPLAY` | opções do core | versão 2; padrão de cada opção + valores do `.opt` (abaixo) |
 | `SET_SYSTEM_AV_INFO`, `SET_GEOMETRY` | troca de resolução/ritmo | aceitos |
 | `GET_INPUT_BITMASKS`, `GET_CAN_DUPE`, `GET_LANGUAGE`, `GET_INPUT_DEVICE_CAPABILITIES` | entrada e quadros repetidos | aceitos (idioma inglês, para os valores das opções serem os do `.opt`) |
-| `SET_AUDIO_BUFFER_STATUS_CALLBACK` | frameskip do gpSP por ocupação do buffer | recusado (marco 2 decide) |
+| `SET_AUDIO_BUFFER_STATUS_CALLBACK` | frameskip do gpSP por ocupação do buffer | recusado: com `gpsp_frameskip = "disabled"` o gpSP não usa (decidido no marco 2) |
 | `GET_RUMBLE_INTERFACE`, `GET_VFS_INTERFACE`, `GET_PERF_INTERFACE`, `SET_FRAME_TIME_CALLBACK`, `SET_FASTFORWARDING_OVERRIDE` | extras | recusados; os cores seguem sem eles |
 
 **Opções de core como o RA.** Com `game_specific_options = "true"` e `global_core_options = "false"` (`retroarch.cfg`, linhas 132 e 135), o RA procura `<config>/<core>/<jogo>.opt`, depois `<config>/<core>/<core>.opt` (`runloop.c`, `validate_per_core_options` linha 1083 e `runloop_init_core_options_path` linha 1147), com `<config>` = `rgui_config_directory = /mnt/SDCARD/Saves/CurrentProfile/config`. Formato: `chave = "valor"`. Um valor só vale se estiver entre os aceitos pelo core; senão fica o padrão.
@@ -187,3 +187,80 @@ SDL_VIDEODRIVER=dummy INSERT_SAVES=/tmp/saves INSERT_CAPTURA=/tmp/gb.bmp INSERT_
 ```
 
 As capturas de `dmg-acid2` e `cgb-acid2` batem com as imagens de referência dos testes, e cada pixel do jogo é um bloco 3×3 (2×2 no GBA) de uma cor só, com as bordas pretas. No PC (i7-1355U, SDL `dummy`), sem limite de ritmo, o core mais a conversão levam ~0,12–0,14 ms por quadro nos três cores; no ritmo normal, 59,73 q/s no GB/GBA (548,6 amostras de áudio por quadro, 32768 Hz) e 60 q/s no PICO-8. O `arm.gba` dos `gba-tests` para no teste 225 no gpSP interpretado do x86_64 (limite do core, não do motor).
+
+## Marco 2: áudio
+
+> Escrito em 2026-10-08. O som sai pelo motor no PC (medido) e no aparelho (compila no toolchain; **só dá para ouvir e medir no Miyoo**).
+
+### O que foi copiado, e de onde
+
+Tudo do RA 1.22.2 do submódulo (`third-party/RetroArch-patch` em `f9e959f`, `submodules/RetroArch` em `69a4f0e`), com o comentário de origem no topo de cada arquivo.
+
+| Peça | Origem | No motor | Mudou |
+|---|---|---|---|
+| Entrada do áudio do core | `audio/audio_driver.c`, `audio_driver_sample` (857) e `audio_driver_sample_batch` (900) | `audio.c`, `audio_amostra` e `audio_lote` | sem gravação, rewind, mixer, DSP, câmera lenta e fast-forward; amostras soltas juntam 512 antes de despejar, como o RA; lotes em pedaços de até 1024 quadros **e** no máximo 1/4 do buffer na saída (abaixo) |
+| DRC | `audio/audio_driver.c`, `audio_driver_flush` (448), bloco "Readjust the audio input rate" (512) | `audio.c`, `despejar` | a fórmula é a mesma (`direction = (avail − half) / half`, `ratio = ratio_orig × (1 + 0,005 × direction)`); muda **quando** ela é lida (ritmo, abaixo) |
+| Razão inicial | `audio/audio_driver.c`, `audio_driver_init_internal` (644, linha 783) | `audio_iniciar` | `razão = taxa de saída / taxa de entrada` |
+| Taxa ajustada à tela | `retroarch.c`, `audio_driver_monitor_adjust_system_rates` (1308), chamado por `driver_adjust_system_rates` (1374) | `audio.c`, `taxa_ajustada` | só com os valores do insertOS (`video_refresh_rate = 60`, `video_swap_interval = 1`, sem BFI, `video_shader_subframes = 1`, `audio_max_timing_skew = 0.05`, sem VRR), contas em `float` como no original |
+| Reamostrador `nearest` | `libretro-common/audio/resampler/drivers/nearest_resampler.c`, `resampler_nearest_process` (34), **MIT** | `reamostragem.c` (com a licença MIT do original) | trabalha direto em s16: o RA converte s16 → float (ganho 1) → nearest → s16, e como o nearest só copia quadros o resultado é igual; a fração continua em `float` para repetir/pular os mesmos quadros. A interface (`reamostrador_t`) aceita o `sinc` depois |
+| Saída OSS do aparelho | `third-party/RetroArch-patch/src/audio/drivers/oss_miyoomini.c`: `oss_init` (56), `oss_write` (133), `oss_write_avail` (194), `oss_buffer_size` (208) | `saida_oss.c` (só com `MOTOR_MIYOO`, que o `Makefile` liga quando há `CROSS_COMPILE`; linka `-lmi_ao -lmi_sys -lmi_common` como o RA do Onion) | detecção do `audioserver` pelo `__open`, fragmentos de 1 KiB, `MI_AO_SetPubAttr` sem audioserver: iguais. Novo: `esperar` (abaixo) e a escrita repete em `EINTR` |
+| Saída do PC | — | `saida_sdl.c`: SDL 1.2, buffer em anel de 64 ms (12 288 bytes, o mesmo dos 12 fragmentos do OSS), callback de 512 quadros | conta subruns e a ocupação vista pela callback |
+
+**OSS e não MI_AO.** O `audioio_miyoomini.c` (MI_AO direto) tem o DRC olhando para um buffer (`MIAO_MAX_BUFSIZE`, 51 200 bytes) diferente do que segura a escrita (`bufsize`, a latência), com o próprio autor em dúvida ("not sure which is better value"), e espera com `sched_yield` em laço. O OSS é o caminho que o insertOS usa hoje em todos os jogos (`audio_driver = "oss"`, `libpadsp.so` no `LD_PRELOAD` do `runtime.sh`), passa pelo `audioserver` (o volume do sistema) e funciona sem ele. Por isso o motor usa o OSS. **Para o marco 6:** o `launch.sh` do motor precisa do mesmo `LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so` do RA; sem ele, o motor abre o OSS direto (só 48/32/16/8 kHz, com `MI_AO_SetPubAttr`).
+
+### Como o ritmo é dado
+
+Como no RA do Miyoo (`audio_sync = true`, `video_vsync = false`), o laço não dorme por `timing.fps` enquanto há som: o `retro_run` bloqueia dentro das callbacks de áudio até o dispositivo consumir. A diferença está no ponto onde bloqueia:
+
+- **RA:** a escrita bloqueante do OSS só volta com o buffer cheio. O DRC é lido logo depois de o core rodar um quadro, com o buffer quase cheio, então `direction` fica perto de −1 e a razão perto de −0,5%: pelo código, o RA no Miyoo roda os jogos uns 0,3–0,4% acima do alvo de 60 q/s (a medir no marco 5; o 60,00 q/s da seção (b) é o alvo da configuração).
+- **Motor:** cada despejo espera o dispositivo baixar a ocupação até perto da **metade** do buffer, e só então lê a ocupação para o DRC, reamostra e escreve. O dispositivo consome em degraus (callback do SDL; fragmento do OSS) e o sono pode passar do ponto, então a ocupação lida fica um pouco abaixo de onde a espera termina; uma folga (`alvo_extra`, começa em meio bloco e se ajusta com ganho 0,02 por despejo, limitada a −1/8 e +1/4 do buffer) leva a média lida para a metade. Resultado: DRC em média 0,000%, o jogo anda exatamente na taxa de entrada (GB/GBA 60,00 q/s, PICO-8 60 q/s) e o DRC só corrige desvios (core lento, sono impreciso). A escrita continua bloqueante como segurança.
+- **Lotes grandes:** o fake-08 entrega 735 quadros (33 ms) a cada dois `retro_run`, que a 48 kHz são metade do buffer. Com o pedaço máximo de 1/4 do buffer na saída, cada pedaço espera a sua vez e a ocupação não encosta no topo. No `retro_run` sem som, o laço usa o `timing.fps` (o quadro seguinte sai 1/60 s depois do anterior, não colado nele como no RA).
+- **No aparelho**, `esperar` do OSS dorme `(ocupação − alvo) / taxa` com `nanosleep` e confere de novo pelo `SNDCTL_DSP_GETOSPACE`. O `audioio_miyoomini.c` cita 10 ms de precisão de sono no Miyoo: passar do ponto só baixa a ocupação lida, e a folga e o DRC compensam. Se o `GETOSPACE` falhar, a espera volta na hora e a escrita bloqueante segura o ritmo, como no RA.
+- **Sem som** (`INSERT_SEM_AUDIO=1`, `INSERT_SEM_LIMITE=1`, dispositivo que não abre, core sem taxa): ritmo por `timing.fps`, como no marco 1.
+- Nunca acelera para recuperar atraso: o DRC mexe no máximo 0,5% e sempre na direção de voltar à metade.
+
+`INSERT_AUDIO_LATENCIA=ms` muda o buffer (padrão 64, como o `audio_latency` do RA) para testar no aparelho.
+
+### Pausa (`SIGSTOP`)
+
+A tela de atalhos (`src/keymon/atalhos_jogo.h`) para o processo com `SIGSTOP` e zera o volume; o modo de espera do keymon (`keymon.c`, `suspend`) para também o `audioserver`. No OSS o dispositivo esvazia o buffer enquanto o motor está parado. Ao voltar (`SIGCONT`, que o motor recebe por `sigaction` com `SA_RESTART`, ou mais de 250 ms sem despejo), o motor **completa o buffer com silêncio até a metade** em vez de deixar o core rodar quadros colados para encher de novo, e registra `[audio] voltou de uma pausa (SIGCONT): X ms de silencio`. A escrita do OSS repete em `EINTR`. No PC (SDL), a thread de áudio também para, então o anel volta como estava; o teste com 3 s de `SIGSTOP` no PICO-8 deu 720 quadros em 15 s (12 s rodando = 60 q/s, sem correr depois) e 23,6 ms de silêncio inserido no WAV na volta.
+
+### Números (PC)
+
+i7-1355U, PulseAudio (PipeWire) num sink nulo de 48 kHz (`PULSE_SINK`, para não tocar na caixa de som), SDL de vídeo `dummy`, 3600 quadros (60 s) por jogo, os três ao mesmo tempo. ROMs: µCity (GB, Gambatte), µCity Advance (GBA, gpSP interpretado no x86_64) e `som.p8` (um cartucho escrito para o teste, com duas `sfx` em laço: som contínuo, então qualquer trecho zerado é falha).
+
+| | GB | GBA | PICO-8 |
+|---|---|---|---|
+| q/s efetivo (alvo) | 59,975 (60,000) | 60,024 (60,000) | 60,004 (60,000) |
+| Entrada efetiva (alvo) | 32 911,0 Hz (32 917,5) | 32 926,4 Hz (32 917,5) | 22 051,5 Hz (22 050,0) |
+| Saída tocada | 47 997,3 Hz | 48 010,7 Hz | 48 003,2 Hz |
+| DRC médio (mín., máx.) | +0,000% (−0,162%, +0,241%) | +0,001% (−0,169%, +0,237%) | +0,001% (−0,164%, +0,229%) |
+| Ocupação lida pelo DRC: média (mín., máx.) | 50,0% (25,9%, 66,2%) | 49,9% (26,3%, 66,9%) | 49,9% (27,1%, 66,4%) |
+| Ocupação vista pelo dispositivo: média (mín., máx.) | 69,2% (42,6%, 91,1%) | 69,9% (42,9%, 91,5%) | 70,0% (43,8%, 91,2%) |
+| Subruns / buffer vazio / bytes perdidos | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| WAV gravado / tempo do laço | 60,02 s / 60,0 s | 59,99 s / 60,0 s | 60,00 s / 60,0 s |
+| Espera pelo áudio por quadro | 16,0 ms | 16,0 ms | 7,8 ms (metade dos quadros sem som) |
+| Core+vídeo / CPU do processo por quadro | 0,25 / 0,78 ms | 0,27 / 0,79 ms | 0,26 / 0,78 ms |
+
+A "ocupação vista pelo dispositivo" é lida na callback do SDL, antes de ela tirar dados: fica acima da metade porque o despejo escreve logo depois da espera. A análise dos WAV (`INSERT_AUDIO_WAV`, gravado na callback, então inclui o silêncio de um subrun se houvesse): nenhum salto entre amostras vizinhas acima de 4× o percentil 99,9; nenhum trecho zerado no GB e no PICO-8; no GBA, quatro trechos zerados (5 ms, 505 ms, 227 ms, 505 ms) **nos mesmos instantes** em três execuções diferentes (PulseAudio, ASan e SDL `dummy`) e com 0 subruns, ou seja, pausas da música do jogo.
+
+ASan + UBSan (`-O1 -g -fsanitize=address,undefined`) nas mesmas execuções de 60 s, com PulseAudio e com o SDL `dummy`: sem erros. Com 480 quadros por callback o ASan pegou o driver `dummy` do SDL2 (por baixo do `sdl12-compat`) escrevendo além do próprio buffer; por isso a callback ficou em 512, potência de 2 como o SDL 1.2 pede.
+
+O SDL `dummy` não serve para medir ritmo: ele dorme 10 ms inteiros por callback de 10,67 ms e consome ~5% rápido (50 500 Hz); o motor segue o dispositivo, e o jogo anda a 63,1 q/s (60 s de áudio em 57 s). Para medir no PC, use um dispositivo de verdade (ou um sink nulo do PulseAudio).
+
+Sem limite (`INSERT_SEM_LIMITE=1`, GBA): 3427 q/s, 0,29 ms de CPU por quadro.
+
+### O que só dá para conferir no aparelho
+
+- Som sem estalos por 30 min nos três sistemas, com e sem `audioserver` (com e sem `libpadsp.so` no `LD_PRELOAD`).
+- Precisão do `nanosleep` no kernel do Miyoo e o efeito na ocupação (a linha `[audio]` a cada 5 s mostra a média, o mínimo e o DRC; "buffer vazio" maior que 0 indica que a espera passou demais).
+- Se o `SNDCTL_DSP_GETOSPACE` do `libpadsp` responde com o tamanho dos fragmentos pedidos (a linha `[audio] OSS: ... fragmentos` ao abrir).
+- O comportamento depois da tela de atalhos e do modo de espera (`SIGSTOP` com o `audioserver` parado junto).
+- CPU por quadro do gpSP (dynarec), do Gambatte e do fake-08 com o som ligado.
+
+### Falta para o marco 3 (saves)
+
+- `.srm`/`.rtc` crus nas pastas do RA (os caminhos já estão no log), `.state.auto` RASTATE + RZIP (seção (b)), carregar ao abrir e gravar ao sair, gravação segura em `.tmp` + renomear.
+- `SIGTERM` (e o MENU) gravando antes de sair; `check_isInsertMotor` no keymon (ver o plano).
+- zlib no toolchain (`-lz` do sysroot ou embutido).
+- **Risco novo do áudio para o marco 3:** gravar o estado e a SRAM leva tempo (zlib nível 6 de um estado de centenas de KiB no A7); se for feito no laço, o buffer esvazia. Gravar fora do caminho do áudio, ou realinhar como na pausa (o motor já trata mais de 250 ms sem despejo como pausa).

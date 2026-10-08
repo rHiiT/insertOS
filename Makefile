@@ -231,6 +231,9 @@ dist: build
 	@echo -n "Packaging Onion..."
 	@cd $(BUILD_DIR) && 7z a -mtm=off $(DIST_DIR)/miyoo/app/.tmp_update/onion.pak . -x!RetroArch -bsp1 -bso0
 	@echo " DONE"
+# Versao fora do onion.pak (um 7z): o Conectar celular a le antes de instalar
+# uma atualizacao enviada pelo celular (src/insertServidor/rotas_sistema.c)
+	@cp $(BUILD_DIR)/.tmp_update/onionVersion/version.txt $(DIST_DIR)/miyoo/app/.tmp_update/version.txt
 	@$(ECHO) $(PRINT_DONE)
 
 release: dist

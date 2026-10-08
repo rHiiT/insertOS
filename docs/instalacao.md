@@ -55,6 +55,18 @@ O Wi-Fi vem desligado (poupa bateria) e não é usado pelo Conectar celular, que
 2. Extraia o zip novo na raiz do cartão, **substituindo** os arquivos existentes. Jogos, capas e saves não são tocados.
 3. Ligue o console: o instalador pergunta o que fazer; escolha **Atualizar (mantém ajustes e saves)**.
 
+### Pelo celular, sem tirar o cartão
+
+A partir da alpha.4 (o console precisa já estar nela ou numa mais nova):
+
+1. Baixe no celular o zip da versão nova (`insertOS-v….zip`, na página de versões).
+2. No console: Ajustes › **Conectar celular**, e entre na página pelo celular.
+3. Na aba **Ajustes**, em **Atualizar o insertOS**, toque em **Escolher zip** e escolha o arquivo. Deixe a página e o Conectar abertos até o envio terminar.
+4. O console confere o zip (é do insertOS, chegou inteiro, a versão é igual ou mais nova, cabe no cartão) e mostra a versão atual e a nova. Toque em **Instalar ao reiniciar** (com pelo menos 20% de bateria ou na tomada).
+5. Feche o Conectar celular e reinicie o console (segure POWER para desligar e ligue de novo). A instalação começa sozinha, em modo atualização: jogos, saves e ajustes continuam.
+
+Até o **Instalar ao reiniciar**, nada no sistema muda; se a energia cair no meio, o console liga na versão atual. Para desistir depois de confirmar, toque em **Desfazer** antes de reiniciar. Ver [Conectar celular](ux/conectar-celular.md#atualizar-o-insertos-pelo-celular).
+
 ## Controles
 
 Ajustes (X) › **Controles** mostra a tabela no console. O essencial:

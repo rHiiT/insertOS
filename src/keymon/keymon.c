@@ -37,6 +37,8 @@
 #include "utils/process.h"
 #include "utils/str.h"
 
+#include "registro/registro.h"
+
 #include "./input_fd.h"
 #include "./menuButtonAction.h"
 #include "./menu_rapido_jogo.h"
@@ -59,8 +61,21 @@ const int KONAMI_CODE[] = {HW_BTN_UP, HW_BTN_UP, HW_BTN_DOWN, HW_BTN_DOWN,
                            HW_BTN_B, HW_BTN_A};
 const int KONAMI_CODE_LENGTH = sizeof(KONAMI_CODE) / sizeof(KONAMI_CODE[0]);
 
+// Registro de uso (docs/registro.md): onde o sistema estava, e por que
+// suspendeu ou desligou (quem chama troca antes; o padrao e o botao)
+static const char *reg_estado(void)
+{
+    static const char *NOMES[] = {"desconhecido", "mainui", "switcher", "jogo",
+                                  "apps", "advmenu", "drastic", "biblioteca"};
+    unsigned i = (unsigned)system_state;
+    return i < sizeof(NOMES) / sizeof(NOMES[0]) ? NOMES[i] : "desconhecido";
+}
+static const char *reg_suspensao = "botao";
+static const char *reg_desligar = "botao";
+
 void takeScreenshot(void)
 {
+    registro_evento("keymon", "atalho", "atalho=screenshot estado=%s", reg_estado());
     super_short_pulse();
     display_setBrightnessRaw(0);
     msleep(10);
@@ -184,6 +199,8 @@ void quit(int exitcode)
 //
 void force_shutdown(void)
 {
+    registro_evento("keymon", "desligar", "motivo=forcado estado=%s", reg_estado());
+    registro_sincronizar();
     set_system_shutdown();
     screenshot_system();
     terminate_retroarch();
@@ -223,6 +240,8 @@ void deepsleep(void)
         return;
     }
 
+    registro_evento("keymon", "desligar", "motivo=%s estado=%s", reg_desligar, reg_estado());
+    registro_sincronizar();
     short_pulse();
     set_system_shutdown();
 
@@ -267,6 +286,8 @@ void deepsleep(void)
 void suspend_exec(int timeout)
 {
     keyinput_disable();
+    long long reg_t0 = registro_inicio();
+    const char *reg_acordou = "botao";
 
     // pause playActivity
     system("playActivity stop_all");
@@ -304,6 +325,7 @@ void suspend_exec(int timeout)
                     if (++repeat_power >= REPEAT_SEC(5)) {
                         short_pulse();
                         killexit = 1;
+                        reg_acordou = "forcado";
                         break;
                     }
                 }
@@ -311,6 +333,7 @@ void suspend_exec(int timeout)
             else if (ev.value == RELEASED) {
                 if (ev.code == HW_BTN_MENU) {
                     // screenshot
+                    reg_acordou = "screenshot";
                     system_powersave_off();
                     display_on();
                     takeScreenshot();
@@ -323,7 +346,9 @@ void suspend_exec(int timeout)
             system_powersave_off();
             resume();
             usleep(150000);
+            reg_desligar = "inatividade";
             deepsleep();
+            reg_desligar = "botao";
         }
     }
 
@@ -344,6 +369,8 @@ void suspend_exec(int timeout)
         // resume playActivity
         system("playActivity resume");
     }
+    registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s",
+                       reg_suspensao, reg_acordou, reg_estado());
 
     keyinput_enable();
 }
@@ -562,13 +589,19 @@ int main(void)
                     if (settings_setVolume(settings.volume - 1, true))
                         settings_changed = true;
                 }
-                if (val == RELEASED)
+                if (val == RELEASED) {
                     volDown_active = false;
+                    registro_evento("keymon", "atalho", "atalho=volume nivel=%d estado=%s", settings.volume,
+                                    reg_estado());
+                }
                 osd_showVolumeBar(settings.volume, settings.mute);
                 break;
             case HW_BTN_DOWN:
                 // MENU + DOWN : brightness down (estilo Steam Deck)
                 if (comboKey_menu) {
+                    if (val == RELEASED) // o nivel final, depois de segurar
+                        registro_evento("keymon", "atalho", "atalho=brilho nivel=%d estado=%s", settings.brightness,
+                                        reg_estado());
                     if (val != RELEASED && settings.brightness > 0) {
                         settings_setBrightness(settings.brightness - 1, true, false);
                         settings_changed = true;
@@ -588,13 +621,19 @@ int main(void)
                     else if (settings_setVolume(settings.volume + 1, true))
                         settings_changed = true;
                 }
-                if (val == RELEASED)
+                if (val == RELEASED) {
                     volUp_active = false;
+                    registro_evento("keymon", "atalho", "atalho=volume nivel=%d estado=%s", settings.volume,
+                                    reg_estado());
+                }
                 osd_showVolumeBar(settings.volume, settings.mute);
                 break;
             case HW_BTN_UP:
                 // MENU + UP : brightness up (estilo Steam Deck)
                 if (comboKey_menu) {
+                    if (val == RELEASED)
+                        registro_evento("keymon", "atalho", "atalho=brilho nivel=%d estado=%s", settings.brightness,
+                                        reg_estado());
                     if (val != RELEASED && settings.brightness < MAX_BRIGHTNESS) {
                         settings_setBrightness(settings.brightness + 1, true, false);
                         settings_changed = true;
@@ -676,7 +715,9 @@ int main(void)
 
         if (hibernate_time && !temp_flag_get("stay_awake")) {
             if (ticks - hibernate_start > hibernate_time * 60 * 1000) {
+                reg_suspensao = "inatividade";
                 suspend_exec(SHUTDOWN_MIN * 60000);
+                reg_suspensao = "botao";
                 hibernate_start = ticks;
             }
         }
@@ -689,6 +730,8 @@ int main(void)
         // Quit RetroArch / auto-save when battery too low
         if (settings.low_battery_autosave_at && battery_getPercentage() <= settings.low_battery_autosave_at && check_autosave()) {
             temp_flag_set(".lowBat", true);
+            registro_evento("keymon", "bateria_baixa", "nivel=%d limite=%d estado=%s", battery_getPercentage(),
+                            settings.low_battery_autosave_at, reg_estado());
             screenshot_system();
             terminate_retroarch();
             terminate_drastic();

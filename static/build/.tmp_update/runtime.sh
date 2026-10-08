@@ -6,6 +6,13 @@ export PATH="$sysdir/bin:$PATH"
 
 logfile=$(basename "$0" .sh)
 . $sysdir/script/log.sh
+# Registro de uso (docs/registro.md): boot, jogo aberto e fechado, desligar
+if [ -f $sysdir/script/registro.sh ]; then
+    . $sysdir/script/registro.sh
+else
+    registro() { :; }
+    registro_ms() { echo 0; }
+fi
 
 MODEL_MM=283
 MODEL_MMP=354
@@ -148,6 +155,9 @@ main() {
 
     state_change check_switcher
     set_startup_tab
+    # ms: do kernel ate aqui (o launcher abre em seguida)
+    registro runtime sistema_ligado "modelo=$DEVICE_ID" "versao=$(cat $sysdir/onionVersion/version.txt 2> /dev/null)" \
+        "ms=$(registro_ms)"
     # Main runtime loop
     while true; do
         state_change check_main_ui
@@ -356,6 +366,7 @@ launch_game() {
     retroarch_core=""
     full_resolution_path=""
     launch_script=""
+    t_jogo=""
 
     start_audioserver
     save_settings
@@ -467,6 +478,12 @@ launch_game() {
             cd /mnt/SDCARD/RetroArch
             force_retroarch_cfg
 
+            if [ $is_game -eq 1 ]; then
+                registro_jogo
+                registro runtime jogo_aberto "sistema=$reg_sistema" "core=$reg_core" "arquivo=${rompath##*/}"
+                t_jogo=$(registro_ms)
+            fi
+
             # make the cmd_to_run shell env aware of the new timezone
             TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
             retval=$?
@@ -489,6 +506,23 @@ launch_game() {
 
     log "cmd retval: $retval"
 
+    if [ $is_game -eq 1 ]; then
+        reg_resultado=ok
+        if [ $retval -eq 404 ]; then
+            reg_resultado=nao_encontrado
+        elif [ $retval -ge 128 ] && [ $retval -ne 143 ] && [ $retval -ne 255 ] && [ ! -f /tmp/.forceKillRetroarch ]; then
+            reg_resultado=fechou_sozinho
+        fi
+        reg_ms="" # duracao da partida (sem ela se o jogo nem abriu)
+        if [ -n "$t_jogo" ]; then
+            reg_ms="ms=$(($(registro_ms) - t_jogo))"
+        else
+            registro_jogo
+        fi
+        registro runtime jogo_fechado "sistema=$reg_sistema" "core=$reg_core" "arquivo=${rompath##*/}" \
+            "codigo=$retval" "resultado=$reg_resultado" $reg_ms
+    fi
+
     if [ $retval -eq 404 ]; then
         infoPanel --title "Arquivo não encontrado" --message "O arquivo do jogo não está no cartão." --auto
     elif [ $retval -ge 128 ] && [ $retval -ne 143 ] && [ $retval -ne 255 ] && [ ! -f /tmp/.forceKillRetroarch ]; then
@@ -496,6 +530,18 @@ launch_game() {
     fi
 
     launch_game_postprocess $is_game "$launch_script" "$rompath"
+}
+
+# Sistema (pasta do Emu) e core do jogo, para o registro de uso: o core do
+# .game_config (override_game_core) ou o que o launch.sh chama
+registro_jogo() {
+    reg_sistema=${launch_script%/*}
+    reg_sistema=${reg_sistema##*/}
+    reg_core=${retroarch_core%_libretro}
+    if [ -z "$reg_core" ] && [ -f "$launch_script" ]; then
+        reg_core=$(sed -n -e 's/^default_core=\([a-z0-9_]*\).*/\1/p' \
+            -e 's/.*cores\/\([a-z0-9_]*\)_libretro\.so.*/\1/p' "$launch_script" | head -n 1)
+    fi
 }
 
 force_retroarch_cfg() {
@@ -734,6 +780,8 @@ check_off_order() {
             sh "$check_off_script"
         done
 
+        registro runtime sistema_desligado "tela=$1" "ms=$(registro_ms)"
+        sync
         bootScreen "$1" &
         sleep 1 # Allow the bootScreen to be displayed
         shutdown

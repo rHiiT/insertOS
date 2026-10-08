@@ -41,6 +41,7 @@
 #include "keymap.h"
 #include "menu_rapido.h"
 #include "qrcodegen.h"
+#include "registro_launcher.h"
 #include "sgdb.h"
 #include "simulador.h"
 #include "tokens.h"
@@ -291,6 +292,7 @@ SDL_Surface *carregar_png(const char *res, const char *nome)
     SDL_Surface *bruta = IMG_Load(caminho);
     if (!bruta) {
         fprintf(stderr, "erro: nao abriu %s\n", caminho);
+        reg_imagem_falhou(caminho, IMG_GetError());
         exit(1);
     }
     // Superficie de software com alfa. SDL_DisplayFormatAlpha herdava o
@@ -430,8 +432,10 @@ static bool uniforme(SDL_Surface *s)
 static SDL_Surface *label_p8png(const char *caminho)
 {
     SDL_Surface *cart = IMG_Load(caminho);
-    if (!cart)
+    if (!cart) {
+        reg_imagem_falhou(caminho, IMG_GetError());
         return NULL;
+    }
     SDL_Surface *label = NULL;
     if (cart->w == 160 && cart->h == 205) {
         label = superficie_32(PICO8_LABEL, PICO8_LABEL);
@@ -509,6 +513,18 @@ static bool capa_disponivel(const jogo_t *j, capa_t c)
     }
 }
 
+// Capa que o cartucho mostra: em AUTO, a melhor disponivel (registro de uso)
+static const char *capa_usada(const jogo_t *j)
+{
+    if (j->capa != CAPA_AUTO)
+        return CAPA_CHAVE[j->capa];
+    if (capa_disponivel(j, CAPA_JOGO))
+        return CAPA_CHAVE[CAPA_JOGO];
+    if (capa_disponivel(j, CAPA_CARTAO))
+        return CAPA_CHAVE[CAPA_CARTAO];
+    return CAPA_CHAVE[CAPA_GERADA];
+}
+
 // Imagem da capa escolhida (ou da melhor disponivel, em AUTO); NULL = gerada.
 static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
 {
@@ -520,8 +536,12 @@ static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
     }
     if (c == CAPA_CARTAO || c == CAPA_AUTO) {
         caminho_imagem(j->caminho, img, sizeof(img));
-        if (existe(img))
-            return IMG_Load(img);
+        if (existe(img)) {
+            SDL_Surface *s = IMG_Load(img);
+            if (!s)
+                reg_imagem_falhou(img, IMG_GetError());
+            return s;
+        }
     }
     return NULL;
 }
@@ -777,6 +797,28 @@ static void aplicar_tema(const tema_t *novo)
             SDL_Rect p = {x, y, GRADE_PONTO, GRADE_PONTO};
             SDL_FillRect(fundo_grade, &p, mapear(fundo_grade, COR_BORDA));
         }
+}
+
+// O celular (Conectar celular > Ajustes) muda o tema e as bordas direto no
+// estado: o launcher grava o seu ao abrir a tela e rele estas duas linhas ao
+// fechar, sem mexer no foco das pilhas.
+static void reler_aparencia(const char *arquivo)
+{
+    FILE *f = arquivo ? fopen(arquivo, "r") : NULL;
+    if (!f)
+        return;
+    const tema_t *novo = tema;
+    char linha[MAX_CAMINHO + 16];
+    while (fgets(linha, sizeof(linha), f)) {
+        linha[strcspn(linha, "\n")] = '\0';
+        if (strncmp(linha, "bordas\t", 7) == 0)
+            bordas_desfoque = strcmp(linha + 7, "pretas") != 0;
+        else if (strncmp(linha, "tema\t", 5) == 0)
+            novo = strcmp(linha + 5, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
+    }
+    fclose(f);
+    if (novo != tema)
+        aplicar_tema(novo);
 }
 
 // ------------------------------------------------------------------ render
@@ -1383,6 +1425,8 @@ static capa_t proxima_capa(const jogo_t *j, capa_t atual, int dir)
 // e refaz as pilhas. O foco fica na mesma posicao: o proximo jogo assume.
 static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const char *arq_capas)
 {
+    registro_evento(REG_LAUNCHER, "jogo_apagado", "sistema=%s nome=%s saves=%d", SISTEMAS[jogos[idx].sistema].chave,
+                    jogos[idx].nome, com_saves);
     apagar_arquivos_do_jogo(jogos[idx].caminho, com_saves, arq_recentes);
 
     memmove(&jogos[idx], &jogos[idx + 1], (num_jogos - idx - 1) * sizeof(jogo_t));
@@ -2366,6 +2410,7 @@ int main(int argc, char **argv)
     int sistema_de = sistema, dir_sistema = 0;
     char letra[8] = "";
     bool sair = false, inserido = false, primeiro_quadro = true;
+    Uint32 t_inserir = 0; // A no cartucho: o registro mede ate o jogo abrir
     // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
     // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o menu
     // rapido; os ajustes do RetroArch (o MENU + A de antes) ficam dentro dele.
@@ -2432,8 +2477,12 @@ int main(int argc, char **argv)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
                 if (controles_jogo_aberto()) { // mapa dos controles antes do jogo
-                    if (controles_jogo_tecla(k) == CJ_JOGAR)
+                    cj_resposta_t cj = controles_jogo_tecla(k);
+                    if (cj == CJ_JOGAR)
                         inserido = sair = true;
+                    else if (cj == CJ_VOLTAR)
+                        registro_evento(REG_LAUNCHER, "insercao_cancelada", "sistema=%s nome=%s etapa=controles",
+                                        SISTEMAS[sistema].chave, jogos[pilha[sistema][foco_pilha[sistema]]].nome);
                     continue;
                 }
                 if (menu_rapido_aberto()) { // por cima de qualquer tela da biblioteca
@@ -2476,7 +2525,9 @@ int main(int argc, char **argv)
                         desenhar_topo("Conectar celular", NULL);
                         texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
                         apresentar();
-                        if (conectar_fechar()) {
+                        bool mudou = conectar_fechar();
+                        reler_aparencia(arq_estado);
+                        if (mudou) {
                             recarregar_biblioteca(argv[1], arq_capas);
                             vazio = visiveis() == 0;
                             if (!vazio && tam_pilha[sistema] == 0)
@@ -2508,10 +2559,14 @@ int main(int argc, char **argv)
                         ajuste_sel--;
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
-                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_BORDAS)
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_BORDAS) {
                         bordas_desfoque = !bordas_desfoque;
-                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
+                        registro_evento(REG_LAUNCHER, "bordas_trocadas", "desfoque=%d", bordas_desfoque);
+                    }
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                        registro_evento(REG_LAUNCHER, "tema_trocado", "tema=%s", tema == &TEMA_CLARO ? "claro" : "escuro");
+                    }
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_WIFI) {
                         wifi_abrir();
                         ajuste_tela = AJ_WIFI;
@@ -2519,6 +2574,7 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CAPAS)
                         sgdb_abrir_lote();
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }
@@ -2566,6 +2622,8 @@ int main(int argc, char **argv)
                         capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
                         if (nova != j->capa) {
                             j->capa = nova;
+                            registro_evento(REG_LAUNCHER, "capa_trocada", "sistema=%s nome=%s capa=%s",
+                                            SISTEMAS[j->sistema].chave, j->nome, CAPA_CHAVE[nova]);
                             salvar_capas(arq_capas, jogos, num_jogos);
                             esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
                             SDL_FreeSurface(previa);
@@ -2609,6 +2667,7 @@ int main(int argc, char **argv)
                 }
                 if (vazio) {
                     if (k == BTN_A) {
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }
@@ -2617,6 +2676,8 @@ int main(int argc, char **argv)
                 if (anim == ANIM_INSERIR) {
                     if (k == BTN_B) { // cancela
                         anim = ANIM_NENHUMA;
+                        registro_evento(REG_LAUNCHER, "insercao_cancelada", "sistema=%s nome=%s etapa=animacao",
+                                        SISTEMAS[sistema].chave, jogos[pilha[sistema][foco_pilha[sistema]]].nome);
                     }
                     else if (k == BTN_A) { // pula para o fim
                         anim_dur = 0;
@@ -2636,6 +2697,8 @@ int main(int argc, char **argv)
                 else if (k == BTN_L1 || k == BTN_R1) {
                     int novo = proximo_sistema(sistema, k == BTN_L1 ? -1 : 1);
                     if (novo != sistema) {
+                        registro_evento(REG_LAUNCHER, "sistema_trocado", "de=%s para=%s", SISTEMAS[sistema].chave,
+                                        SISTEMAS[novo].chave);
                         sistema_de = sistema;
                         sistema = novo;
                         dir_sistema = k == BTN_L1 ? -1 : 1;
@@ -2669,6 +2732,7 @@ int main(int argc, char **argv)
                 else if (k == BTN_A) {
                     anim = ANIM_INSERIR;
                     anim_t0 = SDL_GetTicks();
+                    t_inserir = anim_t0;
                     anim_dur = MOVIMENTO_INSERT;
                 }
             } while (SDL_PollEvent(&ev));
@@ -2688,15 +2752,18 @@ int main(int argc, char **argv)
         if (sair)
             continue;
         if (atalhos_abertos()) {
+            reg_tela("atalhos");
             atalhos_desenhar(); // por cima de qualquer tela, enquanto o MENU estiver segurado
         }
         else if (controles_jogo_aberto()) {
             controles_jogo_desenhar();
         }
         else if (sgdb_aberto()) {
+            reg_tela("buscar_capas");
             sgdb_desenhar();
         }
         else if (em_conectar) {
+            reg_tela("conectar");
             conectar_atualizar();
             char enviando[256];
             conectar_enviando(enviando, sizeof(enviando));
@@ -2708,18 +2775,23 @@ int main(int argc, char **argv)
                 desenhar_conectar();
         }
         else if (em_ajustes && ajuste_tela == AJ_WIFI) {
+            reg_tela("wifi");
             wifi_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
+            reg_tela("controles");
             desenhar_controles(controles_pagina);
         }
         else if (em_ajustes && ajuste_tela == AJ_SOBRE) {
+            reg_tela("sobre");
             desenhar_sobre();
         }
         else if (em_ajustes) {
+            reg_tela("ajustes");
             desenhar_ajustes(ajuste_sel);
         }
         else if (em_opcoes && confirmando) {
+            reg_tela("apagar");
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
         }
         else if (em_opcoes && confirmando_ocultar) {
@@ -2729,6 +2801,7 @@ int main(int argc, char **argv)
             nota_desenhar();
         }
         else if (em_opcoes) {
+            reg_tela("opcoes");
             if (sgdb_trocou_capa()) { // capa do SteamGridDB aplicada: previa nova
                 SDL_FreeSurface(previa);
                 previa = montar_previa(sistema, &jogos[pilha[sistema][foco_pilha[sistema]]]);
@@ -2736,9 +2809,11 @@ int main(int argc, char **argv)
             desenhar_opcoes(sistema, opcao_sel, previa);
         }
         else if (vazio) {
+            reg_tela("vazio");
             desenhar_vazio();
         }
         else {
+            reg_tela("biblioteca");
             desenhar_fundo();
             if (anim == ANIM_CARROSSEL)
                 pos = pos_de + (foco_pilha[sistema] - pos_de) * ease_out(prog);
@@ -2784,6 +2859,9 @@ int main(int argc, char **argv)
             fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", SDL_GetTicks() - t_inicio,
                     num_jogos);
             primeiro_quadro = false;
+            registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", SDL_GetTicks() - t_inicio,
+                               "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
+                               tema == &TEMA_CLARO ? "claro" : "escuro");
         }
 
         if (anim != ANIM_NENHUMA && prog >= 1) {
@@ -2815,10 +2893,16 @@ int main(int argc, char **argv)
     }
 
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
-    if (em_conectar)
+    if (em_conectar) {
         conectar_fechar();
+        reler_aparencia(arq_estado);
+    }
     sgdb_fechar(); // curl em andamento
     menu_rapido_fechar();
+
+    if (!inserido) // com jogo, o jogo_inserido conta o que aconteceu
+        registro_resultado(REG_LAUNCHER, "launcher_fechado", NULL, SDL_GetTicks() - t_inicio, "motivo=%s",
+                           abrir_retroarch ? "retroarch" : "saiu");
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);
@@ -2852,6 +2936,11 @@ int main(int argc, char **argv)
             fclose(f);
         }
         registrar_recente(arq_recentes, j->nome, j->caminho, launch);
+        const char *arquivo = strrchr(j->caminho, '/');
+        registro_resultado(REG_LAUNCHER, "jogo_inserido", "ok", SDL_GetTicks() - t_inserir,
+                           "sistema=%s nome=%s arquivo=%s capa=%s escolha=%s na_biblioteca_ms=%u",
+                           SISTEMAS[sistema].chave, j->nome, arquivo ? arquivo + 1 : j->caminho, capa_usada(j),
+                           CAPA_CHAVE[j->capa], SDL_GetTicks() - t_inicio);
         gerar_fundo_jogo(j);
         printf("%s", cmd);
     }
