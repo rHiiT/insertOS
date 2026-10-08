@@ -46,6 +46,7 @@ ICONES = {
     "wifi-low": [24],
     "wifi-high": [24],
     "lock": [24],
+    "image-down": [24],
 }
 
 

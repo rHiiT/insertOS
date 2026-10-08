@@ -34,7 +34,7 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 | A | Insere o cartucho (joga) |
 | B | Cancela a inserção |
 | X | Ajustes do OrangeOS |
-| Y | Opções do jogo em foco (capa, apagar) |
+| Y | Opções do jogo em foco (capa, buscar capa, apagar) |
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
 
@@ -48,10 +48,10 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
 | ← / → ou A | Altera o valor do item (ex.: Tema Escuro ↔ Claro, aplicado na hora) |
-| A ou → em Wi-Fi, Conectar celular, Controles ou Sobre | Abre a tela do item |
+| A ou → em Wi-Fi, Conectar celular, Buscar capas, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"), **Conectar celular**, **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Preenche as laterais do jogo com as cores da capa.").
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Pinta as laterais com as cores da capa."). A ajuda cabe numa linha (até 40 caracteres).
 
 ### Controles
 
@@ -98,14 +98,31 @@ O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 
 | Atalho | Ação |
 |---|---|
-| ↑ / ↓ | Capa / Apagar jogo |
+| ↑ / ↓ | Capa / Buscar capa / Apagar jogo |
 | ← / → ou A | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
+| A ou → em Buscar capa | Abre a busca no SteamGridDB (abaixo) |
 | A em Apagar jogo | Abre a confirmação |
 | B ou Y | Volta à biblioteca (a capa escolhida já está valendo) |
 
 O nome do jogo aparece em até 2 linhas sob o cartucho.
 
 Confirmação de apagar: ← / → liga "Saves também"; **A apaga** (botão em `COR_PERIGO`), B cancela. Apaga a ROM, a imagem da `Imgs`, a entrada nos recentes e, se pedido, os arquivos `<nome>.*` em `Saves/CurrentProfile/{saves,states}/<core>/`.
+
+### Buscar capa e Buscar capas (SteamGridDB)
+
+| Tela | Atalho | Ação |
+|---|---|---|
+| Buscando (qualquer pedido) | B | Cancela e volta |
+| Lista "Qual destes é…?" | ↑ / ↓ | Jogo encontrado anterior / próximo |
+| | A ou → | Ver as capas do jogo |
+| | B | Volta às Opções |
+| Capas sobre o cartucho | ← / → | Capa anterior / próxima |
+| | A | Usa a capa (antes de a prévia chegar: usa assim que chegar) |
+| | B | Outro jogo (volta à lista) ou Voltar; enquanto espera para aplicar, cancela |
+| Buscar capas (Ajustes) | B | Para; no resumo, volta aos Ajustes |
+| Avisos e erros | B | Volta |
+
+Fluxo e textos em [imagem-do-jogo.md](imagem-do-jogo.md#capas-do-steamgriddb-pelo-console).
 
 ## Removidos em relação ao Onion
 

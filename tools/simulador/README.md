@@ -43,10 +43,27 @@ Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada bo
 | `ORANGE_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `ORANGE_BATERIA=7` |
 | `ORANGE_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
 | `ORANGE_PORTA` | `8080` | Porta do servidor da página do celular |
+| `ORANGE_SGDB_BASE` / `ORANGE_SGDB_CDN` | (o SteamGridDB de verdade) | API e CDN das capas; aponte para o `sgdb_falso.py` nos testes |
 
 ## Conectar celular
 
 No simulador, a tela não mexe no Wi-Fi do PC: o `tools/simulador/conectar.sh` sobe o servidor de verdade com o IP do PC na rede local. A tela mostra os dois QR codes como no aparelho, mas a rede do primeiro (`OrangeOS-1A2B`) é fictícia: com o celular na mesma rede do PC, pule o passo 1 e aponte a câmera para o QR code da página. Jogos, capas e saves enviados vão para a pasta de ROMs e para `~/.local/share/orangeos-simulador/`; a chave do SteamGridDB salva pela página fica na mesma pasta. Se o celular não abrir a página, confira se o firewall do PC libera a porta 8080.
+
+## Capas do SteamGridDB
+
+Opções (Y) › Buscar capa e Ajustes › Buscar capas usam o curl do sistema e a chave salva pela página do celular em `~/.local/share/orangeos-simulador/steamgriddb.key`. Com a chave e internet, a busca é real.
+
+Para testar sem internet, use o SteamGridDB falso (`tools/simulador/sgdb_falso.py`): serve a API e PNGs gerados na hora, com um caso para cada caminho (lista de jogos para "Tetris", jogo sem capas para "Alleyway", nada encontrado para "Shantae"). Aceita qualquer chave, menos `chave-recusada` (401). `--atraso 0.5` simula rede lenta (para ver o progresso e cancelar com B) e `--cair-apos N` derruba a conexão depois de N pedidos.
+
+```sh
+python3 -I tools/simulador/sgdb_falso.py --porta 8765 &
+# sem chave salva pela página, qualquer uma serve para o servidor falso
+k=~/.local/share/orangeos-simulador/steamgriddb.key; [ -s "$k" ] || echo teste > "$k"
+ORANGE_SGDB_BASE=http://127.0.0.1:8765/api/v2 ORANGE_SGDB_CDN=http://127.0.0.1:8765/cdn/ \
+    tools/simulador/simular.sh /tmp/roms-copia
+```
+
+As capas aplicadas vão para a pasta `Imgs` das ROMs: use uma cópia se não quiser mexer na sua. Fora do `simular.sh`, `ORANGE_DADOS` diz a pasta da chave (sem ele, o launcher lê `/mnt/SDCARD/.tmp_update/config/steamgriddb.key`, como no aparelho) e `ORANGE_RAIZ`, a raiz do repositório, para o curl usar o `cacert.pem` do cartão.
 
 ## Limites
 

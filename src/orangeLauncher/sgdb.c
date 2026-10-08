@@ -1,0 +1,1294 @@
+// Capas do SteamGridDB pelo console (sgdb.h). Mesmos pedidos que a pagina do
+// celular fazia pelo orangeServidor, agora direto do launcher:
+//
+//   busca   <base>/search/autocomplete/<nome>
+//   grades  <base>/grids/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
+//   imagem  <cdn>/grid/<arquivo>.png (so do CDN do SteamGridDB)
+//
+// Quadradas (512 e 1024) no GB, GBC e PICO-8; largas (460x215 e 920x430,
+// quase 2:1 como o label) no GBA. So PNG: o SDL_image do aparelho nao abre
+// JPEG ("JPEG images are not supported"), entao a previa e a propria imagem
+// (as miniaturas do CDN sao quase sempre JPEG) e aplicar nao baixa de novo.
+//
+// O curl do Onion roda num processo filho, com o pacote de CAs do cartao. A
+// chave vai pela entrada padrao (-K -), nunca na linha de comando, que
+// aparece no `ps`. A saida chega por um pipe sem bloqueio, lido a cada quadro;
+// B mata o curl. ORANGE_SGDB_BASE e ORANGE_SGDB_CDN apontam para um servidor
+// falso nos testes (tools/simulador/sgdb_falso.py).
+//
+// A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), ja no
+// tamanho do label do cartucho em foco: e o que o launcher mostra, sem perda.
+
+#define _GNU_SOURCE // memrchr
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include <SDL/SDL_image.h>
+
+#include "cJSON.h"
+#include "interface.h"
+#include "keymap.h"
+#include "sgdb.h"
+
+#define SGDB_SISTEMA "/mnt/SDCARD/.tmp_update" // $sysdir do Onion: curl, CAs e a chave
+#define SGDB_RESPOSTA_MAX (8 << 20)            // capa de 1024 px em PNG: ~1,5 MB; folga
+#define SGDB_TEMPO "20"                        // s por pedido
+#define SGDB_GRADES_MAX 20                     // capas por jogo
+#define SGDB_LOTE_NOMES 3                      // jogos sem capa listados no resumo
+
+// ------------------------------------------------------------------ caminhos
+
+static const char *sgdb_base(void)
+{
+    const char *b = getenv("ORANGE_SGDB_BASE"); // so para teste com servidor falso
+    return b ? b : "https://www.steamgriddb.com/api/v2";
+}
+
+static const char *sgdb_cdn(void)
+{
+    const char *c = getenv("ORANGE_SGDB_CDN");
+    return c ? c : "https://cdn2.steamgriddb.com/";
+}
+
+// A pagina do celular grava a chave em config/steamgriddb.key; no simulador,
+// na pasta de dados dele (ORANGE_DADOS), como o tools/simulador/conectar.sh.
+static void caminho_chave(char *saida, size_t n)
+{
+    const char *dados = getenv("ORANGE_DADOS");
+    if (dados)
+        snprintf(saida, n, "%s/steamgriddb.key", dados);
+    else
+        snprintf(saida, n, "%s/config/steamgriddb.key", SGDB_SISTEMA);
+}
+
+// So letras, numeros, "-" e "_" (a chave e hex de 32): nada que quebre a
+// linha de configuracao do curl.
+static bool ler_chave(char *chave, size_t n)
+{
+    char arq[MAX_CAMINHO];
+    caminho_chave(arq, sizeof(arq));
+    ler_arquivo(arq, chave, n);
+    chave[strcspn(chave, "\r\n\t ")] = '\0';
+    for (char *c = chave; *c; c++)
+        if (!isalnum((unsigned char)*c) && *c != '-' && *c != '_') {
+            *chave = '\0';
+            break;
+        }
+    return *chave != '\0';
+}
+
+// CAs do Onion: no aparelho em $sysdir/etc/ssl; no simulador, no repo.
+static void caminho_ca(char *saida, size_t n)
+{
+    const char *raiz = getenv("ORANGE_RAIZ");
+    if (raiz)
+        snprintf(saida, n, "%s/static/build/.tmp_update/etc/ssl/cacert.pem", raiz);
+    else
+        snprintf(saida, n, "%s/etc/ssl/cacert.pem", SGDB_SISTEMA);
+}
+
+// ------------------------------------------------------------------- pedido
+//
+// Um pedido por vez. O filho e o curl; o corpo chega pelo pipe e, no fim,
+// "-w" acrescenta "\n<codigo HTTP>".
+
+typedef enum { PED_NADA,
+               PED_BUSCA,
+               PED_GRADES,
+               PED_PREVIA, // imagem de uma grade, para a previa (e para aplicar)
+               PED_IMAGEM  // imagem da capa no lote
+} pedido_tipo_t;
+
+static struct {
+    pedido_tipo_t tipo;
+    int alvo; // PED_PREVIA: indice da grade
+    bool com_chave;
+    pid_t pid;
+    int fd;
+    char *buf;
+    size_t n, cap;
+    int codigo, http; // saida do curl e codigo HTTP, quando termina
+} ped = {.pid = -1, .fd = -1};
+
+static SDL_TimerID tique;
+
+static Uint32 tique_sgdb(Uint32 intervalo, void *param)
+{
+    (void)param;
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = SDL_USEREVENT;
+    SDL_PushEvent(&e);
+    return intervalo;
+}
+
+static void cancelar_pedido(void)
+{
+    if (ped.pid > 0) {
+        kill(ped.pid, SIGKILL);
+        waitpid(ped.pid, NULL, 0);
+    }
+    if (ped.fd >= 0)
+        close(ped.fd);
+    ped.pid = ped.fd = -1;
+    ped.tipo = PED_NADA;
+    ped.n = 0;
+}
+
+static bool pedir(pedido_tipo_t tipo, int alvo, const char *url, bool com_chave)
+{
+    char chave[128] = "", ca[MAX_CAMINHO], curl[MAX_CAMINHO];
+    cancelar_pedido();
+    if (com_chave && !ler_chave(chave, sizeof(chave)))
+        return false;
+    caminho_ca(ca, sizeof(ca));
+    snprintf(curl, sizeof(curl), "%s/bin/curl", SGDB_SISTEMA);
+    bool tem_ca = existe(ca);
+    const char *programa = existe(curl) ? curl : "curl"; // no PC, o do sistema
+
+    // O curl pode sair antes de ler a chave: escrever no pipe fechado nao
+    // deve derrubar o launcher.
+    signal(SIGPIPE, SIG_IGN);
+    int entrada[2], saida[2];
+    if (pipe(entrada) != 0)
+        return false;
+    if (pipe(saida) != 0) {
+        close(entrada[0]);
+        close(entrada[1]);
+        return false;
+    }
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == 0) {
+        signal(SIGPIPE, SIG_DFL);
+        dup2(entrada[0], 0);
+        dup2(saida[1], 1);
+        close(entrada[0]);
+        close(entrada[1]);
+        close(saida[0]);
+        close(saida[1]);
+        int nulo = open("/dev/null", O_WRONLY);
+        if (nulo >= 0)
+            dup2(nulo, 2);
+        const char *args[20];
+        int k = 0;
+        args[k++] = "curl";
+        args[k++] = "-sS";
+        args[k++] = "-L";
+        args[k++] = "--max-time";
+        args[k++] = SGDB_TEMPO;
+        args[k++] = "--max-filesize";
+        args[k++] = "8388608";
+        if (tem_ca) {
+            args[k++] = "--cacert";
+            args[k++] = ca;
+        }
+        args[k++] = "-K"; // configuracao (o cabecalho com a chave) pela entrada padrao
+        args[k++] = "-";
+        args[k++] = "-w";
+        args[k++] = "\n%{http_code}";
+        args[k++] = url;
+        args[k] = NULL;
+        execvp(programa, (char *const *)args);
+        _exit(127);
+    }
+    close(entrada[0]);
+    close(saida[1]);
+    if (pid < 0) {
+        close(entrada[1]);
+        close(saida[0]);
+        return false;
+    }
+    if (*chave)
+        dprintf(entrada[1], "header = \"Authorization: Bearer %s\"\n", chave);
+    memset(chave, 0, sizeof(chave));
+    close(entrada[1]);
+    fcntl(saida[0], F_SETFL, O_NONBLOCK);
+    fcntl(saida[0], F_SETFD, FD_CLOEXEC); // outros filhos (Conectar) nao herdam o pipe
+
+    ped.tipo = tipo;
+    ped.alvo = alvo;
+    ped.com_chave = com_chave;
+    ped.pid = pid;
+    ped.fd = saida[0];
+    ped.n = 0;
+    if (!tique)
+        tique = SDL_AddTimer(SGDB_LEITURA, tique_sgdb, NULL);
+    return true;
+}
+
+// Le o que chegou. Devolve true quando o curl terminou (codigo e http prontos).
+static bool ler_pedido(void)
+{
+    if (ped.fd < 0)
+        return false;
+    for (;;) {
+        if (ped.n + 1 >= ped.cap) {
+            size_t cap = ped.cap ? ped.cap * 2 : 64 << 10;
+            char *novo = cap <= SGDB_RESPOSTA_MAX * 2 ? realloc(ped.buf, cap) : NULL;
+            if (!novo) { // grande demais (ou sem memoria): vira erro do curl
+                cancelar_pedido();
+                ped.codigo = 63;
+                ped.http = 0;
+                return true;
+            }
+            ped.buf = novo;
+            ped.cap = cap;
+        }
+        ssize_t r = read(ped.fd, ped.buf + ped.n, ped.cap - ped.n - 1);
+        if (r > 0) {
+            ped.n += r;
+            continue;
+        }
+        if (r < 0 && errno == EINTR)
+            continue;
+        if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+            return false;
+        break; // fim
+    }
+    close(ped.fd);
+    ped.fd = -1;
+    int st = 0;
+    waitpid(ped.pid, &st, 0);
+    ped.pid = -1;
+    ped.codigo = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    ped.buf[ped.n] = '\0';
+    // memrchr: a imagem tem bytes nulos
+    char *ultima = ped.n ? memrchr(ped.buf, '\n', ped.n) : NULL;
+    ped.http = ultima ? atoi(ultima + 1) : 0;
+    if (ultima)
+        ped.n = ultima - ped.buf;
+    ped.buf[ped.n] = '\0';
+    return true;
+}
+
+typedef enum { RES_OK,
+               RES_VAZIO,        // 404: jogo sem capas, nada encontrado
+               RES_SEM_INTERNET, // curl nao resolveu o nome, nao conectou ou esgotou o tempo
+               RES_CHAVE,        // 401/403 com a chave
+               RES_SEM_CURL,
+               RES_FALHA,   // outro erro do curl (TLS, resposta grande demais)
+               RES_RESPOSTA // HTTP inesperado
+} resultado_t;
+
+static resultado_t resultado(void)
+{
+    if (ped.codigo == 127)
+        return RES_SEM_CURL;
+    if (ped.codigo == 6 || ped.codigo == 7 || ped.codigo == 28)
+        return RES_SEM_INTERNET;
+    if (ped.codigo != 0)
+        return RES_FALHA;
+    if ((ped.http == 401 || ped.http == 403) && ped.com_chave)
+        return RES_CHAVE;
+    if (ped.http == 404)
+        return RES_VAZIO;
+    return ped.http == 200 ? RES_OK : RES_RESPOSTA;
+}
+
+// Erros que valem para todos os pedidos seguintes: o lote para.
+static bool erro_geral(resultado_t r) { return r == RES_SEM_INTERNET || r == RES_CHAVE || r == RES_SEM_CURL || r == RES_FALHA; }
+
+typedef struct {
+    const char *linha[3];
+    icone_t icone;
+} aviso_t;
+
+static aviso_t aviso_erro(resultado_t r)
+{
+    switch (r) {
+    case RES_SEM_INTERNET:
+        return (aviso_t){{"Sem internet.", "Ligue o Wi-Fi em Ajustes.", ""}, IC_WIFI};
+    case RES_CHAVE:
+        return (aviso_t){{"O SteamGridDB recusou a chave.", "Confira a chave pelo celular:", "Conectar celular, aba Ajustes."},
+                         IC_CAPAS};
+    case RES_SEM_CURL:
+        return (aviso_t){{"curl não encontrado no console.", "", ""}, IC_CAPAS};
+    case RES_RESPOSTA:
+        return (aviso_t){{"O SteamGridDB não respondeu direito.", "Tente de novo daqui a pouco.", ""}, IC_CAPAS};
+    default:
+        return (aviso_t){{"Não deu para falar com o SteamGridDB.", "Tente de novo daqui a pouco.", ""}, IC_CAPAS};
+    }
+}
+
+static const aviso_t AVISO_SEM_CHAVE = {
+    {"Falta a chave do SteamGridDB.", "Cadastre a chave pelo celular:", "Conectar celular, aba Ajustes."}, IC_CAPAS};
+
+// -------------------------------------------------------------------- texto
+
+static void url_codificar(const char *s, char *saida, size_t n)
+{
+    size_t k = 0;
+    for (; *s && k + 4 < n; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~')
+            saida[k++] = c;
+        else
+            k += snprintf(saida + k, n - k, "%%%02X", c);
+    }
+    saida[k] = '\0';
+}
+
+// So imagens do CDN do SteamGridDB, com nome simples.
+static bool url_do_cdn(const char *url)
+{
+    const char *cdn = sgdb_cdn();
+    size_t k = strlen(cdn);
+    return strncmp(url, cdn, k) == 0 && !strstr(url, "..") &&
+           strspn(url + k, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-") == strlen(url + k);
+}
+
+// Nome para a busca, como a pagina fazia: "Legend of Zelda, The - Link's
+// Awakening" vira "The Legend of Zelda: Link's Awakening".
+static void termo_busca(const char *nome, char *saida, size_t n)
+{
+    char tmp[MAX_NOME * 2];
+    const char *the = NULL;
+    for (const char *p = strstr(nome, ", The"); p; p = strstr(p + 1, ", The"))
+        if (p > nome && !isalnum((unsigned char)p[5]))
+            the = p;
+    if (the)
+        snprintf(tmp, sizeof(tmp), "The %.*s%s", (int)(the - nome), nome, the + 5);
+    else
+        snprintf(tmp, sizeof(tmp), "%s", nome);
+    size_t k = 0;
+    for (const char *p = tmp; *p && k + 2 < n; p++) {
+        if (strncmp(p, " - ", 3) == 0) {
+            saida[k++] = ':';
+            saida[k++] = ' ';
+            p += 2;
+        }
+        else
+            saida[k++] = *p;
+    }
+    saida[k] = '\0';
+}
+
+// Para comparar nomes: so letras e numeros, minusculas, sem acento
+// ("Pokémon Crystal Version" == "Pokemon: Crystal Version").
+static void normalizar(const char *s, char *saida, size_t n)
+{
+    static const char LATIN[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"; // U+00C0 a U+00FF
+    size_t k = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p && k + 1 < n; p++) {
+        unsigned char c = *p;
+        if (c == 0xC3 && p[1] >= 0x80 && p[1] <= 0xBF)
+            c = LATIN[*++p - 0x80];
+        else if (c >= 0x80)
+            continue;
+        if (isalnum(c))
+            saida[k++] = tolower(c);
+    }
+    saida[k] = '\0';
+}
+
+// Texto que veio da API, numa linha so.
+static void copiar_texto(char *saida, size_t n, const cJSON *v)
+{
+    snprintf(saida, n, "%s", cJSON_IsString(v) ? v->valuestring : "");
+    for (char *c = saida; *c; c++)
+        if ((unsigned char)*c < 0x20)
+            *c = ' ';
+}
+
+// ---------------------------------------------------------------- respostas
+
+typedef struct {
+    int id;
+    char nome[MAX_NOME];
+    int ano; // 0: sem data
+} achado_t;
+
+typedef struct {
+    char url[MAX_CAMINHO];
+    char autor[64];
+    SDL_Surface *label;    // imagem ja no tamanho do label: previa e o que se grava
+    SDL_Surface *cartucho; // cartucho em foco com a imagem, para a tela
+    const char *erro;      // previa que nao veio
+} grade_t;
+
+// Devolve quantos jogos leu, ou -1 se a resposta nao e JSON.
+static int ler_achados(achado_t *out, int max)
+{
+    cJSON *raiz = cJSON_ParseWithLength(ped.buf, ped.n);
+    if (!raiz)
+        return -1;
+    int n = 0;
+    const cJSON *g;
+    cJSON_ArrayForEach(g, cJSON_GetObjectItemCaseSensitive(raiz, "data"))
+    {
+        if (n == max)
+            break;
+        const cJSON *id = cJSON_GetObjectItemCaseSensitive(g, "id");
+        const cJSON *nome = cJSON_GetObjectItemCaseSensitive(g, "name");
+        const cJSON *data = cJSON_GetObjectItemCaseSensitive(g, "release_date");
+        if (!cJSON_IsNumber(id) || !cJSON_IsString(nome))
+            continue;
+        out[n].id = id->valueint;
+        copiar_texto(out[n].nome, sizeof(out[n].nome), nome);
+        out[n].ano = 0;
+        if (cJSON_IsNumber(data) && data->valuedouble > 0) {
+            time_t t = (time_t)data->valuedouble;
+            struct tm tm;
+            if (gmtime_r(&t, &tm))
+                out[n].ano = tm.tm_year + 1900;
+        }
+        n++;
+    }
+    cJSON_Delete(raiz);
+    return n;
+}
+
+// So o endereco e o autor de cada grade PNG do CDN.
+static int ler_grades(grade_t *out, int max)
+{
+    cJSON *raiz = cJSON_ParseWithLength(ped.buf, ped.n);
+    if (!raiz)
+        return -1;
+    int n = 0;
+    const cJSON *g;
+    cJSON_ArrayForEach(g, cJSON_GetObjectItemCaseSensitive(raiz, "data"))
+    {
+        if (n == max)
+            break;
+        const cJSON *url = cJSON_GetObjectItemCaseSensitive(g, "url");
+        const cJSON *mime = cJSON_GetObjectItemCaseSensitive(g, "mime");
+        const cJSON *autor = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(g, "author"), "name");
+        if (!cJSON_IsString(url) || !url_do_cdn(url->valuestring) || strlen(url->valuestring) >= MAX_CAMINHO ||
+            (cJSON_IsString(mime) && strcmp(mime->valuestring, "image/png") != 0))
+            continue;
+        memset(&out[n], 0, sizeof(out[n]));
+        snprintf(out[n].url, sizeof(out[n].url), "%s", url->valuestring);
+        copiar_texto(out[n].autor, sizeof(out[n].autor), autor);
+        n++;
+    }
+    cJSON_Delete(raiz);
+    return n;
+}
+
+// O resultado com o mesmo nome do jogo; sem nenhum, o primeiro (o mais relevante).
+static int melhor_achado(const achado_t *a, int n, const char *termo)
+{
+    char alvo[MAX_NOME * 2], nome[MAX_NOME * 2];
+    normalizar(termo, alvo, sizeof(alvo));
+    for (int i = 0; i < n; i++) {
+        normalizar(a[i].nome, nome, sizeof(nome));
+        if (strcmp(nome, alvo) == 0)
+            return i;
+    }
+    return 0;
+}
+
+static void url_busca(const char *termo, char *url, size_t n)
+{
+    char cod[MAX_NOME * 3];
+    url_codificar(termo, cod, sizeof(cod));
+    snprintf(url, n, "%s/search/autocomplete/%s", sgdb_base(), cod);
+}
+
+static void url_grades(int id, sistema_t s, char *url, size_t n)
+{
+    const char *dim = s == SIS_GBA ? "460x215,920x430" : "512x512,1024x1024";
+    snprintf(url, n, "%s/grids/game/%d?dimensions=%s&types=static&mimes=image/png&nsfw=false", sgdb_base(), id, dim);
+}
+
+// Imagem baixada -> label do cartucho em foco (recorte pelo centro). Partes
+// transparentes ficam sobre preto, como num label impresso.
+static SDL_Surface *decodificar_label(sistema_t s)
+{
+    SDL_RWops *rw = SDL_RWFromConstMem(ped.buf, (int)ped.n);
+    SDL_Surface *img = rw ? IMG_Load_RW(rw, 1) : NULL;
+    if (!img)
+        return NULL;
+    if (img->flags & SDL_SRCALPHA) {
+        SDL_Surface *opaca = superficie_32(img->w, img->h);
+        SDL_FillRect(opaca, NULL, mapear(opaca, PRETO));
+        SDL_BlitSurface(img, NULL, opaca, NULL);
+        SDL_FreeSurface(img);
+        img = opaca;
+    }
+    SDL_Rect lb = moldes[s].label_foco;
+    SDL_Surface *label = escalar_preencher(img, lb.w, lb.h);
+    SDL_FreeSurface(img);
+    return label;
+}
+
+// Grava o label como a imagem do cartao do jogo (arquivo temporario e rename:
+// sem PNG pela metade se faltar energia).
+static bool gravar_capa(const jogo_t *j, SDL_Surface *label)
+{
+    char img[MAX_CAMINHO * 2], tmp[MAX_CAMINHO * 2 + 8];
+    caminho_imagem(j->caminho, img, sizeof(img));
+    char *barra = strrchr(img, '/');
+    if (barra) {
+        *barra = '\0';
+        mkdir(img, 0755); // a pasta Imgs pode nao existir ainda
+        *barra = '/';
+    }
+    Uint8 *rgba = malloc((size_t)label->w * label->h * 4);
+    if (!rgba)
+        return false;
+    SDL_LockSurface(label);
+    for (int y = 0; y < label->h; y++) {
+        Uint32 *px = (Uint32 *)((Uint8 *)label->pixels + y * label->pitch);
+        for (int x = 0; x < label->w; x++) {
+            Uint8 *d = rgba + ((size_t)y * label->w + x) * 4;
+            SDL_GetRGB(px[x], label->format, &d[0], &d[1], &d[2]);
+            d[3] = 255;
+        }
+    }
+    SDL_UnlockSurface(label);
+    snprintf(tmp, sizeof(tmp), "%s.tmp", img);
+    bool ok = salvar_png(tmp, rgba, label->w, label->h) && rename(tmp, img) == 0;
+    if (!ok)
+        remove(tmp);
+    free(rgba);
+    return ok;
+}
+
+// -------------------------------------------------------------------- estado
+
+typedef enum { ET_FECHADO,
+               ET_MENSAGEM, // aviso ou erro; B volta para `volta`
+               ET_ESPERA,   // pedido em andamento; B cancela e volta para `volta`
+               ET_LISTA,    // jogos encontrados
+               ET_GRADES,   // capas sobre o cartucho
+               ET_LOTE,     // buscar capas para todos
+               ET_LOTE_FIM } etapa_t;
+
+static etapa_t etapa = ET_FECHADO, volta = ET_FECHADO;
+static const char *titulo = "SteamGridDB";
+static char aviso[3][160]; // ET_MENSAGEM
+static icone_t aviso_icone;
+static bool aviso_e_erro;
+static char espera_msg[64], espera_detalhe[MAX_NOME + 8]; // ET_ESPERA
+
+static int jogo_idx = -1; // jogo das Opcoes
+static const char *arq_capas;
+static char termo[MAX_NOME];
+static achado_t achados[SGDB_LISTA_MAX];
+static int num_achados, achado_sel;
+static grade_t grades[SGDB_GRADES_MAX];
+static int num_grades, grade_sel;
+static bool aplicar_pendente; // A antes da previa chegar: aplica quando ela vier
+static bool trocou;
+static SDL_Surface *cartucho_vazio; // molde com o label liso, enquanto a previa nao vem
+
+// Lote
+static int lote[MAX_JOGOS], lote_n, lote_i, lote_aplicadas, lote_sem_capa;
+static char lote_sem_nomes[SGDB_LOTE_NOMES][MAX_NOME];
+static bool lote_parado, lote_erro;
+static aviso_t lote_aviso;
+static SDL_Surface *lote_cartucho; // ultima capa aplicada (ou o jogo atual, antes da primeira)
+static int lote_cartucho_idx = -1;
+
+static void mostrar_aviso(aviso_t a, bool erro, etapa_t depois)
+{
+    for (int i = 0; i < 3; i++)
+        snprintf(aviso[i], sizeof(aviso[i]), "%s", a.linha[i]);
+    aviso_icone = a.icone;
+    aviso_e_erro = erro;
+    volta = depois;
+    etapa = ET_MENSAGEM;
+}
+
+static void esperar(const char *msg, const char *detalhe, etapa_t depois)
+{
+    snprintf(espera_msg, sizeof(espera_msg), "%s", msg);
+    snprintf(espera_detalhe, sizeof(espera_detalhe), "“%s”", detalhe);
+    volta = depois;
+    etapa = ET_ESPERA;
+}
+
+static void liberar_grades(void)
+{
+    for (int i = 0; i < num_grades; i++) {
+        if (grades[i].label)
+            SDL_FreeSurface(grades[i].label);
+        if (grades[i].cartucho)
+            SDL_FreeSurface(grades[i].cartucho);
+    }
+    num_grades = grade_sel = 0;
+    aplicar_pendente = false;
+}
+
+static void trocar_lote_cartucho(SDL_Surface *c, int idx)
+{
+    if (lote_cartucho)
+        SDL_FreeSurface(lote_cartucho);
+    lote_cartucho = c;
+    lote_cartucho_idx = idx;
+}
+
+void sgdb_fechar(void)
+{
+    cancelar_pedido();
+    liberar_grades();
+    trocar_lote_cartucho(NULL, -1);
+    if (cartucho_vazio)
+        SDL_FreeSurface(cartucho_vazio);
+    cartucho_vazio = NULL;
+    if (tique)
+        SDL_RemoveTimer(tique);
+    tique = NULL;
+    free(ped.buf);
+    ped.buf = NULL;
+    ped.cap = 0;
+    if (lote_aplicadas)
+        sync(); // capas novas no cartao antes de a pessoa desligar
+    lote_aplicadas = 0;
+    etapa = ET_FECHADO;
+}
+
+bool sgdb_aberto(void) { return etapa != ET_FECHADO; }
+
+bool sgdb_trocou_capa(void)
+{
+    bool t = trocou && etapa == ET_FECHADO;
+    if (t)
+        trocou = false;
+    return t;
+}
+
+static void falha_pedido(etapa_t depois)
+{
+    mostrar_aviso((aviso_t){{"Não deu para buscar agora.", "Tente de novo daqui a pouco.", ""}, IC_CAPAS}, true, depois);
+}
+
+// ---------------------------------------------------------------- um jogo
+
+static void buscar_grades(int i)
+{
+    char url[MAX_CAMINHO];
+    achado_sel = i;
+    liberar_grades();
+    url_grades(achados[i].id, jogos[jogo_idx].sistema, url, sizeof(url));
+    etapa_t depois = num_achados > 1 ? ET_LISTA : ET_FECHADO;
+    if (!pedir(PED_GRADES, 0, url, true))
+        falha_pedido(depois);
+    else
+        esperar("Buscando capas", achados[i].nome, depois);
+}
+
+// Baixa a previa da grade escolhida e, depois, das vizinhas (uma de cada lado).
+static void proxima_previa(void)
+{
+    if (ped.pid > 0)
+        return;
+    static const int ORDEM[] = {0, 1, -1};
+    for (size_t k = 0; k < sizeof(ORDEM) / sizeof(ORDEM[0]); k++) {
+        int i = grade_sel + ORDEM[k];
+        if (i < 0 || i >= num_grades || grades[i].label || grades[i].erro)
+            continue;
+        if (!pedir(PED_PREVIA, i, grades[i].url, false))
+            grades[i].erro = "Não deu para baixar.";
+        return;
+    }
+}
+
+static void aplicar(grade_t *g)
+{
+    jogo_t *j = &jogos[jogo_idx];
+    if (!gravar_capa(j, g->label)) {
+        g->erro = "Não deu para gravar no cartão.";
+        aplicar_pendente = false;
+        return;
+    }
+    sync();
+    j->capa = CAPA_CARTAO; // quem escolheu a capa quer ve-la no cartucho
+    salvar_capas(arq_capas, jogos, num_jogos);
+    esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
+    trocou = true;
+    sgdb_fechar(); // volta as Opcoes, que mostram a capa aplicada
+}
+
+void sgdb_abrir_jogo(int idx, const char *capas)
+{
+    char chave[128], url[MAX_CAMINHO];
+    sgdb_fechar();
+    titulo = "SteamGridDB";
+    jogo_idx = idx;
+    arq_capas = capas;
+    num_achados = 0;
+    termo_busca(jogos[idx].nome, termo, sizeof(termo));
+    sistema_t s = jogos[idx].sistema;
+    cartucho_vazio = copiar(moldes[s].foco);
+    SDL_FillRect(cartucho_vazio, &moldes[s].label_foco, mapear(cartucho_vazio, COR_DESTAQUE));
+    if (!ler_chave(chave, sizeof(chave))) {
+        mostrar_aviso(AVISO_SEM_CHAVE, false, ET_FECHADO);
+        return;
+    }
+    url_busca(termo, url, sizeof(url));
+    if (!pedir(PED_BUSCA, 0, url, true))
+        falha_pedido(ET_FECHADO);
+    else
+        esperar("Buscando", termo, ET_FECHADO);
+}
+
+static void concluir_busca(void)
+{
+    resultado_t r = resultado();
+    int n = r == RES_OK ? ler_achados(achados, SGDB_LISTA_MAX) : r == RES_VAZIO ? 0
+                                                                                : -1;
+    if (r != RES_OK && r != RES_VAZIO) {
+        mostrar_aviso(aviso_erro(r), true, ET_FECHADO);
+        return;
+    }
+    if (n < 0) {
+        mostrar_aviso(aviso_erro(RES_RESPOSTA), true, ET_FECHADO);
+        return;
+    }
+    num_achados = n;
+    if (n == 0) {
+        char l1[160];
+        snprintf(l1, sizeof(l1), "Nada encontrado para “%s”.", termo);
+        mostrar_aviso((aviso_t){{l1, "Envie uma imagem pelo celular,", "em Conectar celular."}, IC_CAPAS},
+                      false, ET_FECHADO);
+        return;
+    }
+    // Um resultado so, ou um com o mesmo nome do jogo: direto para as capas
+    // (B volta a lista). Senao, a pessoa escolhe o jogo.
+    char alvo[MAX_NOME * 2], nome[MAX_NOME * 2];
+    achado_sel = melhor_achado(achados, n, termo);
+    normalizar(termo, alvo, sizeof(alvo));
+    normalizar(achados[achado_sel].nome, nome, sizeof(nome));
+    if (n == 1 || strcmp(alvo, nome) == 0)
+        buscar_grades(achado_sel);
+    else
+        etapa = ET_LISTA;
+}
+
+static void concluir_grades(void)
+{
+    resultado_t r = resultado();
+    etapa_t depois = num_achados > 1 ? ET_LISTA : ET_FECHADO;
+    if (r != RES_OK && r != RES_VAZIO) {
+        mostrar_aviso(aviso_erro(r), true, depois);
+        return;
+    }
+    int n = r == RES_OK ? ler_grades(grades, SGDB_GRADES_MAX) : 0;
+    if (n < 0) {
+        mostrar_aviso(aviso_erro(RES_RESPOSTA), true, depois);
+        return;
+    }
+    num_grades = n;
+    grade_sel = 0;
+    if (n == 0) {
+        bool largo = jogos[jogo_idx].sistema == SIS_GBA;
+        mostrar_aviso((aviso_t){{"Nenhuma capa neste formato.",
+                                 largo ? "Este jogo não tem capas largas" : "Este jogo não tem capas quadradas",
+                                 "em PNG no SteamGridDB."},
+                                IC_CAPAS},
+                      false, depois);
+        return;
+    }
+    etapa = ET_GRADES;
+    proxima_previa();
+}
+
+static void concluir_previa(void)
+{
+    grade_t *g = &grades[ped.alvo];
+    resultado_t r = resultado();
+    if (r == RES_SEM_INTERNET)
+        g->erro = "Sem internet.";
+    else if (r != RES_OK)
+        g->erro = "Não deu para baixar.";
+    else if (!(g->label = decodificar_label(jogos[jogo_idx].sistema)))
+        g->erro = "Não deu para abrir a imagem.";
+    else
+        g->cartucho = compor_foco(jogos[jogo_idx].sistema, jogos[jogo_idx].nome, g->label);
+    if (aplicar_pendente && ped.alvo == grade_sel) {
+        if (g->label) {
+            aplicar(g);
+            return;
+        }
+        aplicar_pendente = false;
+    }
+    proxima_previa();
+}
+
+// ------------------------------------------------------------------- lote
+
+static int comparar_lote(const void *a, const void *b)
+{
+    const jogo_t *x = &jogos[*(const int *)a], *y = &jogos[*(const int *)b];
+    if (x->sistema != y->sistema)
+        return x->sistema - y->sistema;
+    return strcasecmp(x->nome, y->nome);
+}
+
+static void lote_fim(void)
+{
+    cancelar_pedido();
+    if (lote_aplicadas)
+        sync();
+    etapa = ET_LOTE_FIM;
+}
+
+static void lote_sem(void)
+{
+    if (lote_sem_capa < SGDB_LOTE_NOMES)
+        snprintf(lote_sem_nomes[lote_sem_capa], MAX_NOME, "%s", jogos[lote[lote_i]].nome);
+    lote_sem_capa++;
+}
+
+// Proximo jogo da lista: busca pelo nome.
+static void lote_proximo(void)
+{
+    if (lote_i >= lote_n) {
+        lote_fim();
+        return;
+    }
+    const jogo_t *j = &jogos[lote[lote_i]];
+    if (!lote_aplicadas)
+        trocar_lote_cartucho(montar_previa(j->sistema, j), lote[lote_i]);
+    char url[MAX_CAMINHO];
+    termo_busca(j->nome, termo, sizeof(termo));
+    url_busca(termo, url, sizeof(url));
+    if (!pedir(PED_BUSCA, 0, url, true)) {
+        lote_erro = true;
+        lote_aviso = (aviso_t){{"Não deu para buscar agora.", "Tente de novo daqui a pouco.", ""}, IC_CAPAS};
+        lote_fim();
+    }
+}
+
+static void lote_avancar(void)
+{
+    lote_i++;
+    lote_proximo();
+}
+
+// Um pedido do lote terminou: segue para o proximo passo do jogo ou o
+// proximo jogo. Sem internet ou chave recusada, para tudo.
+static void lote_concluir(void)
+{
+    resultado_t r = resultado();
+    if (erro_geral(r)) {
+        cancelar_pedido();
+        if (lote_i == 0) { // logo no primeiro jogo: o aviso inteiro, como na busca de um jogo
+            mostrar_aviso(aviso_erro(r), true, ET_FECHADO);
+            return;
+        }
+        lote_erro = true;
+        lote_aviso = aviso_erro(r);
+        lote_fim();
+        return;
+    }
+    const jogo_t *j = &jogos[lote[lote_i]];
+    char url[MAX_CAMINHO];
+    if (r != RES_OK) {
+        lote_sem();
+        lote_avancar();
+        return;
+    }
+    if (ped.tipo == PED_BUSCA) {
+        achado_t a[SGDB_LISTA_MAX];
+        int n = ler_achados(a, SGDB_LISTA_MAX);
+        if (n <= 0) {
+            lote_sem();
+            lote_avancar();
+            return;
+        }
+        url_grades(a[melhor_achado(a, n, termo)].id, j->sistema, url, sizeof(url));
+        if (!pedir(PED_GRADES, 0, url, true)) {
+            lote_sem();
+            lote_avancar();
+        }
+        return;
+    }
+    if (ped.tipo == PED_GRADES) {
+        grade_t g[1];
+        if (ler_grades(g, 1) <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
+            lote_sem();
+            lote_avancar();
+        }
+        return;
+    }
+    SDL_Surface *label = decodificar_label(j->sistema);
+    if (label && gravar_capa(j, label)) {
+        lote_aplicadas++;
+        esvaziar_cache();
+        trocar_lote_cartucho(compor_foco(j->sistema, j->nome, label), lote[lote_i]);
+    }
+    else
+        lote_sem();
+    if (label)
+        SDL_FreeSurface(label);
+    lote_avancar();
+}
+
+void sgdb_abrir_lote(void)
+{
+    char chave[128];
+    sgdb_fechar();
+    titulo = "Buscar capas";
+    lote_n = lote_i = lote_aplicadas = lote_sem_capa = 0;
+    lote_parado = lote_erro = false;
+    int pico8 = 0;
+    for (int i = 0; i < num_jogos; i++) {
+        char img[MAX_CAMINHO * 2];
+        if (jogos[i].sistema == SIS_PICO8) { // tem o proprio label; "celeste" traria o jogo de PC
+            pico8++;
+            continue;
+        }
+        caminho_imagem(jogos[i].caminho, img, sizeof(img));
+        if (jogos[i].capa == CAPA_AUTO && !existe(img))
+            lote[lote_n++] = i;
+    }
+    if (num_jogos == 0) {
+        mostrar_aviso((aviso_t){{"Nenhum jogo no cartão.", "", ""}, IC_CAPAS}, false, ET_FECHADO);
+        return;
+    }
+    if (lote_n == 0) {
+        mostrar_aviso((aviso_t){{"Todos os jogos já têm capa.",
+                                 pico8 ? "Os de PICO-8 usam o label" : "",
+                                 pico8 ? "do próprio cartucho." : ""},
+                                IC_CAPAS},
+                      false, ET_FECHADO);
+        return;
+    }
+    if (!ler_chave(chave, sizeof(chave))) {
+        mostrar_aviso(AVISO_SEM_CHAVE, false, ET_FECHADO);
+        return;
+    }
+    qsort(lote, lote_n, sizeof(int), comparar_lote);
+    etapa = ET_LOTE;
+    lote_proximo();
+}
+
+// ------------------------------------------------------------- atualizar
+
+void sgdb_atualizar(void)
+{
+    if (etapa == ET_FECHADO || !ler_pedido()) {
+        if (ped.pid < 0 && tique) {
+            SDL_RemoveTimer(tique);
+            tique = NULL;
+        }
+        return;
+    }
+    pedido_tipo_t tipo = ped.tipo;
+    ped.tipo = PED_NADA;
+    if (etapa == ET_LOTE) {
+        ped.tipo = tipo; // lote_concluir olha qual passo terminou
+        lote_concluir();
+    }
+    else if (tipo == PED_BUSCA)
+        concluir_busca();
+    else if (tipo == PED_GRADES)
+        concluir_grades();
+    else if (tipo == PED_PREVIA)
+        concluir_previa();
+    if (ped.pid < 0 && tique) {
+        SDL_RemoveTimer(tique);
+        tique = NULL;
+    }
+}
+
+// ----------------------------------------------------------------- teclas
+
+void sgdb_tecla(SDLKey k)
+{
+    switch (etapa) {
+    case ET_MENSAGEM:
+        if (k == BTN_B || k == BTN_A) {
+            etapa = volta;
+            if (etapa == ET_FECHADO)
+                sgdb_fechar();
+        }
+        break;
+    case ET_ESPERA:
+        if (k == BTN_B) {
+            cancelar_pedido();
+            etapa = volta;
+            if (etapa == ET_FECHADO)
+                sgdb_fechar();
+        }
+        break;
+    case ET_LISTA:
+        if (k == BTN_UP && achado_sel > 0)
+            achado_sel--;
+        else if (k == BTN_DOWN && achado_sel < num_achados - 1)
+            achado_sel++;
+        else if (k == BTN_A || k == BTN_RIGHT)
+            buscar_grades(achado_sel);
+        else if (k == BTN_B)
+            sgdb_fechar();
+        break;
+    case ET_GRADES:
+        if ((k == BTN_LEFT && grade_sel > 0) || (k == BTN_RIGHT && grade_sel < num_grades - 1)) {
+            grade_sel += k == BTN_LEFT ? -1 : 1;
+            aplicar_pendente = false;
+            // a previa que esta vindo ficou longe: da lugar a da escolhida
+            if (ped.tipo == PED_PREVIA && abs(ped.alvo - grade_sel) > 1)
+                cancelar_pedido();
+            proxima_previa();
+        }
+        else if (k == BTN_A) {
+            grade_t *g = &grades[grade_sel];
+            if (g->label)
+                aplicar(g);
+            else {
+                g->erro = NULL; // A numa previa que falhou tenta de novo
+                aplicar_pendente = true;
+                proxima_previa();
+            }
+        }
+        else if (k == BTN_B) {
+            if (aplicar_pendente)
+                aplicar_pendente = false;
+            else {
+                cancelar_pedido();
+                liberar_grades();
+                if (num_achados > 1)
+                    etapa = ET_LISTA;
+                else
+                    sgdb_fechar();
+            }
+        }
+        break;
+    case ET_LOTE:
+        if (k == BTN_B) {
+            lote_parado = true;
+            lote_fim();
+        }
+        break;
+    case ET_LOTE_FIM:
+        if (k == BTN_B || k == BTN_A)
+            sgdb_fechar();
+        break;
+    default:
+        break;
+    }
+}
+
+// ---------------------------------------------------------------- desenho
+
+#define COL_X (OPCOES_LISTA_X + PILULA_PADDING)
+#define COL_W (640 - MARGEM - PILULA_PADDING - COL_X)
+#define COL_TOPO (AJUSTES_TOPO + AJUSTES_LINHA / 2)
+
+// "Buscando" com as reticencias andando, alinhado a esquerda.
+static void andando(const char *s, Uint32 cor, int x, int cy)
+{
+    char msg[96];
+    snprintf(msg, sizeof(msg), "%s%.*s", s, (int)(SDL_GetTicks() / 400 % 4), "...");
+    texto(fonte_body, msg, cor, x, cy, false);
+}
+
+// Cartucho a esquerda, com sombra, como nas Opcoes.
+static void desenhar_cartucho(SDL_Surface *c, sistema_t s)
+{
+    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - c->w / 2 + SOMBRA_DESLOC, CARTUCHO_CY - c->h / 2 + SOMBRA_DESLOC, 0, 0};
+    SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
+    blit_centro(c, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+}
+
+// Pilula sob o cartucho, em ate 2 linhas (mesma regra do nome nas Opcoes).
+static void pilula_cartucho(const char *s)
+{
+    char linhas[2][MAX_NOME];
+    int n = quebrar(fonte_body, s, 2 * (OPCOES_CARTUCHO_CX - MARGEM - PILULA_PADDING), linhas, 2);
+    int w = 0;
+    for (int i = 0; i < n; i++)
+        if (largura_texto(fonte_body, linhas[i]) > w)
+            w = largura_texto(fonte_body, linhas[i]);
+    w += 2 * PILULA_PADDING;
+    pilula(OPCOES_CARTUCHO_CX - w / 2, NOME_CY - PILULA_ALTURA / 2, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
+    for (int i = 0; i < n; i++)
+        texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
+}
+
+// Texto na coluna da direita, em ate `max` linhas; devolve o cy da proxima.
+static int coluna(const char *s, Uint32 cor, int cy, int max)
+{
+    char linhas[3][MAX_NOME];
+    int n = quebrar(fonte_body, s, COL_W, linhas, max > 3 ? 3 : max);
+    for (int i = 0; i < n; i++, cy += SGDB_COLUNA_LINHA)
+        texto(fonte_body, linhas[i], cor, COL_X, cy, false);
+    return cy;
+}
+
+static void desenhar_aviso(void)
+{
+    desenhar_icone(aviso_icone, 320, AVISO_ICONE_CY, aviso_e_erro ? COR_PERIGO : COR_TEXTO_SECUNDARIO);
+    texto_cortado(fonte_body, aviso[0], COR_TEXTO, 320, AVISO_LINHA1_CY, 640 - 2 * MARGEM, true);
+    texto_cortado(fonte_body, aviso[1], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA2_CY, 640 - 2 * MARGEM, true);
+    texto_cortado(fonte_body, aviso[2], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA3_CY, 640 - 2 * MARGEM, true);
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+}
+
+static void desenhar_espera(void)
+{
+    desenhar_icone(IC_CAPAS, 320, AVISO_ICONE_CY, COR_TEXTO_SECUNDARIO);
+    texto_andando(espera_msg, COR_TEXTO, AVISO_LINHA1_CY);
+    texto_cortado(fonte_body, espera_detalhe, COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA2_CY, 640 - 2 * MARGEM, true);
+    desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
+}
+
+static void desenhar_lista(void)
+{
+    char pergunta[MAX_NOME + 32];
+    snprintf(pergunta, sizeof(pergunta), "Qual destes é “%s”?", termo);
+    texto_cortado(fonte_body, pergunta, COR_TEXTO_SECUNDARIO, MARGEM + PILULA_PADDING,
+                  (AJUSTES_TOPO + SGDB_LISTA_TOPO) / 2 - ESPACO_1, 640 - 2 * (MARGEM + PILULA_PADDING), false);
+    for (int i = 0; i < num_achados; i++) {
+        int y = SGDB_LISTA_TOPO + i * (AJUSTES_LINHA + ESPACO_2), cy = y + AJUSTES_LINHA / 2;
+        if (i == achado_sel)
+            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
+        char ano[8] = "";
+        if (achados[i].ano)
+            snprintf(ano, sizeof(ano), "%d", achados[i].ano);
+        int w_ano = largura_texto(fonte_body, ano), x_dir = 640 - MARGEM - PILULA_PADDING;
+        texto(fonte_body, ano, i == achado_sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO, x_dir - w_ano, cy, false);
+        texto_cortado(fonte_body, achados[i].nome, COR_TEXTO, MARGEM + PILULA_PADDING, cy,
+                      x_dir - w_ano - ESPACO_4 - MARGEM - PILULA_PADDING, false);
+    }
+    desenhar_acoes("A", "Ver capas", COR_ACAO, "B", "Voltar");
+}
+
+static void desenhar_grades(void)
+{
+    const jogo_t *j = &jogos[jogo_idx];
+    grade_t *g = &grades[grade_sel];
+    desenhar_cartucho(g->cartucho ? g->cartucho : cartucho_vazio, j->sistema);
+    char pos[32];
+    if (num_grades > 1)
+        snprintf(pos, sizeof(pos), "< %d de %d >", grade_sel + 1, num_grades);
+    else
+        snprintf(pos, sizeof(pos), "1 capa");
+    pilula_cartucho(pos);
+
+    const achado_t *a = &achados[achado_sel];
+    int cy = coluna(a->nome, COR_TEXTO, COL_TOPO, 3);
+    if (a->ano) {
+        char ano[8];
+        snprintf(ano, sizeof(ano), "%d", a->ano);
+        cy = coluna(ano, COR_TEXTO_SECUNDARIO, cy, 1);
+    }
+    if (g->autor[0]) {
+        char autor[96];
+        snprintf(autor, sizeof(autor), "Capa de %s", g->autor);
+        coluna(autor, COR_TEXTO_SECUNDARIO, cy + ESPACO_4, 2);
+    }
+    // Situacao da previa, na altura da pilula sob o cartucho
+    if (aplicar_pendente && !g->erro)
+        andando("Baixando a capa", COR_TEXTO, COL_X, NOME_CY);
+    else if (g->erro)
+        coluna(g->erro, COR_PERIGO, NOME_CY, 2);
+    else if (!g->label)
+        andando("Baixando a prévia", COR_TEXTO_SECUNDARIO, COL_X, NOME_CY);
+
+    const char *b = aplicar_pendente ? "Cancelar" : num_achados > 1 ? "Outro jogo"
+                                                                    : "Voltar";
+    desenhar_acoes("A", "Usar esta capa", COR_ACAO, "B", b);
+}
+
+static void barra(int cy, int feitos, int total)
+{
+    int y = cy - ESPACO_2 / 2;
+    retangulo_cortado(COL_X, y, COL_W, ESPACO_2, COR_BORDA);
+    int w = total ? COL_W * feitos / total : 0;
+    if (w >= 2 * CANTO)
+        retangulo_cortado(COL_X, y, w, ESPACO_2, COR_ACAO);
+}
+
+static void desenhar_lote(void)
+{
+    if (lote_cartucho && lote_cartucho_idx >= 0) {
+        desenhar_cartucho(lote_cartucho, jogos[lote_cartucho_idx].sistema);
+        pilula_cartucho(jogos[lote_cartucho_idx].nome);
+    }
+    char linha[MAX_NOME + 32];
+    int cy = COL_TOPO;
+    bool fim = etapa == ET_LOTE_FIM;
+    if (!fim)
+        andando("Buscando capas", COR_TEXTO, COL_X, cy);
+    else if (lote_erro)
+        cy = coluna(lote_aviso.linha[0], COR_PERIGO, cy, 2) - SGDB_COLUNA_LINHA;
+    else if (lote_parado) {
+        snprintf(linha, sizeof(linha), "Parado em %d de %d.", lote_i + 1 > lote_n ? lote_n : lote_i + 1, lote_n);
+        texto(fonte_body, linha, COR_TEXTO, COL_X, cy, false);
+    }
+    else
+        texto(fonte_body, "Pronto.", COR_TEXTO, COL_X, cy, false);
+    cy += SGDB_COLUNA_LINHA;
+
+    if (fim && lote_erro) { // o que fazer: "Ligue o Wi-Fi em Ajustes."
+        cy = coluna(lote_aviso.linha[1], COR_TEXTO_SECUNDARIO, cy, 2);
+        cy = coluna(lote_aviso.linha[2], COR_TEXTO_SECUNDARIO, cy, 2);
+    }
+    else if (!fim) {
+        snprintf(linha, sizeof(linha), "%d de %d", lote_i + 1, lote_n);
+        texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, COL_X, cy, false);
+        cy += SGDB_COLUNA_LINHA;
+    }
+    barra(cy - ESPACO_2, fim && !lote_parado && !lote_erro ? lote_n : lote_i, lote_n);
+    cy += SGDB_COLUNA_LINHA;
+
+    if (!fim) // jogo da vez
+        cy = coluna(jogos[lote[lote_i]].nome, COR_TEXTO, cy, 2);
+    cy += ESPACO_2;
+    if (lote_aplicadas)
+        snprintf(linha, sizeof(linha), "%d %s", lote_aplicadas, lote_aplicadas == 1 ? "capa aplicada" : "capas aplicadas");
+    else
+        snprintf(linha, sizeof(linha), "Nenhuma capa aplicada");
+    cy = coluna(linha, COR_TEXTO, cy, 2);
+    if (lote_sem_capa) {
+        snprintf(linha, sizeof(linha), "%d sem capa%s", lote_sem_capa, fim && !lote_erro ? ":" : "");
+        cy = coluna(linha, COR_TEXTO_SECUNDARIO, cy, 1);
+    }
+    // Quais ficaram sem capa e o que fazer (com um erro na tela, nao cabe)
+    if (fim && lote_sem_capa && !lote_erro) {
+        int n = lote_sem_capa < SGDB_LOTE_NOMES ? lote_sem_capa : SGDB_LOTE_NOMES;
+        for (int i = 0; i < n; i++, cy += SGDB_COLUNA_LINHA)
+            texto_cortado(fonte_body, lote_sem_nomes[i], COR_TEXTO_SECUNDARIO, COL_X, cy, COL_W, false);
+        if (lote_sem_capa > n) {
+            snprintf(linha, sizeof(linha), "e mais %d", lote_sem_capa - n);
+            cy = coluna(linha, COR_TEXTO_SECUNDARIO, cy, 1);
+        }
+        coluna("Nesses, use Y › Buscar capa.", COR_TEXTO_SECUNDARIO, cy + ESPACO_2, 2);
+    }
+    if (fim)
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+    else
+        desenhar_acoes("B", "Parar", 0, NULL, NULL);
+}
+
+void sgdb_desenhar(void)
+{
+    desenhar_fundo();
+    desenhar_topo(titulo, NULL);
+    switch (etapa) {
+    case ET_MENSAGEM:
+        desenhar_aviso();
+        break;
+    case ET_ESPERA:
+        desenhar_espera();
+        break;
+    case ET_LISTA:
+        desenhar_lista();
+        break;
+    case ET_GRADES:
+        desenhar_grades();
+        break;
+    case ET_LOTE:
+    case ET_LOTE_FIM:
+        desenhar_lote();
+        break;
+    default:
+        break;
+    }
+}

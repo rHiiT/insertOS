@@ -34,16 +34,12 @@
 #include "interface.h"
 #include "keymap.h"
 #include "qrcodegen.h"
+#include "sgdb.h"
 #include "simulador.h"
 #include "tokens.h"
 #include "wifi.h"
 
 #define JANELA_CACHE 7 // foco, 2 vizinhos visiveis e 2 de folga de cada lado
-
-typedef struct {
-    SDL_Surface *foco, *foco_sombra, *vizinho;
-    SDL_Rect label_foco, label_vizinho;
-} molde_t;
 
 // Vizinhos desbotam em direcao a borda da tela: uma versao para cada lado.
 typedef enum { LADO_ESQ,
@@ -62,7 +58,7 @@ static int pilha[NUM_SISTEMAS][MAX_JOGOS];
 static int tam_pilha[NUM_SISTEMAS];
 static int foco_pilha[NUM_SISTEMAS];
 
-static molde_t moldes[NUM_SISTEMAS];
+molde_t moldes[NUM_SISTEMAS];
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
@@ -577,7 +573,7 @@ static void carregar_moldes(const char *res)
     }
 }
 
-static SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
+SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
 {
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->foco);
@@ -681,6 +677,7 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/wifi-low-24.png",
     "icones/wifi-high-24.png",
     "icones/lock-24.png",
+    "icones/image-down-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -1000,31 +997,36 @@ typedef enum { AJ_TEMA,
                AJ_BORDAS,
                AJ_WIFI,
                AJ_CONECTAR,
+               AJ_CAPAS,
                AJ_CONTROLES,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Wi-Fi", "Conectar celular", "Controles",
-                                                  "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Wi-Fi", "Conectar celular",
+                                                  "Buscar capas", "Controles", "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
 // jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
+// Uma linha so (ate 40 caracteres): com 6 itens, uma ajuda de 2 linhas
+// empurrava o ultimo para baixo das acoes.
 static const char *ajuste_ajuda(ajuste_t i)
 {
     switch (i) {
     case AJ_TEMA:
         return "Cores da interface: escuro ou claro.";
     case AJ_BORDAS:
-        return bordas_desfoque ? "Preenche as laterais do jogo com as cores da capa."
+        return bordas_desfoque ? "Pinta as laterais com as cores da capa."
                                : "Deixa as laterais do jogo pretas.";
     case AJ_WIFI:
         return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
-        return "Envie jogos e capas pelo celular, via Wi-Fi.";
+        return "Envie jogos e capas pelo celular.";
+    case AJ_CAPAS:
+        return "Busca no SteamGridDB os jogos sem capa.";
     case AJ_CONTROLES:
         return "Botões e atalhos do console.";
     default:
-        return "Versão do sistema e espaço livre no cartão.";
+        return "Versão e espaço livre no cartão.";
     }
 }
 
@@ -1035,9 +1037,9 @@ static void desenhar_ajustes(int selecionado)
 
     int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_AJUSTES; i++) {
-        int cy = y + AJUSTES_LINHA / 2;
+        int cy = y + AJUSTES_ITEM / 2;
         if (i == selecionado)
-            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
+            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_ITEM);
         int x = MARGEM + PILULA_PADDING, x_rotulo = x + 24 + ESPACO_2;
         icone_t ic = i == AJ_TEMA && tema != &TEMA_ESCURO ? IC_SOL : AJUSTES_ICONE[i];
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
@@ -1056,7 +1058,7 @@ static void desenhar_ajustes(int selecionado)
             snprintf(valor, sizeof(valor), ">"); // abre uma tela
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
-        y += AJUSTES_LINHA + ESPACO_2;
+        y += AJUSTES_ITEM + ESPACO_1;
 
         // Ajuda sob o item selecionado, alinhada ao rotulo; empurra os de baixo
         if (i == selecionado) {
@@ -1294,7 +1296,7 @@ static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const
 }
 
 // Cartucho em foco com a capa atual do jogo, para a previa das Opcoes.
-static SDL_Surface *montar_previa(int s, const jogo_t *j)
+SDL_Surface *montar_previa(int s, const jogo_t *j)
 {
     SDL_Surface *capa = carregar_capa(j, j->capa);
     SDL_Surface *p = compor_foco(s, j->nome, capa);
@@ -1304,6 +1306,7 @@ static SDL_Surface *montar_previa(int s, const jogo_t *j)
 }
 
 typedef enum { OP_CAPA,
+               OP_SGDB,
                OP_APAGAR,
                NUM_OPCOES } opcao_t;
 
@@ -1332,7 +1335,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     for (int i = 0; i < n; i++)
         texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 
-    const char *rotulos[NUM_OPCOES] = {"Capa", "Apagar jogo"};
+    const char *rotulos[NUM_OPCOES] = {"Capa", "Buscar capa", "Apagar jogo"};
     for (int i = 0; i < NUM_OPCOES; i++) {
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
@@ -1346,10 +1349,15 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             texto(fonte_body, valor, i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
                   640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
         }
+        else if (i == OP_SGDB) // abre a busca no SteamGridDB
+            texto(fonte_body, ">", i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
+                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
     }
     // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
+    else if (sel == OP_SGDB)
+        desenhar_acoes("A", "Buscar", COR_ACAO, "B", "Voltar");
     else
         desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
@@ -2042,6 +2050,10 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (sgdb_aberto()) { // SteamGridDB por cima das Opcoes ou dos Ajustes
+                    sgdb_tecla(k);
+                    continue;
+                }
                 if (em_conectar) {
                     // B fecha; com um envio em andamento, so depois de confirmar (A)
                     char enviando[256];
@@ -2102,6 +2114,8 @@ int main(int argc, char **argv)
                         wifi_abrir();
                         ajuste_tela = AJ_WIFI;
                     }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CAPAS)
+                        sgdb_abrir_lote();
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
@@ -2148,6 +2162,8 @@ int main(int argc, char **argv)
                             previa = montar_previa(sistema, j);
                         }
                     }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
+                        sgdb_abrir_jogo(idx, arq_capas);
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
                         com_saves = false;
@@ -2243,7 +2259,12 @@ int main(int argc, char **argv)
         if (prog > 1)
             prog = 1;
 
-        if (em_conectar) {
+        if (sgdb_aberto())
+            sgdb_atualizar(); // pode fechar a tela (capa aplicada): as Opcoes desenham neste quadro
+        if (sgdb_aberto()) {
+            sgdb_desenhar();
+        }
+        else if (em_conectar) {
             conectar_atualizar();
             char enviando[256];
             conectar_enviando(enviando, sizeof(enviando));
@@ -2270,6 +2291,10 @@ int main(int argc, char **argv)
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
         }
         else if (em_opcoes) {
+            if (sgdb_trocou_capa()) { // capa do SteamGridDB aplicada: previa nova
+                SDL_FreeSurface(previa);
+                previa = montar_previa(sistema, &jogos[pilha[sistema][foco_pilha[sistema]]]);
+            }
             desenhar_opcoes(sistema, opcao_sel, previa);
         }
         else if (vazio) {
@@ -2350,6 +2375,7 @@ int main(int argc, char **argv)
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
     if (em_conectar)
         conectar_fechar();
+    sgdb_fechar(); // curl em andamento
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);

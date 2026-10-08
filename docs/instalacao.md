@@ -41,7 +41,7 @@ Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.
 - **Pelo celular**: na biblioteca vazia, aperte **A** (Conectar celular). O console cria a própria rede: escaneie o primeiro QR code para entrar nela e o segundo para abrir a página. Em **Enviar**, escolha os jogos.
 - **Pelo computador**: copie os arquivos para `Roms/GB`, `Roms/GBC`, `Roms/GBA` e `Roms/PICO` no cartão (`.gb`, `.gbc`, `.gba`, `.p8`, `.p8.png`). Jogos compactados (`.zip`) ainda não são reconhecidos.
 
-A chave do SteamGridDB (para capas) se salva na aba **Ajustes** da página do celular; as capas o console busca com o Wi-Fi de casa ligado (Ajustes › Wi-Fi, no console).
+A chave do SteamGridDB (para capas) se salva na aba **Ajustes** da página do celular; as capas o console busca com o Wi-Fi de casa ligado (Ajustes › Wi-Fi, no console) em Ajustes › Buscar capas.
 
 ## Controles
 

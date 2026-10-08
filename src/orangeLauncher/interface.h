@@ -32,6 +32,7 @@ typedef enum {
     IC_WIFI_BAIXO,
     IC_WIFI_ALTO,
     IC_CADEADO,
+    IC_CAPAS,
     NUM_ICONES
 } icone_t;
 
@@ -46,6 +47,12 @@ typedef struct {
     Uint32 cor; // 0: cor padrao do tipo
 } item_t;
 
+// Molde de cartucho de cada sistema e a area do label (foco e vizinho).
+typedef struct {
+    SDL_Surface *foco, *foco_sombra, *vizinho;
+    SDL_Rect label_foco, label_vizinho;
+} molde_t;
+
 typedef enum { ANCORA_ESQ,
                ANCORA_CENTRO,
                ANCORA_DIR } ancora_t;
@@ -54,6 +61,7 @@ extern TTF_Font *fonte_body, *fonte_display;
 extern SDL_Surface *screen; // tela de desenho (640x480); apresentar() manda para o video
 extern jogo_t jogos[MAX_JOGOS];
 extern int num_jogos;
+extern molde_t moldes[NUM_SISTEMAS];
 
 SDL_Color cor_sdl(Uint32 rgb);
 Uint32 mapear(SDL_Surface *s, Uint32 rgb);
@@ -86,5 +94,7 @@ void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, 
 void texto_andando(const char *s, Uint32 cor, int cy);
 bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h);
 Uint32 misturar(Uint32 a, Uint32 b, double t);
+SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa);
+SDL_Surface *montar_previa(int s, const jogo_t *j);
 
 #endif

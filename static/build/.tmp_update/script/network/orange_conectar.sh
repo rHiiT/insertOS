@@ -37,12 +37,12 @@ escrever() {
     mv -f "$status.tmp" "$status"
 }
 
-ip_wlan0() {
-    ifconfig wlan0 2> /dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'
-}
-
+# Interruptor de Ajustes > Wi-Fi (chave "wifi" do system.json, ver orange_wifi.sh):
+# ligado, o cliente volta ao fechar a tela, mesmo que ainda nao tivesse rede.
 wifi_estava_ligado=0
-pgrep wpa_supplicant > /dev/null && [ -n "$(ip_wlan0)" ] && wifi_estava_ligado=1
+v=$(/customer/app/jsonval wifi 2> /dev/null)
+[ -n "$v" ] || v=$(sed -n 's/^[[:space:]]*"wifi":[[:space:]]*\([0-9]*\).*/\1/p' /mnt/SDCARD/system.json 2> /dev/null)
+[ "$v" = 1 ] && wifi_estava_ligado=1
 hotspot=0 # 1 depois de derrubar o cliente Wi-Fi para subir o hotspot
 servidor=""
 
