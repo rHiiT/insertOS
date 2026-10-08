@@ -47,6 +47,9 @@ ICONES = {
     "wifi-high": [24],
     "lock": [24],
     "image-down": [24],
+    "gauge": [24],
+    "volume-2": [24],
+    "battery-charging": [24],
 }
 
 

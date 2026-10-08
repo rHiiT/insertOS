@@ -39,6 +39,7 @@
 
 #include "./input_fd.h"
 #include "./menuButtonAction.h"
+#include "./menu_rapido_jogo.h"
 
 #define FAVORITES_PATH "/mnt/SDCARD/Roms/favourite.json"
 
@@ -196,7 +197,7 @@ void force_shutdown(void)
     exit(0);
 }
 
-void wait(int seconds)
+void wait_seconds(int seconds) // "wait" colidia com o de sys/wait.h (menu_rapido_jogo.h)
 {
     time_t t = time(NULL);
     while ((time(NULL) - t) < seconds) {
@@ -254,7 +255,7 @@ void deepsleep(void)
     }
 
     // Wait 30s before forcing a shutdown
-    wait(30);
+    wait_seconds(30);
     if (!temp_flag_get("shutting_down")) {
         force_shutdown();
     }
@@ -511,6 +512,18 @@ int main(void)
                 if (val == RELEASED && system_state == MODE_MAIN_UI) {
                     keyinput_send(HW_BTN_MENU, PRESSED);
                     keyinput_send(HW_BTN_MENU, RELEASED);
+                }
+                break;
+            case HW_BTN_A:
+                // MENU + A no jogo: menu rapido (menu_rapido_jogo.h). Ele so
+                // volta quando o painel fecha; o que o MENU fez enquanto isso
+                // ficou com ele.
+                if (val == PRESSED && comboKey_menu && b_BTN_Menu_Pressed && system_state == MODE_GAME) {
+                    bool menu = menu_rapido_jogo();
+                    b_BTN_Menu_Pressed = comboKey_menu = menu; // segue apertado: o soltar e fim de combo
+                    b_BTN_Not_Menu_Pressed = false;            // o A ja foi solto la dentro
+                    if (!menu)
+                        keyinput_enable(); // o MENU foi solto com o painel aberto
                 }
                 break;
             case HW_BTN_R1:
