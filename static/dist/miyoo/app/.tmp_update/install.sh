@@ -83,19 +83,19 @@ main() {
 
 prompt_update() {
     # Prompt for update or fresh install
-    prompt -r -m "Welcome to the Onion installer!\nPlease choose an action:" \
-        "Update (keep settings)" \
-        "Reinstall (reset settings)" \
-        "Update OS/RetroArch only"
+    prompt -r -m "Instalador do OrangeOS\nEscolha o que fazer:" \
+        "Atualizar (mantém ajustes e saves)" \
+        "Reinstalar (volta ao padrão)" \
+        "Só sistema e RetroArch"
     retcode=$?
 
     if [ $retcode -eq 0 ]; then
         # Update (keep settings)
         run_installation 0 0
     elif [ $retcode -eq 1 ]; then
-        prompt -r -m "Warning: Reinstall will reset everything,\nremoving any custom emus or apps." \
-            "Yes, reset my system" \
-            "Cancel"
+        prompt -r -m "Reinstalar volta tudo ao padrão.\nJogos e saves continuam no cartão." \
+            "Sim, reinstalar" \
+            "Cancelar"
         retcode=$?
 
         if [ $retcode -eq 0 ]; then
@@ -231,11 +231,11 @@ run_installation() {
     sync
     sleep 1
 
-    verb="Updating"
+    verb="Atualizando"
     verb2="Update"
 
     if [ $reset_configs -eq 1 ]; then
-        verb="Installing"
+        verb="Instalando"
         verb2="Installation"
         echo "Preparing installation..." >> /tmp/.update_msg
 
@@ -263,11 +263,11 @@ run_installation() {
 
     if [ $install_ra -eq 1 ]; then
         verify_file
-        install_core "1/2: $verb Onion..."
+        install_core "1/2: $verb OrangeOS..."
         install_retroarch "2/2: $verb RetroArch..."
     else
         verify_file
-        install_core "1/1: $verb Onion..."
+        install_core "1/1: $verb OrangeOS..."
         echo "Skipped installing RetroArch"
         rm -f $RA_PACKAGE_FILE
         rm -f $RA_PACKAGE_VERSION_FILE
@@ -320,19 +320,9 @@ run_installation() {
         touch $sysdir/.installed
         sync
 
-        # Show quick guide
-        if [ $reset_configs -eq 1 ]; then
-            cd /mnt/SDCARD/App/Onion_Manual/
-            ./launch.sh
-        fi
-
-        # Launch package manager
-        cd /mnt/SDCARD/App/PackageManager/
-        if [ $reset_configs -eq 1 ]; then
-            packageManager --confirm
-        else
-            packageManager --confirm --auto_update
-        fi
+        # OrangeOS: zero-config. Sem o manual do Onion e sem o gerenciador de
+        # pacotes ao fim da instalacao: os emuladores de GB, GBC, GBA e PICO-8
+        # ja vem instalados na imagem (Makefile, "Preinstalled emulators").
         free_mma
 
         cd $sysdir
