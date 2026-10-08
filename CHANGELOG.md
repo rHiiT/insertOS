@@ -2,6 +2,11 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
+## [0.1.0-alpha.6] - 2026-10-08
+
+### Jogo
+- Bordas do jogo (escala inteira) passam a usar o mesmo fundo do launcher — cor do tema e grade de pontos — em vez do desfoque com as cores da capa.
+
 ## [0.1.0-alpha.5] - 2026-10-08
 
 ### Corrigido

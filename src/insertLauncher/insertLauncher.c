@@ -1957,12 +1957,11 @@ static void recarregar_biblioteca(const char *roms, const char *arq_capas)
 // ------------------------------------------------------ fundo do jogo
 //
 // No jogo, o RetroArch mostra a imagem em escala inteira (pixel perfect) e
-// sobram bordas. Em vez de preto, o launcher gera ao inserir o cartucho um
-// fundo desfocado com as cores da capa: a capa reduzida a FUNDO_CELULAS
-// pontos (media de cada area), ampliada de forma suave para 640x480,
-// escurecida, com um buraco transparente exatamente onde o jogo aparece. O
-// RetroArch o desenha como overlay (runtime.sh, force_retroarch_cfg). Feito
-// uma vez por jogo: custo zero durante o jogo.
+// sobram bordas. Em vez de preto, o launcher gera ao inserir o cartucho o
+// mesmo fundo do launcher (fundo_grade: cor do tema + grade de pontos),
+// com um buraco transparente exatamente onde o jogo aparece. O RetroArch
+// o desenha como overlay (runtime.sh, force_retroarch_cfg). Feito uma vez
+// por jogo: custo zero durante o jogo.
 
 // Area do jogo na tela com escala inteira, centralizada pelo RetroArch:
 // GB/GBC 160x144 em 3x, GBA 240x160 em 2x (3x passaria de 640), PICO-8 128x128 em 3x.
@@ -2065,17 +2064,6 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
     return ok;
 }
 
-// Canais em int: com Uint32, "destino - origem" negativo dava a volta.
-Uint32 misturar(Uint32 a, Uint32 b, double t)
-{
-    int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-    int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-    int r = ar + (int)((br - ar) * t), g = ag + (int)((bg - ag) * t), bl = ab + (int)((bb - ab) * t);
-    return (Uint32)r << 16 | (Uint32)g << 8 | (Uint32)bl;
-}
-
-static const Uint32 COR_SISTEMA[NUM_SISTEMAS] = {COR_SYS_GB, COR_SYS_GBC, COR_SYS_GBA, COR_SYS_PICO8};
-
 // Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo; com
 // bordas pretas, apaga os dois. Pasta: INSERT_FUNDO ou /tmp.
 static void gerar_fundo_jogo(const jogo_t *j)
@@ -2089,53 +2077,26 @@ static void gerar_fundo_jogo(const jogo_t *j)
     if (!bordas_desfoque || !j)
         return;
 
-    // Cores de base: a capa reduzida a FUNDO_CELULAS pontos ou, sem capa, a
-    // cor do label gerado indo para a cor do sistema
-    Uint32 cel[FUNDO_CELULAS_H][FUNDO_CELULAS_W];
-    SDL_Surface *capa = carregar_capa(j, j->capa);
-    SDL_Surface *mini = capa ? escalar_preencher(capa, FUNDO_CELULAS_W, FUNDO_CELULAS_H) : NULL;
-    for (int y = 0; y < FUNDO_CELULAS_H; y++)
-        for (int x = 0; x < FUNDO_CELULAS_W; x++) {
-            if (mini) {
-                Uint8 r, g, b;
-                SDL_GetRGB(((Uint32 *)((Uint8 *)mini->pixels + y * mini->pitch))[x], mini->format, &r, &g, &b);
-                cel[y][x] = (Uint32)r << 16 | (Uint32)g << 8 | b;
-            }
-            else
-                cel[y][x] = misturar(cor_label(j->nome), COR_SISTEMA[j->sistema],
-                                     (double)(x + y) / (FUNDO_CELULAS_W + FUNDO_CELULAS_H - 2));
-        }
-    if (mini)
-        SDL_FreeSurface(mini);
-    if (capa)
-        SDL_FreeSurface(capa);
-
-    // Ampliacao bilinear para 640x480, escurecida para nao competir com o jogo
+    // Copia fundo_grade (fundo do launcher) para RGBA, com um buraco
+    // transparente onde o jogo aparece.
     Uint8 *rgba = malloc(640 * 480 * 4);
     if (!rgba)
         return;
     SDL_Rect area = AREA_JOGO[j->sistema];
+    SDL_LockSurface(fundo_grade);
     for (int y = 0; y < 480; y++) {
-        double fy = (y + 0.5) * FUNDO_CELULAS_H / 480 - 0.5;
-        int y0 = fy < 0 ? 0 : (int)fy, y1 = y0 + 1 < FUNDO_CELULAS_H ? y0 + 1 : y0;
-        double ty = fy < 0 ? 0 : fy - y0;
+        Uint32 *linha = (Uint32 *)((Uint8 *)fundo_grade->pixels + y * fundo_grade->pitch);
         for (int x = 0; x < 640; x++) {
             Uint8 *px = rgba + (y * 640 + x) * 4;
             if (x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h) {
                 px[0] = px[1] = px[2] = px[3] = 0; // buraco: o jogo aparece aqui
                 continue;
             }
-            double fx = (x + 0.5) * FUNDO_CELULAS_W / 640 - 0.5;
-            int x0 = fx < 0 ? 0 : (int)fx, x1 = x0 + 1 < FUNDO_CELULAS_W ? x0 + 1 : x0;
-            double tx = fx < 0 ? 0 : fx - x0;
-            Uint32 c = misturar(misturar(cel[y0][x0], cel[y0][x1], tx), misturar(cel[y1][x0], cel[y1][x1], tx), ty);
-            c = misturar(c, PRETO, FUNDO_ESCURECER);
-            px[0] = c >> 16;
-            px[1] = c >> 8;
-            px[2] = c;
+            SDL_GetRGB(linha[x], fundo_grade->format, &px[0], &px[1], &px[2]);
             px[3] = 255;
         }
     }
+    SDL_UnlockSurface(fundo_grade);
     bool ok = salvar_png(png, rgba, 640, 480);
     free(rgba);
     FILE *f = ok ? fopen(cfg, "w") : NULL;
