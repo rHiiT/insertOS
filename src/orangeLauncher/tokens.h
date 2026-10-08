@@ -191,6 +191,9 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define CONTROLES_COL2_X 276
 #define TECLA_FOLGA 4 // entre o nome e a borda da tecla com nome (L1, MENU, POWER)
 
+// Tela de atalhos do MENU segurado (atalhos.c)
+#define ATALHOS_SEGURAR 600 // ms com o MENU sozinho ate abrir; o keymon usa o mesmo no jogo
+
 // Wi-Fi: interruptor na linha de Ajustes (AJUSTES_TOPO), estado, e a lista de redes
 #define WIFI_LEITURA 250    // ms entre leituras do status do script
 #define WIFI_ESTADO 5000    // ms entre releituras do estado real com a tela parada
