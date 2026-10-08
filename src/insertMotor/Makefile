@@ -1,0 +1,34 @@
+# Motor do insertOS: frontend libretro proprio (docs/motor/levantamento.md).
+# No PC: `make` e `make run CORE=... ROM=...`. No toolchain do Onion (raiz):
+# `make with-toolchain CMD="-C src/insertMotor BUILD_DIR=/root/workspace/cache/motor-arm"`,
+# que define CROSS_COMPILE. Ainda fora do build do SO: o launcher segue abrindo o RetroArch.
+CC = $(CROSS_COMPILE)gcc
+CFLAGS ?= -O2
+# Fora do CFLAGS para valer tambem com `make CFLAGS="-g -fsanitize=address"`
+AVISOS = -Wall -Wextra
+INCLUDES = -I$(LIBRETRO) -I$(LAUNCHER)
+# libretro.h (MIT) copiado do RetroArch do submodulo third-party/RetroArch-patch
+LIBRETRO = ../../include/libretro
+# keymap.h (botoes do Miyoo) e simulador.h (janela e controle no PC)
+LAUNCHER = ../insertLauncher
+LDLIBS = -lSDL -ldl -lm
+
+TARGET = insertMotor
+BUILD_DIR ?= .
+
+all: $(BUILD_DIR)/$(TARGET)
+
+FONTES = $(wildcard *.c)
+
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h $(LAUNCHER)/simulador.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(AVISOS) $(INCLUDES) -o $@ $(FONTES) $(LDFLAGS) $(LDLIBS)
+
+# Roda no PC: make run CORE=/tmp/gambatte_libretro.so ROM=/tmp/jogo.gb
+run: $(BUILD_DIR)/$(TARGET)
+	INSERT_ESCALA=$(or $(INSERT_ESCALA),2) $(BUILD_DIR)/$(TARGET) $(CORE) $(ROM)
+
+clean:
+	rm -f $(BUILD_DIR)/$(TARGET)
+
+.PHONY: all run clean

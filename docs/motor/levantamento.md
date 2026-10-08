@@ -1,0 +1,189 @@
+# Motor próprio: levantamento
+
+> Escrito em 2026-10-08, antes do marco 1. O RetroArch (RA) continua em produção; o **insertMotor** é construído em paralelo e só entra no lugar dele, sistema por sistema, depois de medido no aparelho (marcos 5 e 6).
+
+O insertMotor é um frontend libretro pequeno, só para o insertOS: carrega os mesmos cores que o RA usa hoje (gpSP no GBA, Gambatte no GB/GBC, fake-08 no PICO-8) pela API do `libretro.h` (MIT) e não acompanha as atualizações do RA. Como o insertOS é GPL-3.0, como o RA e o Onion, podemos copiar do RA as peças difíceis, sempre com comentário de origem.
+
+Referências usadas neste levantamento:
+
+- RA do submódulo: `third-party/RetroArch-patch` no commit `f9e959f` ("Update to v1.22.2"), que aponta `submodules/RetroArch` para `libretro/RetroArch@69a4f0ea1e8aaf442ae4858f2e7f2b31a1776576` (`PACKAGE_VERSION "1.22.2"`, `version.all`). Os patches do Onion (`patches/*.patch`) mexem em mensagens, comandos de rede e no `float_to_s16.c`; **nenhum muda o formato de saves ou estados** (o `00003` só esconde a mensagem do autoload em `tasks/task_save.c`).
+- Drivers do Miyoo do Onion: `third-party/RetroArch-patch/src/` (copiados por cima do RA no build, `Makefile` alvo `assemble`).
+- Configuração do insertOS: `static/configs/RetroArch/.retroarch/retroarch.cfg`, `static/configs/Saves/CurrentProfile/config/`, `static/build/.tmp_update/runtime.sh`, `src/insertLauncher/biblioteca.c`.
+- Cores do aparelho: binários ARM prontos em `static/build/RetroArch/.retroarch/cores/` (`gpsp_libretro.so`, `gambatte_libretro.so` v0.5.0 `04e73b8`, `fake08_libretro.so` 0.0.2.20). O motor deve carregar **esses mesmos arquivos**: o formato do `.srm` e do estado é o do core, e só fica idêntico ao do RA se o core for o mesmo.
+
+## (a) O que um frontend libretro mínimo precisa
+
+Ordem de chamada (a mesma do RA, `runloop.c`):
+
+1. `dlopen` do core e `dlsym` das funções `retro_*` (o RA faz em `runloop.c`, `libretro_get_system_info` linha 3598 e `runloop_init_libretro_symbols` linha 3681).
+2. `retro_get_system_info` (pode ser antes do `retro_init`): `library_name` define a pasta dos saves, estados e opções; `need_fullpath` diz se o core quer só o caminho ou a ROM na memória.
+3. `retro_set_environment` **antes** do `retro_init`: os cores registram as opções aqui (o gpSP chama `libretro_set_core_options` dentro do `retro_set_environment`, `libretro/libretro.c:823`).
+4. `retro_set_video_refresh`, `retro_set_audio_sample`, `retro_set_audio_sample_batch`, `retro_set_input_poll`, `retro_set_input_state`; `retro_init`.
+5. `retro_load_game` (com `path` sempre, e `data`/`size` se `need_fullpath` for falso); `retro_get_system_av_info` (geometria, `timing.fps`, `timing.sample_rate`); `retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD)` (o `.rmp` do insertOS tem `input_libretro_device_p1 = "1"`).
+6. Laço: `retro_run` uma vez por quadro. Dentro dele o core chama `input_poll`, `input_state`, `video_refresh` (uma vez) e `audio_sample_batch` (várias).
+7. Saída: grava SRAM e estado, `retro_unload_game`, `retro_deinit`.
+
+### Environment
+
+O que os três cores pedem (contado em `gambatte-libretro/libgambatte/libretro/libretro.cpp`, `gpsp/libretro/libretro.c` e `fake-08/platform/libretro/libretro.cpp`):
+
+| Comando | Para quê | No marco 1 |
+|---|---|---|
+| `GET_LOG_INTERFACE` | log do core | stderr |
+| `SET_PIXEL_FORMAT` | RGB565 (os três), XRGB8888, 0RGB1555 (padrão) | os três aceitos |
+| `GET_SYSTEM_DIRECTORY` | BIOS: o gpSP procura `<dir>/gba_bios.bin` e, sem ela, usa a BIOS aberta embutida (`gpsp_bios = "auto"`, `libretro.c:1240`) | `INSERT_BIOS`, padrão `/mnt/SDCARD/BIOS` (`system_directory` do `retroarch.cfg`) |
+| `GET_SAVE_DIRECTORY` | o RA responde a pasta **já separada por core** (`runloop.c:1978` lê `savefile_dir`, que `runloop_path_set_redirect` troca por `saves/<core>`, `runloop.c:8403`) | igual |
+| `GET_CORE_OPTIONS_VERSION`, `SET_CORE_OPTIONS(_INTL)`, `SET_CORE_OPTIONS_V2(_INTL)`, `SET_VARIABLES`, `GET_VARIABLE`, `SET_VARIABLE`, `GET_VARIABLE_UPDATE`, `SET_CORE_OPTIONS_DISPLAY` | opções do core | versão 2; padrão de cada opção + valores do `.opt` (abaixo) |
+| `SET_SYSTEM_AV_INFO`, `SET_GEOMETRY` | troca de resolução/ritmo | aceitos |
+| `GET_INPUT_BITMASKS`, `GET_CAN_DUPE`, `GET_LANGUAGE`, `GET_INPUT_DEVICE_CAPABILITIES` | entrada e quadros repetidos | aceitos (idioma inglês, para os valores das opções serem os do `.opt`) |
+| `SET_AUDIO_BUFFER_STATUS_CALLBACK` | frameskip do gpSP por ocupação do buffer | recusado (marco 2 decide) |
+| `GET_RUMBLE_INTERFACE`, `GET_VFS_INTERFACE`, `GET_PERF_INTERFACE`, `SET_FRAME_TIME_CALLBACK`, `SET_FASTFORWARDING_OVERRIDE` | extras | recusados; os cores seguem sem eles |
+
+**Opções de core como o RA.** Com `game_specific_options = "true"` e `global_core_options = "false"` (`retroarch.cfg`, linhas 132 e 135), o RA procura `<config>/<core>/<jogo>.opt`, depois `<config>/<core>/<core>.opt` (`runloop.c`, `validate_per_core_options` linha 1083 e `runloop_init_core_options_path` linha 1147), com `<config>` = `rgui_config_directory = /mnt/SDCARD/Saves/CurrentProfile/config`. Formato: `chave = "valor"`. Um valor só vale se estiver entre os aceitos pelo core; senão fica o padrão.
+
+**SRAM.** `retro_get_memory_data/size(RETRO_MEMORY_SAVE_RAM)` e, para o Gambatte, também `RETRO_MEMORY_RTC` (relógio dos cartuchos MBC3). O gpSP sempre informa 128 KiB (`libretro.c`, `retro_get_memory_size`), seja qual for o tipo de save do cartucho.
+
+**Estados.** `retro_serialize_size`, `retro_serialize`, `retro_unserialize`. O tamanho pode mudar depois do primeiro quadro em alguns cores (o RA chama `retro_serialize_size` na hora de salvar); o Gambatte guarda o tamanho em cache até o próximo `load_game`/`reset` (`libretro.cpp:1885`).
+
+## (b) Peças difíceis: onde estão e quanto custa extrair
+
+Linhas contadas no commit do submódulo. "Esforço" é para um frontend do tamanho do insertMotor.
+
+| Peça | Onde | Tamanho | Depende de | Extrair isolada? | Esforço |
+|---|---|---|---|---|---|
+| Controle dinâmico de taxa (DRC) | `audio/audio_driver.c`, `audio_driver_flush` (linha 448, bloco "Readjust the audio input rate" ~linha 510) | ~15 linhas de lógica dentro de 140 | `audio_driver_state_t`, driver (`write_avail`, `buffer_size`), configuração | **Sim**: a fórmula é autocontida | Baixo |
+| Ajuste da taxa ao monitor | `retroarch.c`, `audio_driver_monitor_adjust_system_rates` (1308) e `driver_adjust_system_rates` (1374) | ~30 + 65 | configuração do vídeo | Sim (fórmula) | Baixo |
+| Entrada de áudio do core | `audio/audio_driver.c`, `audio_driver_sample` (857) e `audio_driver_sample_batch` (900), `audio_driver_init_internal` (644) | ~95 + 210 | gravação, rewind, mixer, DSP | Sim, sem os extras (~60 linhas) | Baixo |
+| Resampler | `libretro-common/audio/resampler/drivers/nearest_resampler.c` (84, **MIT**), `sinc_resampler.c` (1019, MIT), `audio_resampler.c` (189, MIT) | 84 a 1200 | só `libretro-common` | **Sim** | Baixo (nearest) a médio (sinc com NEON) |
+| Conversão s16/float | `libretro-common/audio/conversion/s16_to_float.c` (205), `float_to_s16.c` (180), variantes `_neon` (MIT; o patch `00001` do Onion mexe no `float_to_s16.c`) | ~400 | nada | Sim, ou evitar: o `nearest` pode trabalhar direto em s16 | Baixo |
+| Driver de áudio do Miyoo (OSS) | `src/audio/drivers/oss_miyoomini.c` (242), o usado hoje (`audio_driver = "oss"`, com `libpadsp.so` no `LD_PRELOAD` quando o comando vem do `runtime.sh`) | 242 | `audio_driver.h`, `RARCH_LOG`, `mi_ao.h` | **Sim**: troca o log e a struct do driver | Baixo |
+| Driver de áudio MI_AO direto | `src/audio/drivers/audioio_miyoomini.c` (250) | 250 | `audio_driver.h`, `mi_ao.h`, `libmi_ao` | Sim | Baixo |
+| Driver de vídeo MI_GFX | `src/gfx/drivers/miyoomini/gfx.c` (1044): `GFX_Init`, `GFX_CreateRGBSurface` (329), `GFX_FlipExec` (191), thread de flip (`GFX_FlipThread`, 71), overlay (`GFX_SetupOverlaySurface`, 1010) | 1044 | só SDL 1.2, `mi_sys`, `mi_gfx`, pthread | **Sim**, já é isolado | Baixo para copiar; médio para entender as cercas (`flipFence`) |
+| Escaladores NEON | `src/gfx/drivers/miyoomini/scaler_neon.c` (1831) + `.h` (72) | 1900 | nada além de `stdint` | **Sim** | Baixo |
+| Driver SDL do RA no Miyoo | `src/gfx/drivers/miyoomini/sdl_miyoomini_gfx.c` (1231): `sdl_miyoomini_set_output` (688, escolha da escala), `sdl_miyoomini_gfx_frame` (883), overlay (1141) | 1231 | menu, OSD, configuração, `runloop` | Não; só como referência da lógica | — |
+| Joypad | `src/input/drivers_joypad/sdl_miyoomini_joypad.c` (414), `sdl_miyoomini_joypad_poll` (252) | 414 | estruturas de entrada do RA | Não precisa: o mapa (teclas SDL do Miyoo → RetroPad) cabe em 30 linhas | Trivial (feito no marco 1) |
+| SRAM | `save.c`, `content_load_ram_file` (344), `content_save_ram_file` (449), `path_init_savefile_rtc` (529) | ~120 | `rzipstream`, `filestream` | Sim (a lógica é "grava o buffer inteiro") | Baixo |
+| Estado com cabeçalho RASTATE | `tasks/task_save.c`, `content_write_serialized_state` (390), `content_load_rastate1` (829), `content_deserialize_state` (934), `content_auto_save_state` (1330) | ~250 | tarefas, undo, cheevos, replay | Sim, sem tarefas/undo (~80 linhas) | Baixo |
+| Compressão RZIP | `libretro-common/streams/rzip_stream.c` (1065, MIT), `trans_stream_zlib.c` (338, MIT) | 1400 | `filestream`, `trans_stream` | Sim, mas é mais simples reescrever o formato (~80 linhas com zlib) | Baixo |
+| Nomes e pastas | `runloop.c`, `runloop_path_set_basename` (8099), `runloop_path_set_redirect` (8178); `command.c`, `command_event_save_auto_state` (1367), `command_event_load_auto_state` (1468) | — | — | Regra simples (abaixo) | Trivial (feito no marco 1) |
+
+Licenças: o que vem de `libretro-common/` (resampler, conversões, RZIP) é **MIT**, com cabeçalho próprio por arquivo; o resto do RA e os drivers do Onion são **GPL-3.0** (os arquivos do Onion levam o cabeçalho do RA). Código copiado leva comentário com arquivo de origem e commit do submódulo.
+
+### Controle dinâmico de taxa (DRC), como o RA faz
+
+Em `audio_driver_flush`, a cada lote de amostras:
+
+```
+avail     = driver.write_avail()          // bytes livres no buffer do driver
+half      = buffer_size / 2
+direction = (avail - half) / half          // -1 (cheio) .. +1 (vazio)
+ratio     = ratio_orig * (1 + delta * direction)
+```
+
+com `delta = audio_rate_control_delta = 0.005` (`retroarch.cfg`, linha 32) e `ratio_orig = taxa_de_saída / taxa_de_entrada`. O buffer vazio acelera um pouco a produção de amostras, o cheio desacelera; o som nunca "estoura" nem fica mudo, e a variação de 0,5% não se ouve.
+
+A taxa de entrada não é a do core: `driver_adjust_system_rates` (`retroarch.c:1374`) a corrige para o jogo andar no ritmo da tela. Com `video_refresh_rate = 60` e `audio_max_timing_skew = 0.05`, o GB/GBA (59,7275 q/s, 32768 Hz) vira `32768 × 60 / 59,7275 ≈ 32917 Hz`: **no RA do insertOS o jogo roda a 60,00 q/s, 0,46% mais rápido que o aparelho original**, e o som acompanha.
+
+No Miyoo, o ritmo vem do **áudio**, não da tela: `video_vsync = "false"`, `audio_sync = "true"`, `audio_latency = "64"`, `audio_out_rate = "48000"`, `audio_resampler = "nearest"` (linhas 14–35 e 3092 do `retroarch.cfg`). A escrita no OSS bloqueia quando o buffer enche, e é isso que segura o laço em ~60 q/s. O `oss_miyoomini.c` abre `/dev/dsp` com fragmentos de 1 KiB (quantidade = `latência_ms × taxa × 4 / (1000 × 1024)`, ~12 fragmentos a 48 kHz e 64 ms), e `write_avail`/`buffer_size` vêm de `SNDCTL_DSP_GETOSPACE`. Sem o `audioserver` (o `libpadsp.so` do `LD_PRELOAD`), o OSS de fábrica só aceita 48, 32, 16 ou 8 kHz e precisa do `MI_AO_SetPubAttr`.
+
+### Vídeo no aparelho (MI_GFX)
+
+O `sdl_miyoomini_gfx_frame` faz duas etapas: um escalador por software (`scaler_neon.c`, NEON) amplia o quadro do core para perto do tamanho final numa superfície MI_GFX (`GFX_CreateRGBSurface`, memória física via `MI_SYS_MMA_Alloc`), e o `GFX_UpdateRect`/`GFX_FlipExec` faz um `MI_GFX_BitBlit` por hardware até o framebuffer, **girando 180°** (a tela do Miyoo é montada de cabeça para baixo; `stOpt.eRotate`). A troca de página (`FBIOPAN_DISPLAY`) acontece numa thread (`GFX_FlipThread`), em triplo buffer (`target_offset` volta a 0 em `res_y × 3`). O overlay (hoje o fundo desfocado estático) é outro `BitBlit` com alfa por cima, na mesma thread.
+
+Para o insertMotor isso significa: no marco 1 o SDL basta (o SDL do Onion já gira a tela e o launcher funciona assim no aparelho); se a medição do marco 5 mostrar que o `SDL_Flip` de 640×480×32 bits pesa, o caminho é copiar `gfx.c` + `scaler_neon.c` (isolados, ~3000 linhas) e desenhar o jogo e o desfoque como duas superfícies MI_GFX, com o blit do hardware fazendo a ampliação suave do desfoque de graça.
+
+### Saves e estados: nomes, pastas e formato
+
+**Nome.** `runloop_path_set_basename` corta o caminho da ROM no último ponto: `Pokemon Red.gb` → `Pokemon Red`. **Pasta.** Com `sort_savefiles_enable = "true"` e `sort_savestates_enable = "true"` (linhas 3001 e 3003; `..._by_content_enable` falsos), `runloop_path_set_redirect` acrescenta o `library_name` do core: `Gambatte`, `gpSP`, `fake-08`. Resultado, igual ao que `pasta_saves`/`listar_saves` (`src/insertLauncher/biblioteca.c:173`) já procuram:
+
+```
+/mnt/SDCARD/Saves/CurrentProfile/saves/<library_name>/<jogo>.srm
+/mnt/SDCARD/Saves/CurrentProfile/saves/<library_name>/<jogo>.rtc    (só Gambatte, se o cartucho tiver relógio)
+/mnt/SDCARD/Saves/CurrentProfile/states/<library_name>/<jogo>.state.auto
+```
+
+O `.state.auto` é o `name.savestate` + `".auto"` (`command_event_save_auto_state`, `command.c:1367`). O marco 1 já calcula e mostra esses caminhos no log.
+
+**`.srm`.** `save_file_compression = "false"` (linha 2958): o RA grava o buffer de `RETRO_MEMORY_SAVE_RAM` **inteiro e cru** (`filestream_write_file`, `save.c:449`; 128 KiB no gpSP). Na leitura usa sempre `rzipstream_read_file`, que aceita arquivo cru ou RZIP, e copia no máximo o tamanho do buffer (arquivo maior é truncado com aviso, `save.c:344`). O `.rtc` segue a mesma regra com `RETRO_MEMORY_RTC`. `block_sram_overwrite = "false"`.
+
+**`.state.auto` (o ponto delicado).** No RA 1.22.2 o estado **tem cabeçalho próprio**, e no insertOS ainda vai **comprimido**:
+
+1. `content_get_serialized_data` → `content_write_serialized_state` (`tasks/task_save.c:390`) monta o formato RASTATE:
+
+   ```
+   "RASTATE" + 0x01                         8 bytes, versão 1
+   "MEM " + tamanho (u32 little-endian)     8 bytes
+   dados do retro_serialize                 tamanho, completado com zeros até múltiplo de 8
+   ["ACHV" + tamanho + dados]               só com conquistas ativas (HAVE_CHEEVOS=1 no build do Miyoo)
+   ["RPLY" + tamanho + dados]               só gravando replay
+   "END " + 0x00000000                      8 bytes
+   ```
+
+   O tamanho gravado no bloco `MEM ` é o **exato** do core (sem o alinhamento); o alinhamento é `CONTENT_ALIGN_SIZE(x) = (x + 7) & ~7`.
+2. Com `savestate_file_compression = "true"` (linha 2965), `content_auto_save_state` (`task_save.c:1330`) grava por `intfstream_open_rzip_file`: formato **RZIP** (`rzip_stream.c`): cabeçalho de 20 bytes `#RZIPv` + `0x01` + `#`, tamanho do pedaço sem compressão (u32 LE, 131072) e tamanho total sem compressão (u64 LE); depois, por pedaço de 128 KiB, o tamanho comprimido (u32 LE) + um fluxo **zlib** (`deflateInit2` com `MAX_WBITS`, nível 6, `trans_stream_zlib.c:160`).
+3. Na leitura (`task_load_handler`, `task_save.c:721`) o RA abre sempre por RZIP (aceita cru ou comprimido) e `content_deserialize_state` (`task_save.c:934`) aceita **os dois formatos**: se não começar por `RASTATE`, passa o arquivo inteiro ao `retro_unserialize` (formato antigo, só os dados do core); se começar, percorre os blocos e entrega o `MEM ` ao core, ignorando blocos desconhecidos até o `END `.
+
+Como ficar compatível nos dois sentidos:
+
+- **RA → motor (ler):** se o arquivo começar por `#RZIPv`, descomprimir os pedaços com zlib; se o resultado começar por `RASTATE`, achar o bloco `MEM ` e chamar `retro_unserialize(dados, tamanho_do_bloco)`; senão, `retro_unserialize` no arquivo inteiro. Pular `ACHV`/`RPLY` e qualquer bloco desconhecido.
+- **Motor → RA (gravar):** escrever exatamente o formato acima (RASTATE v1 com só `MEM ` e `END `) e comprimir em RZIP com zlib nível 6 e pedaços de 128 KiB. Um RA 1.22.2 abre isso como abre os próprios estados. Gravar sem RZIP também funcionaria (o RA lê cru), mas manter igual evita diferença de tamanho no SD e facilita conferir byte a byte com os estados do RA.
+- **Atenção:** RA antigo (antes do RASTATE) não leria esses estados; o RA do insertOS é o 1.22.2 do submódulo, então não é problema enquanto o submódulo não voltar de versão. O `retro_serialize` também precisa ser do **mesmo core** (mesmo binário) dos dois lados.
+- Gravação segura: escrever em `<arquivo>.tmp` e renomear, como o launcher faz com os recentes. O RA não faz isso (grava direto); a mudança não afeta a compatibilidade.
+
+## (c) O que o insertOS força hoje
+
+**A cada jogo** (`runtime.sh`, `force_retroarch_cfg`, linha 488, via `script/patch_ra_cfg.sh`): `video_scale_integer = "true"`, `video_scale_integer_overscale = "false"`, `video_smooth = "false"`, `video_dingux_ipu_filter_type = "2"`, `aspect_ratio_index = "22"` (proporção do core), overlay do fundo desfocado (`/tmp/insert_fundo.cfg`) ou nenhum, e **todas as hotkeys desligadas** (`input_enable_hotkey_btn`, menu, FPS, rewind, fast-forward, carregar/salvar estado, slots, tela cheia = `"nul"`). `network_cmd_enable = "true"` (o keymon manda `QUIT`, `PAUSE` etc. pela rede: `src/common/utils/retroarch_cmd.c`).
+
+**Opções de core** (`static/configs/Saves/CurrentProfile/config/`):
+
+| Core | `.opt` (o que importa) | `.cfg` do core | Remapeamento (`config/remaps/<core>/<core>.rmp`) |
+|---|---|---|---|
+| gpSP | `gpsp_bios = "auto"`, `gpsp_boot_mode = "game"`, `gpsp_drc = "enabled"`, `gpsp_frameskip = "disabled"`, `gpsp_color_correction = "disabled"`, `gpsp_frame_mixing = "disabled"`, `gpsp_turbo_period = "4"`; `gpsp_save_method = "gpSP"` é chave antiga que nem o core do aparelho tem (ignorada) | `aspect_ratio_index = "22"`, `video_dingux_ipu_keep_aspect = "true"` | X, Y, L2, R2 = `-1` (desligados) |
+| Gambatte | `gambatte_gb_colorization = "internal"`, `gambatte_gb_internal_palette = "PixelShift - Pack 1"`, `gambatte_gb_palette_pixelshift_1 = "PixelShift 23 - GB Kiosk 2"`, `gambatte_gb_bootloader = "enabled"`, `gambatte_mix_frames = "disabled"`, `gambatte_gbc_color_correction = "disabled"`, `gambatte_audio_resampler = "sinc"`, `gambatte_up_down_allowed = "disabled"`, link desligado | `video_dingux_ipu_keep_aspect = "true"` | X, Y, L, R, L2, R2 = `-1` (sem turbo) |
+| fake-08 | sem `.opt` (padrões do core) | `audio_resampler_quality = "1"`, rewind (não usado), `video_vsync = "true"` | — |
+
+O insertMotor lê o mesmo `.opt` e o mesmo `.rmp` (marco 1), então o jogo sai com a mesma paleta, sem turbo e com os mesmos botões desligados. Os `.cfg` por core são do RA e não se aplicam ao motor, que já faz escala inteira sem filtro por definição.
+
+## (d) Plano dos marcos
+
+| Marco | Entrega | Pronto quando | Riscos |
+|---|---|---|---|
+| **1. Esqueleto** (este PR) | `src/insertMotor/`: carrega o core, environment mínimo, opções do `.opt`, remapeamento do `.rmp`, vídeo SDL em escala inteira centralizada sem filtro, entrada 1:1, MENU/Esc sai, laço no ritmo do `timing.fps`, captura e medição | compila no PC e no ARM sem avisos, ASan limpo, capturas conferidas pixel a pixel | o SDL do aparelho pode ser mais lento que o MI_GFX direto (medir no marco 5) |
+| **2. Áudio** | driver OSS do Onion (com e sem `audioserver`), resampler `nearest` do libretro-common, DRC com `delta = 0.005`, laço sincronizado pelo áudio (escrita bloqueante) como o RA, taxa corrigida para 60 q/s como o RA | som sem estalos por 30 min no aparelho; ocupação do buffer estável perto da metade | **o maior risco do projeto**: fragmentos do OSS, `audioserver`/`libpadsp` (o `oss_miyoomini.c` detecta pelo `__open`), latência; `SIGSTOP` da tela de atalhos com o buffer cheio; decidir se o gpSP ganha `SET_AUDIO_BUFFER_STATUS_CALLBACK` (frameskip) — com `gpsp_frameskip = "disabled"` não precisa |
+| **3. Saves compatíveis + MENU** | `.srm`/`.rtc` crus nas pastas do RA (carrega no início, grava ao sair e de tempos em tempos se mudou); `.state.auto` RASTATE + RZIP (lê os dois formatos, grava igual ao RA); carrega o estado ao abrir, grava ao sair; MENU salva e volta à biblioteca; `SIGTERM` também salva | um estado gravado pelo RA abre no motor e vice-versa, nos três cores, conferido no aparelho; `.srm` byte a byte igual | zlib no toolchain (o RA do Miyoo usa `HAVE_BUILTINZLIB`; o motor pode linkar `-lz` do sysroot ou embutir); **o keymon só conhece o RA** (`check_isRetroArch` em `src/common/system/state.h`, `terminate_retroarch` em `src/keymon/menuButtonAction.h`): o motor seria `MODE_APPS` e o MENU não salvaria pelo keymon — precisa de um `check_isInsertMotor` que mande `SIGTERM`; energia cortada no meio da gravação (gravar em `.tmp` e renomear) |
+| **4. Desfoque ao vivo** | a cada N quadros, o quadro reduzido a uma grade minúscula (ex. 8×6, média por área), escurecido (45% de preto, como o estático) e ampliado suave para 640×480 por trás do jogo em escala inteira | sem queda de quadro no GBA no aparelho | custo da ampliação suave por software a cada quadro: ampliar só quando a grade muda e desenhar só as bordas; no aparelho o `MI_GFX_BitBlit` com filtro pode ampliar de graça (precisa do `gfx.c`) |
+| **5. Medição no aparelho** | mesmo jogo e trecho no RA e no motor: tempo por quadro (core, vídeo, flip), quadros perdidos, CPU, consumo, tempo de abertura | números lado a lado em `docs/motor/` | o gpSP com dynarec e o Gambatte cabem com folga no A7; o fake-08 é o mais pesado; o RA usa `sdl_miyoomini_set_cpugovernor(PERFORMANCE)` e o PICO-8 chama `cpufreq.sh` — o motor precisa do mesmo ajuste de CPU |
+| **6. Troca por sistema** | `launch.sh` de cada sistema escolhe o motor ou o RA por um arquivo de configuração (ex. GB primeiro); RA continua instalado como reserva | trocar e destrocar sem perder progresso | MENU+A da biblioteca abre os ajustes do RA (não existem no motor); a tela de atalhos do keymon (`atalhos_jogo.h`) pausa o RA pela rede — no motor, `SIGSTOP`/`SIGCONT` e silenciar o áudio |
+
+### Riscos principais
+
+1. **Áudio (marco 2).** É a peça que mais influi na sensação de "console de verdade". O RA no Miyoo é sincronizado pelo áudio, não pela tela; copiar só o DRC sem o mesmo tamanho de buffer (`audio_latency = 64`, fragmentos de 1 KiB) e o mesmo bloqueio pode trazer estalos ou deriva. Mitigação: copiar `oss_miyoomini.c` quase inteiro, manter `nearest` e `delta = 0.005`, registrar a ocupação do buffer no `[perf]` e medir 30 min no aparelho.
+2. **Estados com cabeçalho RASTATE + RZIP (marco 3).** O formato está mapeado acima e é pequeno, mas um erro de alinhamento ou de tamanho no bloco `MEM ` faz o RA recusar o estado (e o jogador perde o "voltar exatamente onde parou"). Mitigação: testes no PC lendo estados gravados por um RA 1.22.2 de PC com os mesmos cores, e conferência byte a byte do bloco `MEM ` antes de usar no aparelho; nunca sobrescrever um estado bom com um que o core não gerou (gravar `.tmp`, conferir tamanho, renomear).
+3. **Mesmo binário de core.** Saves e estados só são intercambiáveis com o mesmo `.so`. O motor deve carregar `RetroArch/.retroarch/cores/*.so` do próprio SD, nunca uma cópia própria.
+4. **Integração com o keymon e o runtime.** Hoje tudo que salva ao sair passa por comandos de rede do RA (`QUIT`, `PAUSE`). O motor precisa de um caminho equivalente por sinais (marco 3) antes de entrar no `launch.sh` (marco 6).
+5. **Vídeo no aparelho.** Se o SDL do Onion for lento para 640×480×32 bits a cada quadro, o motor precisa do caminho MI_GFX (`gfx.c`, `scaler_neon.c`), que tem detalhes de memória física e cache (`MI_SYS_FlushInvCache`) fáceis de errar.
+
+## Marco 1: o que foi feito e o que falta
+
+Feito (`src/insertMotor/`, ver o comentário de `insertMotor.c` para as variáveis):
+
+- `core.c`: `dlopen`/`dlsym` dos `retro_*`, confere `RETRO_API_VERSION`.
+- `ambiente.c`: environment mínimo da tabela acima, opções v1/v2/legado com padrão e `.opt` do RA, pastas e nomes de `.srm`/`.state.auto` iguais aos do RA (só mostrados no log).
+- `video.c`: escala inteira centralizada sem filtro (GB/GBC 3×, GBA 2×, PICO-8 3×), RGB565/0RGB1555 por tabela, XRGB8888 direto; bordas pretas.
+- `entrada.c`: teclas SDL do Miyoo (`src/insertLauncher/keymap.h`, agora com `BTN_SELECT`) → RetroPad 1:1, `.rmp` do RA aplicado; MENU encerra. No PC, teclado e controle como o simulador (`simulador.h`, que ganhou SELECT = Back).
+- `insertMotor.c`: laço no ritmo do `timing.fps` (sem correr para recuperar atraso), medição `[perf]` a cada 5 s, `INSERT_QUADROS`, `INSERT_CAPTURA`, `INSERT_SEM_LIMITE`, `INSERT_ROTEIRO`.
+- `include/libretro/libretro.h`: cópia do `libretro-common/include/libretro.h` do RA do submódulo, com o cabeçalho MIT original (fora de `src/` para o clang-format do CI não mexer nele).
+
+Falta para o aparelho (próximos marcos): áudio (callbacks hoje só contam amostras), saves e estados, ajuste de CPU (`cpufreq`/governor), integração com keymon e `launch.sh`, e decidir entre SDL e MI_GFX depois da medição.
+
+### Teste no PC
+
+Cores compilados para x86_64 a partir do código oficial, fora do repositório (`/tmp`): `libretro/gambatte-libretro` (`make -f Makefile.libretro`), `libretro/gpsp` (`make platform=unix`, interpretado no x86_64) e `jtothebell/fake-08` (`platform/libretro`). ROMs livres: `dmg-acid2` e `cgb-acid2` (Matt Currie, MIT), µCity e µCity Advance (Antonio Niño Díaz, GPL-3.0), `gba-tests` (Julian Smolka, MIT) e um cartucho PICO-8 escrito para o teste.
+
+```sh
+make -C src/insertMotor BUILD_DIR=/tmp/motor
+SDL_VIDEODRIVER=dummy INSERT_SAVES=/tmp/saves INSERT_CAPTURA=/tmp/gb.bmp INSERT_QUADROS=120 \
+    /tmp/motor/insertMotor /tmp/gambatte_libretro.so /tmp/dmg-acid2.gb
+```
+
+As capturas de `dmg-acid2` e `cgb-acid2` batem com as imagens de referência dos testes, e cada pixel do jogo é um bloco 3×3 (2×2 no GBA) de uma cor só, com as bordas pretas. No PC (i7-1355U, SDL `dummy`), sem limite de ritmo, o core mais a conversão levam ~0,12–0,14 ms por quadro nos três cores; no ritmo normal, 59,73 q/s no GB/GBA (548,6 amostras de áudio por quadro, 32768 Hz) e 60 q/s no PICO-8. O `arm.gba` dos `gba-tests` para no teste 225 no gpSP interpretado do x86_64 (limite do core, não do motor).

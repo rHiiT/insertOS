@@ -1,0 +1,156 @@
+#include "video.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#include "ambiente.h"
+
+static SDL_Surface *alvo;
+static bool novo;
+static long long tempo_us;
+
+// Geometria atual (muda quando o core manda outro tamanho de quadro).
+static unsigned atual_l, atual_a;
+static int escala, x0, y0;
+static int limpar_bordas; // quadros que ainda limpam a tela toda (troca de tamanho)
+
+// Tabelas 16 bits -> pixel do alvo: 64k entradas de 4 bytes (256 KB), uma
+// consulta por pixel em vez de deslocar e mascarar tres canais.
+static Uint32 lut565[65536];
+static Uint32 lut1555[32768];
+static bool xrgb_direto; // alvo ja e 0x00RRGGBB: XRGB8888 copia sem converter
+
+// Linha do jogo ja ampliada na horizontal (ate 640 pixels).
+static Uint32 linha[TELA_L];
+
+static long long agora_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+void video_iniciar(SDL_Surface *s)
+{
+    alvo = s;
+    const SDL_PixelFormat *f = s->format;
+    for (int p = 0; p < 65536; p++) {
+        int r = (p >> 11) & 0x1F, g = (p >> 5) & 0x3F, b = p & 0x1F;
+        lut565[p] = SDL_MapRGB(f, (Uint8)(r << 3 | r >> 2), (Uint8)(g << 2 | g >> 4), (Uint8)(b << 3 | b >> 2));
+    }
+    for (int p = 0; p < 32768; p++) {
+        int r = (p >> 10) & 0x1F, g = (p >> 5) & 0x1F, b = p & 0x1F;
+        lut1555[p] = SDL_MapRGB(f, (Uint8)(r << 3 | r >> 2), (Uint8)(g << 3 | g >> 2), (Uint8)(b << 3 | b >> 2));
+    }
+    xrgb_direto = f->BytesPerPixel == 4 && f->Rmask == 0xFF0000 && f->Gmask == 0xFF00 && f->Bmask == 0xFF;
+    atual_l = atual_a = 0;
+}
+
+static void nova_geometria(unsigned l, unsigned a)
+{
+    int ex = TELA_L / (int)l, ey = TELA_A / (int)a;
+    escala = ex < ey ? ex : ey;
+    if (escala < 1) // maior que a tela: corta no centro (nenhum core do insertOS chega aqui)
+        escala = 1;
+    x0 = (TELA_L - (int)l * escala) / 2;
+    y0 = (TELA_A - (int)a * escala) / 2;
+    atual_l = l;
+    atual_a = a;
+    limpar_bordas = 2; // as duas paginas, se a superficie tiver buffer duplo
+    fprintf(stderr, "[motor] quadro %ux%u em %dx -> %dx%d em (%d,%d)\n", l, a, escala, (int)l * escala,
+            (int)a * escala, x0, y0);
+}
+
+// Converte uma linha do core para o formato do alvo, repetindo cada pixel
+// `escala` vezes. Devolve quantos pixels do alvo a linha ocupa.
+static int converter_linha(const void *orig, unsigned l, int pula, int n)
+{
+    int k = 0;
+    switch (amb.formato) {
+    case RETRO_PIXEL_FORMAT_RGB565: {
+        const uint16_t *p = orig;
+        for (unsigned x = pula; x < l && k < n; x++)
+            for (int e = 0; e < escala && k < n; e++)
+                linha[k++] = lut565[p[x]];
+        break;
+    }
+    case RETRO_PIXEL_FORMAT_0RGB1555: {
+        const uint16_t *p = orig;
+        for (unsigned x = pula; x < l && k < n; x++)
+            for (int e = 0; e < escala && k < n; e++)
+                linha[k++] = lut1555[p[x] & 0x7FFF];
+        break;
+    }
+    default: { // XRGB8888
+        const uint32_t *p = orig;
+        for (unsigned x = pula; x < l && k < n; x++) {
+            uint32_t c = p[x];
+            Uint32 v = xrgb_direto ? (c & 0xFFFFFF)
+                                   : SDL_MapRGB(alvo->format, (Uint8)(c >> 16), (Uint8)(c >> 8), (Uint8)c);
+            for (int e = 0; e < escala && k < n; e++)
+                linha[k++] = v;
+        }
+        break;
+    }
+    }
+    return k;
+}
+
+void video_refresh(const void *dados, unsigned largura, unsigned altura, size_t pitch)
+{
+    if (!dados || !alvo || !largura || !altura) // quadro repetido: a tela ja mostra o anterior
+        return;
+    long long t0 = agora_us();
+    if (largura != atual_l || altura != atual_a)
+        nova_geometria(largura, altura);
+
+    if (SDL_MUSTLOCK(alvo))
+        SDL_LockSurface(alvo);
+    if (limpar_bordas > 0) {
+        for (int y = 0; y < alvo->h; y++)
+            memset((Uint8 *)alvo->pixels + y * alvo->pitch, 0, (size_t)alvo->w * 4);
+        limpar_bordas--;
+    }
+
+    // Recorte quando o quadro passa da tela (so com escala 1 e quadro grande).
+    int dx = x0, dy = y0, pula_x = 0, pula_y = 0;
+    if (dx < 0) {
+        pula_x = -dx;
+        dx = 0;
+    }
+    if (dy < 0) {
+        pula_y = -dy;
+        dy = 0;
+    }
+    int largura_max = TELA_L - dx;
+    for (unsigned y = (unsigned)pula_y; y < altura; y++) {
+        int y_tela = dy + ((int)y - pula_y) * escala;
+        if (y_tela >= TELA_A)
+            break;
+        const Uint8 *orig = (const Uint8 *)dados + y * pitch;
+        int n = converter_linha(orig, largura, pula_x, largura_max);
+        for (int e = 0; e < escala && y_tela + e < TELA_A; e++)
+            memcpy((Uint8 *)alvo->pixels + (y_tela + e) * alvo->pitch + dx * 4, linha, (size_t)n * 4);
+    }
+    if (SDL_MUSTLOCK(alvo))
+        SDL_UnlockSurface(alvo);
+
+    novo = true;
+    tempo_us += agora_us() - t0;
+}
+
+bool video_quadro_novo(void)
+{
+    bool n = novo;
+    novo = false;
+    return n;
+}
+
+long long video_tempo_us(void)
+{
+    long long t = tempo_us;
+    tempo_us = 0;
+    return t;
+}
