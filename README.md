@@ -4,7 +4,7 @@ SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game 
 
 A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A biblioteca é um carrossel de cartuchos em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
 
-> Em desenvolvimento inicial. Ainda não há imagem para instalar. Próxima versão: **0.1.0-alpha.1**, a primeira para teste no aparelho ([mudanças](CHANGELOG.md), [como as versões funcionam](docs/versao.md)).
+> Em desenvolvimento inicial. Ainda não há imagem para instalar. Versão de teste: **0.1.0-alpha.1**, a primeira no aparelho: [como instalar](docs/instalacao.md), [mudanças](CHANGELOG.md), [versões](docs/versao.md).
 
 ![Biblioteca do OrangeOS: cartucho de GBA em foco no carrossel](docs/ui/telas/biblioteca-escuro.png)
 
