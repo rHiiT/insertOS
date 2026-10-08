@@ -63,6 +63,7 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `capa_busca` | `pedido` (`busca`, `grades`, `previa`, `imagem`, `lote`, `aplicar`), `curl`, `http`, `termo` ou `nome` | só falhas: `sem_chave`, `sem_internet`, `chave_recusada`, `sem_curl`, `falha`, `resposta`, `nada_encontrado`, `sem_formato`, `gravar` |
 | `capas_lote` | `jogos`, `feitos`, `aplicadas`, `sem_capa` (Ajustes › Buscar capas) | `ok`, `erro` ou `parado`; ms do lote |
 | `erro_imagem` | `arquivo`, `motivo` (do SDL_image) — uma vez por arquivo seguido | `falha` |
+| `superficies` | ao abrir, 0 ou 1 para cada superfície em memória de vídeo: `video_hw`, `tela_hw`, `promove` (o SDL ainda troca software com alfa por hardware), `molde_hw` e `icone_hw` (devem ser 0: em hardware, o acelerador gira a imagem) | |
 
 ### keymon
 
