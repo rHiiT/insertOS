@@ -194,6 +194,18 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 // Tela de atalhos do MENU segurado (atalhos.c)
 #define ATALHOS_SEGURAR 600 // ms com o MENU sozinho ate abrir; o keymon usa o mesmo no jogo
 
+// Menu rapido (menu_rapido.c, MENU + A): painel a direita por cima da tela,
+// como o do Steam Deck. 25 caracteres de 14 px por linha.
+#define MR_LARGURA 360
+#define MR_TOPO 64              // primeiro item, abaixo da bateria (TOPO_CY)
+#define MR_ITEM 56              // item de duas linhas: rotulo em cima, valor ou barra embaixo
+#define MR_ITEM_CURTO 40        // item de uma linha (Ajustes do RetroArch)
+#define MR_LINHA1 16            // centro do rotulo, a partir do topo do item
+#define MR_LINHA2 40            // centro do valor
+#define MR_BARRA_ALTURA 12      // segmentos de brilho e volume
+#define MR_BARRA_ESPACO 2       // entre os segmentos
+#define MR_CARGA_RELEITURA 5000 // ms entre consultas de "carregando" (abre um processo no aparelho)
+
 // Mapa dos controles ao inserir o cartucho (controles_jogo.c): mesma tabela,
 // some sozinho depois da contagem ou com A
 #define CONTROLES_JOGO_TEMPO 2000 // ms ate o jogo abrir sozinho

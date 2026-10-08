@@ -33,6 +33,9 @@ typedef enum {
     IC_WIFI_ALTO,
     IC_CADEADO,
     IC_CAPAS,
+    IC_DESEMPENHO,
+    IC_VOLUME,
+    IC_BATERIA_CARREGANDO,
     NUM_ICONES
 } icone_t;
 
@@ -68,6 +71,9 @@ extern SDL_Surface *screen; // tela de desenho (640x480); apresentar() manda par
 extern jogo_t jogos[MAX_JOGOS];
 extern int num_jogos;
 extern molde_t moldes[NUM_SISTEMAS];
+// Bordas em volta do jogo: fundo desfocado da capa (true, o padrao) ou pretas.
+// Ajustes e menu rapido trocam; o estado guarda ("bordas\t<desfoque|pretas>").
+extern bool bordas_desfoque;
 
 SDL_Color cor_sdl(Uint32 rgb);
 Uint32 mapear(SDL_Surface *s, Uint32 rgb);
@@ -105,5 +111,6 @@ Uint32 misturar(Uint32 a, Uint32 b, double t);
 SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa);
 SDL_Surface *montar_previa(int s, const jogo_t *j);
 void desenhar_tabela_atalhos(bool no_jogo); // Controles e tela do MENU segurado (atalhos.c)
+int ler_bateria(void);                      // 0 a 100, -1 sem informacao
 
 #endif

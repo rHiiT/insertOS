@@ -27,11 +27,12 @@ O launcher é compilado na imagem `insertos-dev` (`make dev-image`) ou, se ela n
 | X | Shift esquerdo | Y (botão de cima) |
 | Y | Alt esquerdo | X (botão da esquerda) |
 | START | Enter | Start |
+| SELECT | Ctrl direito | Back (só o insertMotor usa) |
 | MENU | Esc | Guide (botão central) |
 
 O mapa do controle segue a **posição** dos botões: o A do Miyoo fica à direita, como o B do Xbox.
 
-Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `INSERT_CONTROLE_MAPA`, por exemplo `INSERT_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,X=3,Y=2,START=7,MENU=8"`.
+Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada botão e ajuste com `INSERT_CONTROLE_MAPA`, por exemplo `INSERT_CONTROLE_MAPA="A=1,B=0,L1=4,R1=5,X=3,Y=2,START=7,MENU=8,SELECT=6"`.
 
 ## Variáveis
 
@@ -44,6 +45,22 @@ Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada bo
 | `INSERT_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
 | `INSERT_PORTA` | `8080` | Porta do servidor da página do celular |
 | `INSERT_SGDB_BASE` / `INSERT_SGDB_CDN` | (o SteamGridDB de verdade) | API e CDN das capas; aponte para o `sgdb_falso.py` nos testes |
+| `INSERT_DESEMPENHO` / `INSERT_CPUFREQ` | o `desempenho.sh` do repositório / `~/.local/share/insertos-simulador/cpufreq` | Perfis do menu rápido (MENU + A): o script escreve governor e frequência máxima numa pasta falsa, nunca no `/sys` do PC. Sem `INSERT_DESEMPENHO`, a troca de perfil não aplica nada |
+| `INSERT_CARREGANDO` | (vazio) | Com `1`, o menu rápido mostra a bateria carregando |
+
+## Menu rápido no jogo
+
+No aparelho, MENU + A no jogo roda `insertLauncher --menu-rapido` por cima do RetroArch pausado (ver [docs/ux/menu-rapido.md](../../docs/ux/menu-rapido.md)). No PC, o mesmo modo abre numa janela com uma imagem qualquer no lugar do jogo:
+
+```sh
+INSERT_ESCALA=2 INSERT_DESEMPENHO=static/build/.tmp_update/script/desempenho.sh \
+INSERT_CPUFREQ=~/.local/share/insertos-simulador/cpufreq \
+~/.cache/insertos-simulador/insertLauncher --menu-rapido src/insertLauncher/res \
+    static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf ~/.local/share/insertos-simulador/estado.txt \
+    --fundo docs/ui/telas/jogo-bordas.png --jogo "/caminho/do/jogo.gba"
+```
+
+Esc (MENU) + espaço (A) ou Ctrl (B) fecham. `INSERT_ROTEIRO` e `INSERT_CAPTURA` valem como na biblioteca (`M`/`m` apertam e soltam o MENU).
 
 ## Conectar celular
 

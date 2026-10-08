@@ -50,11 +50,24 @@ compilar_launcher() {
 
 compilar_launcher
 
+# Processador falso para os perfis de desempenho do menu rapido (MENU + A): o
+# desempenho.sh escreve aqui, nunca no /sys do PC
+CPUFREQ="$DADOS/cpufreq"
+if [ ! -f "$CPUFREQ/cpuinfo_max_freq" ]; then
+    mkdir -p "$CPUFREQ"
+    echo 1200000 > "$CPUFREQ/cpuinfo_max_freq"
+    echo 400000 > "$CPUFREQ/cpuinfo_min_freq"
+    echo "conservative ondemand userspace powersave performance" > "$CPUFREQ/scaling_available_governors"
+    echo ondemand > "$CPUFREQ/scaling_governor"
+    echo 1200000 > "$CPUFREQ/scaling_max_freq"
+fi
+
 while true; do
     rm -f "$CMD"
     INSERT_ESCALA=${INSERT_ESCALA:-2} INSERT_CONTROLE=${INSERT_CONTROLE:-1} INSERT_BATERIA=${INSERT_BATERIA:-76} \
         INSERT_SAVES="$DADOS/saves" INSERT_CONECTAR="$RAIZ/tools/simulador/conectar.sh" \
         INSERT_WIFI="$RAIZ/tools/simulador/wifi.sh" \
+        INSERT_DESEMPENHO="$RAIZ/static/build/.tmp_update/script/desempenho.sh" INSERT_CPUFREQ="$CPUFREQ" \
         INSERT_SERVIDOR="$CACHE/insertServidor" INSERT_ROMS="$ROMS" INSERT_RAIZ="$RAIZ" INSERT_DADOS="$DADOS" \
         "$CACHE/insertLauncher" \
         "$ROMS" "$LAUNCHER_SRC/res" "$FONTE" "$CMD" \
@@ -65,7 +78,7 @@ while true; do
     cmd=$(cat "$CMD")
 
     if [[ "$cmd" == *"./retroarch"* ]]; then
-        echo "[simulador] MENU + A: abriria os ajustes do RetroArch"
+        echo "[simulador] menu rapido > Ajustes do RetroArch: abriria o RetroArch sem jogo"
     else
         # Mesmo formato que o runtime.sh le: ... "<launch.sh>" "<rom>"
         resto=${cmd#*\"}

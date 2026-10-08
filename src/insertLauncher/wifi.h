@@ -22,6 +22,11 @@ bool wifi_ligado(void);
 // Valor curto para a linha dos Ajustes: o nome da rede, "Ligado" ou "Desligado".
 void wifi_resumo(char *saida, size_t n);
 
+// Interruptor sem abrir a tela (menu rapido): estado para desenhar (`mudando`
+// enquanto o script liga ou desliga) e liga/desliga, sem esperar o script.
+void wifi_rapido(bool *ligado, bool *mudando);
+void wifi_alternar(void);
+
 // Tela do Wi-Fi: abrir, repassar as teclas (false = a tela fechou), desenhar a
 // cada quadro. wifi_fechar() so para o temporizador da tela: o comando em
 // andamento (ex.: conectar) termina sozinho em segundo plano.

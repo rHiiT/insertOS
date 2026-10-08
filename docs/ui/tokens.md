@@ -107,6 +107,9 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 | `wifi` / `wifi-off` | Ajustes › Wi-Fi e o interruptor da tela Wi-Fi (ligado / desligado) | `COR_TEXTO` |
 | `wifi-zero` / `-low` / `-high` / `wifi` | sinal de cada rede na lista do Wi-Fi (nível 0 a 3) | `COR_TEXTO` |
 | `lock` | rede com senha, na lista do Wi-Fi | `COR_TEXTO_SECUNDARIO` |
+| `gauge` | menu rápido › Desempenho | `COR_TEXTO` |
+| `volume-2` | menu rápido › Volume (o Brilho usa o `sun`) | `COR_TEXTO` |
+| `battery-charging` | menu rápido, bateria na tomada | `COR_TEXTO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 
@@ -121,6 +124,8 @@ Grade da tela (layout v2):
 - nome do jogo em pílula em y 356 (`NOME_CY`);
 - ações em y 452 (`BASE_CY`): `(X) Ajustes` à esquerda; nos Ajustes, `(A) Alterar` e `(B) Voltar`;
 - fundo: grade de pontos de 2 px a cada 16 px (`GRADE_PASSO`), na cor da borda.
+
+Menu rápido (MENU + A, [docs/ux/menu-rapido.md](../ux/menu-rapido.md)): painel de 360 px (`MR_LARGURA`, 25 caracteres) colado à direita, em `COR_SUPERFICIE` com borda de 2 px `COR_BORDA` do lado de dentro; o que fica atrás escurece pela metade. Bateria em y 26 (`TOPO_CY`); itens de duas linhas (rótulo e valor ou barra) com 56 px (`MR_ITEM`) a partir de y 64 (`MR_TOPO`), 4 px entre eles; ações em y 452. Brilho e volume em barras de segmentos de 12 px de altura (`MR_BARRA_ALTURA`): cheios em `COR_ACAO`, vazios em `COR_TEXTO_DESABILITADO`, um por passo (10 do brilho, 20 do volume).
 
 ## Pílulas e botões
 

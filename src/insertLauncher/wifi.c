@@ -280,6 +280,34 @@ static void conectar_rede(const char *ssid, const char *senha)
     prever("1", "conectando", hex, "0");
 }
 
+// ------------------------------------------------------------ menu rapido
+
+// Sem a tela do Wi-Fi: recolhe o comando que terminou e rele o status (ou
+// fica com a previsao ate o script escrever o dele).
+static void preparar_rapido(void)
+{
+    if (ocupado() && waitpid(pid, NULL, WNOHANG) == pid)
+        pid = -1;
+    if (access(WIFI_STATUS, F_OK) == 0)
+        ler_arquivo(WIFI_STATUS, status, sizeof(status));
+    if (!status[0])
+        snprintf(status, sizeof(status), "ligado=%d\netapa=%s\n", wifi_ligado(), wifi_ligado() ? "desconectado" : "desligado");
+}
+
+void wifi_rapido(bool *ligado, bool *mudando)
+{
+    preparar_rapido();
+    *ligado = ligado_agora();
+    *mudando = etapa_e("ligando") || etapa_e("desligando");
+}
+
+void wifi_alternar(void)
+{
+    preparar_rapido();
+    if (interrompivel())
+        ligar_wifi(!ligado_agora());
+}
+
 // ------------------------------------------------------------------ leitura
 
 // Rele a lista se o arquivo mudou (o script troca o arquivo inteiro: inode novo).

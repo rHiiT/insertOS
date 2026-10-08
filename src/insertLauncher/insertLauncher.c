@@ -14,6 +14,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <math.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -33,8 +34,11 @@
 #include "atalhos.h"
 #include "biblioteca.h"
 #include "controles_jogo.h"
+#include "entrada_hw.h"
+#include "fb.h"
 #include "interface.h"
 #include "keymap.h"
+#include "menu_rapido.h"
 #include "qrcodegen.h"
 #include "sgdb.h"
 #include "simulador.h"
@@ -68,7 +72,7 @@ static SDL_Surface *video;
 const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito em aplicar_tema
 // Bordas em volta do jogo: fundo desfocado da capa (padrao) ou pretas. Ver gerar_fundo_jogo.
-static bool bordas_desfoque = true;
+bool bordas_desfoque = true;
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -680,6 +684,9 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/wifi-high-24.png",
     "icones/lock-24.png",
     "icones/image-down-24.png",
+    "icones/gauge-24.png",
+    "icones/volume-2-24.png",
+    "icones/battery-charging-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -708,7 +715,7 @@ void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
 // Nivel de 0 a 100, ou -1 sem informacao. No aparelho vem do batmon do Onion
 // (/tmp/percBat). INSERT_BATERIA aceita um numero (simulador) ou outro arquivo.
 // Relido no maximo a cada BATERIA_RELEITURA ms: a barra e desenhada a cada quadro.
-static int ler_bateria(void)
+int ler_bateria(void)
 {
     static int nivel = -1;
     static Uint32 lido_em = 0;
@@ -1118,10 +1125,10 @@ static const atalho_t ATALHOS_BIBLIOTECA[] = {
     {"(A)", "Jogar"},
     {"(X)", "Ajustes"},
     {"(Y)", "Opções"},
-    {"MENU + (A)", "RetroArch"},
 };
 static const atalho_t ATALHOS_SISTEMA[] = {
     {NULL, "Sistema"},
+    {"MENU + (A)", "Menu rápido"},
     {"MENU + ↑↓", "Brilho"},
     {"MENU + R1", "Screenshot"},
     {"VOL±", "Volume"},
@@ -1996,8 +2003,221 @@ static SDLKey tecla_roteiro(char c)
     }
 }
 
+// ------------------------------------------------- menu rapido no jogo
+//
+// insertLauncher --menu-rapido <pasta-res> <fonte.otf> <arquivo-estado>
+//                [--fb <dispositivo>] [--fundo <imagem>] [--jogo <rom>]
+//
+// Quem chama e o keymon (src/keymon/menu_rapido_jogo.h), com o RetroArch
+// pausado e parado. Com --fb, nada de SDL_Init nem SDL_SetVideoMode: o
+// painel vai direto para o framebuffer (fb.h), por cima da imagem do jogo
+// que esta nele, e os botoes chegam pela entrada padrao, uma linha
+// "<codigo> <valor>" por evento do /dev/input/event0 (o keymon segura o
+// controle so para ele: nada vaza para o jogo parado). Sem --fb (PC), janela
+// do SDL com --fundo no lugar do jogo; INSERT_ROTEIRO e INSERT_CAPTURA
+// valem como na biblioteca. O jogo vem de --jogo ou de JOGO_ATUAL.
+
+#define JOGO_ATUAL "/tmp/insert_jogo_atual" // gravado pelo runtime.sh ao abrir o jogo
+#define MR_RELEITURA 1000                   // ms: bateria e Wi-Fi andam mesmo sem botao
+
+// Um evento do keymon (codigo do kernel, valor 1 apertou, 2 repetindo, 0
+// soltou). Devolve false quando o painel fechou.
+static bool evento_hw(int codigo, int valor)
+{
+    SDLKey k = SDLK_UNKNOWN;
+    hw_tipo_t tipo = entrada_hw(codigo, &k);
+    switch (tipo) {
+    case HW_POWER: // o keymon tambem encerra o painel no POWER
+        if (valor == 1)
+            menu_rapido_fechar();
+        break;
+    case HW_VOL_MAIS:
+    case HW_VOL_MENOS:
+        if (valor != 0)
+            menu_rapido_volume(tipo == HW_VOL_MAIS ? 1 : -1);
+        break;
+    case HW_BOTAO:
+        if (k == BTN_MENU)
+            menu_rapido_menu(valor != 0);
+        else if (valor != 0)
+            menu_rapido_tecla(k);
+        break;
+    default:
+        break;
+    }
+    return menu_rapido_aberto();
+}
+
+// Le o que chegou na entrada padrao (sem esperar). Devolve false no fim da
+// entrada (o keymon fechou o cano) ou quando o painel fechou.
+static bool ler_entrada(char *pendente, size_t tam, size_t *n)
+{
+    ssize_t lidos = read(STDIN_FILENO, pendente + *n, tam - 1 - *n);
+    if (lidos <= 0)
+        return false;
+    *n += (size_t)lidos;
+    pendente[*n] = '\0';
+    char *ini = pendente, *fim;
+    bool segue = true;
+    while (segue && (fim = strchr(ini, '\n'))) {
+        *fim = '\0';
+        int codigo, valor;
+        if (sscanf(ini, "%d %d", &codigo, &valor) == 2)
+            segue = evento_hw(codigo, valor);
+        ini = fim + 1;
+    }
+    *n = strlen(ini);
+    memmove(pendente, ini, *n + 1);
+    if (*n >= tam - 1) // linha sem fim: descarta
+        *n = 0;
+    return segue;
+}
+
+// SDL_WaitEvent com prazo (o SDL 1.2 nao tem): false se nada chegou.
+static bool esperar_evento(SDL_Event *ev, Uint32 ms)
+{
+    Uint32 limite = SDL_GetTicks() + ms;
+    while (!SDL_PollEvent(ev)) {
+        if (SDL_GetTicks() >= limite)
+            return false;
+        SDL_Delay(10);
+    }
+    return true;
+}
+
+static int modo_menu_rapido(int argc, char **argv)
+{
+    if (argc < 5) {
+        fprintf(stderr, "uso: %s --menu-rapido <pasta-res> <fonte.otf> <arquivo-estado> [--fb <dispositivo>] "
+                        "[--fundo <imagem>] [--jogo <rom>]\n",
+                argv[0]);
+        return 2;
+    }
+    const char *res = argv[2], *arq_fonte = argv[3], *arq_estado = argv[4];
+    const char *dispositivo = NULL, *arq_fundo = NULL, *rom_arg = NULL;
+    for (int i = 5; i + 1 < argc; i += 2) {
+        if (strcmp(argv[i], "--fb") == 0)
+            dispositivo = argv[i + 1];
+        else if (strcmp(argv[i], "--fundo") == 0)
+            arq_fundo = argv[i + 1];
+        else if (strcmp(argv[i], "--jogo") == 0)
+            rom_arg = argv[i + 1];
+    }
+
+    if (dispositivo) {
+        if (!fb_abrir(dispositivo)) {
+            fprintf(stderr, "erro: framebuffer %s\n", dispositivo);
+            return 1;
+        }
+        screen = superficie_32(640, 480);
+    }
+    else {
+        SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
+        sim_iniciar();
+        SDL_ShowCursor(SDL_DISABLE);
+        SDL_EnableKeyRepeat(300, 50);
+        SDL_WM_SetCaption("insertOS", NULL);
+        video = SDL_SetVideoMode(640 * sim_escala, 480 * sim_escala, 32, SDL_SWSURFACE);
+        screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
+                                      video->format->Bmask, 0);
+    }
+    TTF_Init();
+    fonte_body = TTF_OpenFont(arq_fonte, TIPO_BODY);
+    fonte_display = TTF_OpenFont(arq_fonte, TIPO_DISPLAY);
+    if (!fonte_body || !fonte_display) {
+        fprintf(stderr, "erro: fonte %s\n", arq_fonte);
+        return 1;
+    }
+    carregar_icones(res);
+    carregar_estado(arq_estado); // tema e bordas (sem jogos carregados, o resto nao conta)
+
+    // Atras do painel: o jogo (o que esta no fb) ou, no PC, a imagem dada
+    SDL_Surface *fundo = superficie_32(640, 480);
+    SDL_FillRect(fundo, NULL, mapear(fundo, COR_FUNDO));
+    if (dispositivo)
+        fb_ler(fundo);
+    else if (arq_fundo) {
+        SDL_Surface *img = IMG_Load(arq_fundo);
+        if (img) {
+            SDL_Surface *esc = escalar_preencher(img, 640, 480);
+            SDL_BlitSurface(esc, NULL, fundo, NULL);
+            SDL_FreeSurface(esc);
+            SDL_FreeSurface(img);
+        }
+    }
+
+    char rom[MAX_CAMINHO] = "";
+    if (rom_arg)
+        snprintf(rom, sizeof(rom), "%s", rom_arg);
+    else {
+        ler_arquivo(JOGO_ATUAL, rom, sizeof(rom));
+        rom[strcspn(rom, "\r\n")] = '\0';
+    }
+    menu_rapido_abrir(arq_estado, true, rom);
+    if (!dispositivo)
+        menu_rapido_menu(false); // no PC ninguem abriu com o MENU segurado
+
+    const char *roteiro = getenv("INSERT_ROTEIRO");
+    const char *captura = getenv("INSERT_CAPTURA");
+    char pendente[256];
+    size_t n_pendente = 0;
+    while (menu_rapido_aberto()) {
+        SDL_BlitSurface(fundo, NULL, screen, NULL);
+        menu_rapido_desenhar();
+        if (dispositivo)
+            fb_escrever(screen);
+        else
+            apresentar();
+
+        if (dispositivo) {
+            struct pollfd p = {STDIN_FILENO, POLLIN, 0};
+            if (poll(&p, 1, MR_RELEITURA) > 0 && !ler_entrada(pendente, sizeof(pendente), &n_pendente))
+                break;
+            continue;
+        }
+        // PC: roteiro (um botao por quadro), teclado ou controle
+        if (roteiro && *roteiro) {
+            char c = *roteiro++;
+            if (c == 'w')
+                SDL_Delay(500);
+            else if (c == 'M' || c == 'm')
+                menu_rapido_menu(c == 'M');
+            else if (tecla_roteiro(c) != SDLK_UNKNOWN && menu_rapido_tecla(tecla_roteiro(c)) != MR_SEGUE)
+                break;
+            continue;
+        }
+        if (captura) {
+            SDL_SaveBMP(video, captura);
+            break;
+        }
+        SDL_Event ev;
+        if (!esperar_evento(&ev, MR_RELEITURA))
+            continue;
+        do {
+            if (ev.type == SDL_QUIT)
+                menu_rapido_fechar();
+            if (sim_traduzir(&ev) || (ev.type != SDL_KEYDOWN && ev.type != SDL_KEYUP))
+                continue;
+            if (ev.key.keysym.sym == BTN_MENU)
+                menu_rapido_menu(ev.type == SDL_KEYDOWN);
+            else if (ev.type == SDL_KEYDOWN)
+                menu_rapido_tecla(ev.key.keysym.sym);
+        } while (menu_rapido_aberto() && SDL_PollEvent(&ev));
+    }
+    menu_rapido_fechar();
+    SDL_FreeSurface(fundo);
+    if (dispositivo)
+        fb_fechar(); // o keymon devolve a tela do jogo
+    TTF_Quit();
+    if (!dispositivo)
+        SDL_Quit();
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
+        return modo_menu_rapido(argc, argv);
     if (argc < 4) {
         fprintf(stderr, "uso: %s <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]\n",
                 argv[0]);
@@ -2063,7 +2283,8 @@ int main(int argc, char **argv)
     char letra[8] = "";
     bool sair = false, inserido = false, primeiro_quadro = true;
     // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
-    // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o RetroArch.
+    // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o menu
+    // rapido; os ajustes do RetroArch (o MENU + A de antes) ficam dentro dele.
     bool menu_apertado = false, abrir_retroarch = false;
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
@@ -2117,6 +2338,10 @@ int main(int argc, char **argv)
                 if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.sym == BTN_MENU) {
                     menu_apertado = ev.type == SDL_KEYDOWN;
                     atalhos_menu(menu_apertado); // segurado sozinho: tela de atalhos
+                    if (menu_rapido_aberto()) {
+                        menu_rapido_menu(menu_apertado); // MENU + A fecha o painel
+                        atalhos_combo();                 // e, com ele aberto, a tela de atalhos nao abre
+                    }
                     continue;
                 }
                 if (ev.type != SDL_KEYDOWN)
@@ -2127,12 +2352,16 @@ int main(int argc, char **argv)
                         inserido = sair = true;
                     continue;
                 }
+                if (menu_rapido_aberto()) { // por cima de qualquer tela da biblioteca
+                    if (menu_rapido_tecla(k) == MR_RETROARCH)
+                        abrir_retroarch = sair = true;
+                    continue;
+                }
                 if (menu_apertado) {
                     atalhos_combo();
-                    if (k == BTN_A && anim == ANIM_NENHUMA) {
-                        abrir_retroarch = true;
-                        sair = true;
-                    }
+                    // Menu rapido: nao no Conectar celular (o Wi-Fi esta no hotspot)
+                    if (k == BTN_A && anim == ANIM_NENHUMA && !em_conectar)
+                        menu_rapido_abrir(arq_estado, false, NULL);
                     continue;
                 }
                 if (sgdb_aberto()) { // SteamGridDB por cima das Opcoes ou dos Ajustes
@@ -2441,6 +2670,7 @@ int main(int argc, char **argv)
                 texto(fonte_display, letra, COR_TEXTO, 320, CARTUCHO_CY, true);
             }
         }
+        menu_rapido_desenhar(); // por cima da tela que estiver aberta (nada se fechado)
         apresentar();
 
         if (primeiro_quadro) {
@@ -2481,6 +2711,7 @@ int main(int argc, char **argv)
     if (em_conectar)
         conectar_fechar();
     sgdb_fechar(); // curl em andamento
+    menu_rapido_fechar();
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);
