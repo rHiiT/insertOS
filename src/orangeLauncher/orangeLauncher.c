@@ -31,6 +31,7 @@
 #include <SDL/SDL_ttf.h>
 
 #include "biblioteca.h"
+#include "controles_jogo.h"
 #include "interface.h"
 #include "keymap.h"
 #include "qrcodegen.h"
@@ -1081,10 +1082,6 @@ static void desenhar_ajustes(int selecionado)
 // numa string: "(A)" e botao redondo, "+" liga uma combinacao e o resto e
 // tecla com nome (L1, MENU, POWER).
 
-typedef struct {
-    const char *teclas, *acao; // teclas NULL: titulo de secao
-} atalho_t;
-
 static const atalho_t ATALHOS_BIBLIOTECA[] = {
     {NULL, "Na biblioteca"},
     {"L1 R1", "Sistema"},
@@ -1106,7 +1103,7 @@ static const atalho_t ATALHOS_SISTEMA[] = {
 };
 
 // Desenha (ou so mede, com `desenhar` falso) as teclas de um atalho a partir de `x`.
-static int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
+int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
 {
     char copia[32];
     snprintf(copia, sizeof(copia), "%s", teclas);
@@ -1140,7 +1137,7 @@ static int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
 
 // Uma coluna da tabela: titulos em cor secundaria, acoes alinhadas depois
 // da maior fileira de teclas da coluna.
-static void coluna_atalhos(const atalho_t *at, int n, int x)
+void coluna_atalhos(const atalho_t *at, int n, int x)
 {
     int x_acao = 0;
     for (int i = 0; i < n; i++)
@@ -1160,12 +1157,21 @@ static void coluna_atalhos(const atalho_t *at, int n, int x)
     }
 }
 
-static void desenhar_controles(void)
+// Paginas: 0 sao os atalhos; 1 em diante, o mapa de cada sistema (o mesmo
+// que aparece ao inserir o cartucho). L1/R1 ou o direcional trocam.
+#define CONTROLES_PAGINAS (1 + NUM_SISTEMAS)
+
+static void desenhar_controles(int pagina)
 {
     desenhar_fundo();
-    desenhar_topo("Controles", NULL);
-    coluna_atalhos(ATALHOS_BIBLIOTECA, sizeof(ATALHOS_BIBLIOTECA) / sizeof(ATALHOS_BIBLIOTECA[0]), CONTROLES_COL1_X);
-    coluna_atalhos(ATALHOS_SISTEMA, sizeof(ATALHOS_SISTEMA) / sizeof(ATALHOS_SISTEMA[0]), CONTROLES_COL2_X);
+    desenhar_topo("Controles", pagina ? SISTEMAS[pagina - 1].rotulo : "Atalhos");
+    if (pagina)
+        desenhar_mapa_controles(pagina - 1);
+    else {
+        coluna_atalhos(ATALHOS_BIBLIOTECA, sizeof(ATALHOS_BIBLIOTECA) / sizeof(ATALHOS_BIBLIOTECA[0]),
+                       CONTROLES_COL1_X);
+        coluna_atalhos(ATALHOS_SISTEMA, sizeof(ATALHOS_SISTEMA) / sizeof(ATALHOS_SISTEMA[0]), CONTROLES_COL2_X);
+    }
     desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
@@ -1994,6 +2000,7 @@ int main(int argc, char **argv)
     int ajuste_sel = 0;
     // Controles e Sobre abrem por cima dos Ajustes (AJ_CONTROLES/AJ_SOBRE); B volta. -1: nenhuma.
     int ajuste_tela = -1;
+    int controles_pagina = 0; // Ajustes > Controles: atalhos ou o mapa de um sistema
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
     // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
@@ -2012,7 +2019,8 @@ int main(int argc, char **argv)
 
     while (!sair) {
         SDL_Event ev;
-        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir();
+        bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir() &&
+                      !controles_jogo_contando();
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
             char c = *roteiro++;
@@ -2043,6 +2051,11 @@ int main(int argc, char **argv)
                 if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
+                if (controles_jogo_aberto()) { // mapa dos controles antes do jogo
+                    if (controles_jogo_tecla(k) == CJ_JOGAR)
+                        inserido = sair = true;
+                    continue;
+                }
                 if (menu_apertado) {
                     if (k == BTN_A && anim == ANIM_NENHUMA) {
                         abrir_retroarch = true;
@@ -2097,6 +2110,10 @@ int main(int argc, char **argv)
                 if (em_ajustes && ajuste_tela >= 0) {
                     if (k == BTN_B)
                         ajuste_tela = -1;
+                    else if (ajuste_tela == AJ_CONTROLES && (k == BTN_L1 || k == BTN_LEFT))
+                        controles_pagina = (controles_pagina + CONTROLES_PAGINAS - 1) % CONTROLES_PAGINAS;
+                    else if (ajuste_tela == AJ_CONTROLES && (k == BTN_R1 || k == BTN_RIGHT))
+                        controles_pagina = (controles_pagina + 1) % CONTROLES_PAGINAS;
                     continue;
                 }
                 if (em_ajustes) {
@@ -2123,6 +2140,7 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && (ajuste_sel == AJ_CONTROLES || ajuste_sel == AJ_SOBRE)) {
                         if (ajuste_sel == AJ_SOBRE)
                             sobre_ler(argv[1]);
+                        controles_pagina = 0;
                         ajuste_tela = ajuste_sel;
                     }
                     continue;
@@ -2261,7 +2279,16 @@ int main(int argc, char **argv)
 
         if (sgdb_aberto())
             sgdb_atualizar(); // pode fechar a tela (capa aplicada): as Opcoes desenham neste quadro
-        if (sgdb_aberto()) {
+        // Saindo (jogo, RetroArch), nada mais e desenhado: o mapa dos controles
+        // fica na tela ate o proximo programa desenhar a dele.
+        if (controles_jogo_esgotou())
+            inserido = sair = true;
+        if (sair)
+            continue;
+        if (controles_jogo_aberto()) {
+            controles_jogo_desenhar();
+        }
+        else if (sgdb_aberto()) {
             sgdb_desenhar();
         }
         else if (em_conectar) {
@@ -2279,7 +2306,7 @@ int main(int argc, char **argv)
             wifi_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
-            desenhar_controles();
+            desenhar_controles(controles_pagina);
         }
         else if (em_ajustes && ajuste_tela == AJ_SOBRE) {
             desenhar_sobre();
@@ -2348,9 +2375,10 @@ int main(int argc, char **argv)
         }
 
         if (anim != ANIM_NENHUMA && prog >= 1) {
-            if (anim == ANIM_INSERIR) {
-                inserido = true;
-                sair = true;
+            if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
+                controles_jogo_abrir(sistema, !captura);
+                controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
+                apresentar();
             }
             anim = ANIM_NENHUMA;
         }
@@ -2368,7 +2396,9 @@ int main(int argc, char **argv)
         }
         // ritmo de ~60 qps enquanto algo se move na tela (animacao, letra do salto
         // ou direcional do controle segurado no simulador)
-        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN) && ms < 16)
+        if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN ||
+             controles_jogo_contando()) &&
+            ms < 16)
             SDL_Delay(16 - ms);
     }
 
