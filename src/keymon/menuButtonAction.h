@@ -146,7 +146,7 @@ void displaySavingMessage(void)
 {
     if (temp_flag_get(".displaySavingMessage")) {
         temp_flag_set(".displaySavingMessage", false);
-        system("infoPanel --message \"SAVING\" --persistent --romscreen &");
+        system("infoPanel --message \"SALVANDO\" --persistent --romscreen &");
         temp_flag_set("dismiss_info_panel", true);
     }
 }

@@ -86,25 +86,25 @@ check() {
     if [ "$is_booting" -eq 1 ]; then
         if [ "$has_wifi" -eq 0 ]; then
             if [ "$force_wifi_on_startup" -eq 1 ]; then
-                bootScreen Boot "Turning on Wi-Fi..."
+                bootScreen Boot "Ligando o Wi-Fi…"
                 wifi_on
                 has_wifi=1
             fi
         else
-            bootScreen Boot "Waiting for network..."
+            bootScreen Boot "Esperando a rede…"
         fi
     fi
 
     if [ "$has_wifi" -eq 1 ] && flag_enabled ntpWait && [ $is_booting -eq 1 ]; then
-        bootScreen Boot "Syncing time..."
-        check_ntpstate && bootScreen Boot "Time synced: $(date +"%H:%M")" || bootScreen Boot "Time sync failed"
+        bootScreen Boot "Acertando o relógio…"
+        check_ntpstate && bootScreen Boot "Relógio certo: $(date +"%H:%M")" || bootScreen Boot "Não deu para acertar o relógio"
         sleep 1
     elif wifi_enabled; then
         check_ntpstate &
     fi
 
     if [ -f "$sysdir/.updateAvailable" ] && [ $is_booting -eq 1 ]; then
-        bootScreen Boot "Update available!"
+        bootScreen Boot "Atualização disponível"
         sleep 1
     elif [ "$has_wifi" -eq 1 ] && [ ! -f /tmp/update_checked ]; then
         touch /tmp/update_checked
@@ -112,7 +112,7 @@ check() {
     fi
 
     if [ "$is_booting" -eq 1 ] && [ "$force_wifi_on_startup" -eq 1 ] && wifi_disabled; then
-        bootScreen Boot "Turning off Wi-Fi..."
+        bootScreen Boot "Desligando o Wi-Fi…"
         wifi_off
     fi
 }
