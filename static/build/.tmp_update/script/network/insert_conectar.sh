@@ -139,9 +139,16 @@ if ! ligar_hotspot; then
 fi
 log "Conectar: hotspot em $ip ($rede)"
 
+# A pagina tambem guarda redes Wi-Fi (o mesmo conf do insert_wifi.sh), mostra
+# as capturas de tela (MENU + R1), baixa os registros num zip e acerta o
+# relogio e o fuso (config/.tz) pela hora do celular; o que muda o sistema
+# vai para logs/insertServidor.log.
+mkdir -p $sysdir/logs
 $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
-    --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res &
+    --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res \
+    --wifi $wpa_conf --fotos /mnt/SDCARD/Screenshots --logs $sysdir/logs \
+    --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio &
 servidor=$!
 
 escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip"

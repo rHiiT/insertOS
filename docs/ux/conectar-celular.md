@@ -37,10 +37,12 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 |---|---|
 | **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar os saves também") e **Fechar** no fim (devolve o foco ao nome do jogo) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
-| **Ajustes** | Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
+| **Ajustes** | **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
+- **Relógio acertado.** Ao entrar, a página manda a hora e o fuso do celular sem a pessoa fazer nada. Só se o console mudou alguma coisa aparece o aviso "Relógio do console acertado." Ver [Relógio pelo celular](#relógio-pelo-celular).
 - **Mudanças só no fechar.** Depois da primeira mudança na biblioteca (jogo enviado, capa trocada, enviada ou removida, save enviado ou restaurado, jogo apagado), fica fixo abaixo das abas: "As mudanças aparecem no console ao fechar Conectar celular." O launcher só relê a biblioteca ao fechar a tela.
 - **Aviso no pé da tela** (`aria-live`): sucesso some em 3 s, com contorno verde; erro fica até ser tocado (no "×" ou em qualquer ponto do aviso), em fundo vermelho e com `role="alert"`.
 - **Sessão encerrada.** Se um pedido volta 401 ou não tem resposta depois de já ter entrado (a tela do console fechou), a página volta ao PIN explicando: "A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código." Na primeira entrada a mensagem não aparece. Envios em andamento param.
@@ -61,7 +63,75 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
 - **Cópia anterior.** Ao enviar um save, o save atual vira `<nome>.srm.bak` (e o estado automático, `<nome>.state.auto.bak`). A página mostra "Save anterior" com **Restaurar**, que devolve os dois.
 - Envios chegam como `.<nome>.parcial` e só ganham o nome final inteiros: o launcher ignora ocultos, então um envio interrompido nunca vira cartucho quebrado. Sobras são limpas na próxima abertura.
 
-## Capas do SteamGridDB
+## Relógio pelo celular
+
+O Miyoo não tem rede com internet no Conectar celular, e o relógio dele se perde (sem bateria de RTC no Mini, ou depois de tempo desligado). O celular sabe a hora certa: ao entrar (depois do PIN, ou ao recarregar a página com a sessão), a página manda `POST /api/relogio` com:
+
+| Campo | Valor |
+|---|---|
+| `agora` | `Date.now()`: milissegundos desde 1970, UTC |
+| `minutos` | deslocamento do fuso em minutos **a leste** do UTC: `-new Date().getTimezoneOffset()` (Brasília: `-180`) |
+| `fuso` | nome IANA (`Intl.DateTimeFormat().resolvedOptions().timeZone`, ex. `America/Sao_Paulo`); só vai para o registro |
+
+O servidor responde `{"ajustado":true|false}`:
+
+- **Hora**: só muda se a diferença passar de **2 minutos** (evita mexer por causa da latência ou de um celular um pouco adiantado). Acerta o relógio do sistema (`settimeofday`) e o RTC (`/dev/rtc0`, em UTC, como o app Clock do Onion faz com `hwclock --utc -w`).
+- **Fuso**: o busybox do Miyoo não tem `zoneinfo`; o Onion guarda o fuso como TZ POSIX em `.tmp_update/config/.tz`, que o `runtime.sh` passa aos jogos (`TZ=$TZ_VALUE`) e o Tweaks lê. O servidor grava no mesmo formato do Tweaks (`UTC`, `UTC+03:00`, `UTC-05:30`) em `.tz` e `.tz_sync` (o automático, que o Tweaks devolve ao desligar o fuso manual). **No POSIX o sinal é invertido**: `UTC+3` quer dizer 3 h a **oeste** do UTC (hora local = UTC − 3). Então Brasília (`minutos=-180`) vira `UTC+03:00` e a Índia (`minutos=330`) vira `UTC-05:30`. Só grava se o deslocamento mudou; com `.tmp_update/config/.manual_tz` (fuso escolhido à mão no Onion) o fuso fica como está.
+- Fuso fixo, sem horário de verão: a próxima conexão acerta de novo.
+- O launcher relê o `.tz` a cada 10 s (o relógio do topo muda com a tela aberta). Antes ele não lia o fuso e mostrava UTC.
+- Cada ajuste vai para o registro (`logs/insertServidor.log`) e o console mostra "Relógio acertado" como último evento.
+- Recusa (400): hora fora de 2020–2100, fuso fora de ±14 h ou campos ausentes.
+- **Só o aparelho muda o relógio**: o `insert_conectar.sh` passa `--relogio`. Sem ele, nada muda. Com `INSERT_RELOGIO_ARQ=<arquivo>` (simulador, `make run`, testes) o servidor **nunca** mexe no relógio do sistema, mesmo com `--relogio`: anota no arquivo o que faria (`hora=<epoch> diferenca_ms=<ms>`, `fuso=<TZ> iana=<nome>`).
+
+## Redes Wi-Fi do console
+
+Na aba Ajustes, a seção "Redes Wi-Fi do console" lista as redes salvas (só o nome), adiciona (nome e senha, com **Mostrar**/**Ocultar** a senha) e esquece (pede confirmação). Texto: "O Conectar celular sempre usa a rede do console; estas redes são para a internet do console (capas)." A página só grava: o console entra na rede quando o Wi-Fi dele estiver ligado (Ajustes › Wi-Fi). Senha vazia salva rede aberta, depois de confirmar ("Salvar <nome> como rede aberta, sem senha?"). Uma rede com o mesmo nome é substituída ("Senha da rede atualizada.").
+
+- `GET /api/redes` → `{"redes":[{"id":"<ssid em hex>","nome":"..."}]}`, na ordem do arquivo, sem repetir.
+- `POST /api/redes` com `nome`, `senha` → `{"atualizada":true|false}`.
+- `POST /api/redes/esquecer` com `id` (hex) → 404 se não houver.
+- Validação (página e servidor): nome de 1 a 32 **bytes**, sem caracteres de controle (acento conta 2); senha de 8 a 63 caracteres ASCII visíveis ou espaço, ou vazia.
+
+**Formato**: o mesmo `/appconfigs/wpa_supplicant.conf` que o `insert_wifi.sh` lê e grava, com as mesmas regras:
+
+```
+ctrl_interface=/var/run/wpa_supplicant
+update_config=1
+
+network={
+	ssid=43617361203547
+	psk="senha da rede"
+}
+
+network={
+	ssid=436166c3a9
+	key_mgmt=NONE
+}
+```
+
+- SSID em hex (qualquer byte, sem escapar nada), `psk="..."` ou `key_mgmt=NONE`, um bloco por rede no fim do arquivo (como o `gravar_rede()` do script).
+- Tirar uma rede segue o `remover_do_conf()` do script, inclusive nas linhas em branco; o SSID entre aspas (conf antigo) também é reconhecido, com os escapes do `hexdesc()` (`\xNN`, `\t`...).
+- Sem `ctrl_interface=` no arquivo, ele entra no topo (`garantir_conf()`); arquivo vazio ou ausente começa com o conteúdo de `res/wpa_supplicant.reset`.
+- Grava num `.tmp` (permissão 600), `fsync`, `rename` e `sync`. Arquivo maior que 64 KB é recusado.
+- Conferido no PC: o resultado do servidor é idêntico, byte a byte, ao das funções do script (`gravar_rede`, `remover_do_conf`, `salvas_hex`) com o awk do busybox.
+- Durante o Conectar celular o cliente Wi-Fi está parado (o chip faz hotspot); ao fechar, o `wpa_supplicant` sobe de novo com o arquivo e já vê as redes novas.
+
+## Fotos
+
+- Pasta: `/mnt/SDCARD/Screenshots`, onde o keymon grava as capturas do MENU + R1 (`<jogo>_000.png`, `insertLauncher_000.png` na biblioteca).
+- `GET /api/fotos` → `{"fotos":[{"nome","tamanho","data"}]}`, da mais nova para a mais antiga (data de modificação).
+- `GET /api/foto?nome=<arquivo>` serve o PNG; com `baixar=1`, como anexo. A miniatura é o próprio arquivo, reduzido pelo navegador (`loading="lazy"`, recorte 4:3).
+- `POST /api/foto/apagar` com `nome`.
+- Só arquivos `.png` comuns da própria pasta: nada de `/`, `..`, ocultos, subpastas ou links (400 para nome inválido, 404 para o que não existe).
+
+## Diagnóstico
+
+**Baixar diagnóstico** (Ajustes) baixa `insertOS-diagnostico-<AAAA-MM-DD-HHMM>.zip` (`GET /api/diagnostico`):
+
+- `diagnostico.txt` (o resumo que o boot grava em `.tmp_update/logs/`), a pasta `.tmp_update/logs/` em `logs/` (até duas subpastas) e um `LEIAME.txt` dizendo quando foi gerado e o que foi cortado.
+- Limites: 4 MB por arquivo (maior que isso vai só o final, a parte mais recente) e 20 MB no total (os mais recentes primeiro; o que não cabe fica listado no LEIAME).
+- Zip feito no próprio servidor, sem dependência: método *stored* (sem compressão), CRC32 calculado numa primeira passada, envio em streaming com `Content-Length` exato numa segunda. Nomes em UTF-8.
+
 
 A página só guarda a chave; a busca de capas saiu dela. Na rede do console não há internet, então quem busca é o próprio console, com o Wi-Fi de casa ligado, em Ajustes › Buscar capas (todos os jogos sem capa) ou Opções do jogo (Y) › Buscar capa.
 
@@ -107,7 +177,8 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - `src/insertServidor/`: o servidor (C, CivetWeb sem SSL/CGI/Lua) e a página (`res/conectar/index.html`, HTML único sem dependências externas).
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
-- A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A página não grava mais o Wi-Fi de casa (`/api/wifi` saiu); ele é configurado em Ajustes › Wi-Fi, no console.
+- A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A rota antiga `/api/wifi` (uma rede só, que apagava as outras) saiu em 2026-10-07; desde 2026-10-08 as redes voltam pela seção "Redes Wi-Fi do console", que guarda várias no formato do `insert_wifi.sh`.
+- Argumentos do servidor para os recursos de 2026-10-08: `--wifi <wpa_supplicant.conf>`, `--fotos <pasta>`, `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
 
 ## Fora do escopo desta etapa
 
@@ -119,4 +190,5 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - 2026-10-07 (só hotspot): telas de espera, pronta e erro nos dois temas pelo simulador; launcher e servidor sob AddressSanitizer; rotas removidas respondendo 404 e a chave (salvar, trocar, remover, recusar inválida) por curl e pela página no Chrome headless.
 - Verificado no PC (simulador): telas do console nos dois modos, QR codes decodificados (OpenCV), página no Chrome em tela de celular nos dois temas, envio de jogo e de imagem pela página, API com entradas hostis (travessia de caminho, nomes ocultos, campos longos, multipart truncado) sob AddressSanitizer, fluxo ponta a ponta (envio pelo celular → biblioteca relida ao fechar).
 - Página (revisão de UX de 2026-10, W1 a W9) no Chrome headless em 390×844, temas escuro e claro: busca, Fechar, aviso de mudanças, erro que fica e sucesso que some, envio com total e Cancelar (sem `.parcial` no cartão), sessão encerrada por 401 e por servidor parado. Status `enviando` e contadores com curl (envio completo, simultâneo e interrompido) sob AddressSanitizer.
-- **Não verificado no aparelho**: subida do hostapd pelo script, volta do Wi-Fi de casa ao fechar (derrubar `wlan0` para o hotspot e reconectar), tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.
+- 2026-10-08 (relógio, redes, fotos, diagnóstico): servidor sob AddressSanitizer/UBSan (sem erros nem vazamentos) com curl em todas as rotas novas: 401 sem sessão, relógio em modo arquivo (diferença de 1 min ignorada, 1 h ajustada, fusos −180/+330/0, entradas inválidas → 400), redes (adicionar, atualizar, aberta, esquecer, inválidas → 400, conf maior que 64 KB, bloco sem fim, conf ausente e sem `ctrl_interface`), comparação byte a byte com as funções do `insert_wifi.sh`, fotos (listar, baixar, apagar, `..`, `/`, link, subpasta, oculto → 400/404), zip (`unzip -t` e `zipfile` do Python conferem o CRC; final de 4 MB igual ao do arquivo; acima de 20 MB; quatro downloads ao mesmo tempo; download interrompido; pasta ausente). Página no Chrome headless em 390×844, temas escuro e claro, fuso de São Paulo: sem erros de JS, aviso do relógio, grade de fotos, foto aberta, apagar com foco na seguinte, redes, erro de senha que fica, alvos de toque ≥ 44 px. Build ARM sem avisos.
+- **Não verificado no aparelho**: `settimeofday` e `/dev/rtc0` no Miyoo, o relógio do launcher mudando com o `.tz`, o Wi-Fi entrando sozinho numa rede salva pela página depois de fechar o Conectar, download do zip e das fotos no Safari do iPhone (`download` e `<dialog>`), subida do hostapd pelo script, volta do Wi-Fi de casa ao fechar (derrubar `wlan0` para o hotspot e reconectar), tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.
