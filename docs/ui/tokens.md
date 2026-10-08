@@ -1,6 +1,7 @@
 # Sistema visual — Launcher do OrangeOS
 
 > Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Marca (boot, instalação, carregamento): [`marca.md`](marca.md).
 > Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
 
 ## Personalidade
