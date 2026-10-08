@@ -2,6 +2,24 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
+## [0.1.0-alpha.4] - 2026-10-08
+
+### Corrigido
+- Ícones quadrados no aparelho: a tela de desenho do launcher passa a ser sempre de software (no aparelho era de hardware, e a cópia com transparência ignorava o alfa).
+- Wi-Fi sem redes e rede do console que não subia (teste da alpha.3): os scripts de rede gravam log sempre, com a saída de cada passo, e o diagnóstico ganhou a seção Rede, para achar a causa no próximo teste. O Conectar não herda mais o `libpadsp`.
+
+### Biblioteca
+- Nome de exibição do jogo (o arquivo não muda), horas jogadas e última partida, manual e nota por jogo (a nota abre no console, em Opções), ocultar jogo.
+
+### Saves
+- Últimas 5 versões de cada save, para restaurar pelo celular; backup de todos os saves num zip e restauração com conferência.
+
+### Sistema pelo celular
+- Atualizar o insertOS enviando o zip pela página (instala ao reiniciar; vale a partir desta versão), BIOS original do GBA, estado do console (versão, bateria, espaço) com aviso antes de enviar jogos que não cabem, tema, bordas e desempenho pelo celular, e página instalável na tela inicial.
+
+### Registro de uso
+- O console registra no cartão o que é usado (telas, jogos, atalhos, erros e tempos) em `logs/uso.jsonl`, que vai no zip do diagnóstico. Nada sai do console sem você.
+
 ## [0.1.0-alpha.3] - 2026-10-08
 
 ### Marca
