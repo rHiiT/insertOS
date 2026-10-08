@@ -27,6 +27,11 @@ main() {
     init_system
     update_time
 
+    # Perfil de desempenho geral (menu rapido, MENU + A) e o diagnostico do
+    # aparelho, em segundo plano: so le o sistema e grava logs/diagnostico.txt
+    $sysdir/script/desempenho.sh aplicar
+    $sysdir/script/diagnostico.sh > /dev/null 2>&1 &
+
     # Remount passwd/group to add our own users
     mount -o bind $sysdir/config/passwd /etc/passwd
     mount -o bind $sysdir/config/group /etc/group
@@ -418,6 +423,11 @@ launch_game() {
         fi
 
         playActivity start "$rompath"
+
+        # O menu rapido no jogo sabe qual e o jogo (perfil por jogo) e o
+        # processador vai para o perfil dele, ou para o geral
+        echo "$rompath" > /tmp/insert_jogo_atual
+        $sysdir/script/desempenho.sh aplicar "$rompath"
     fi
 
     # Prevent quick switch loop
@@ -616,8 +626,10 @@ launch_game_postprocess() {
     launch_path="$2"
     rompath="$3"
 
-    # Reset CPU frequency
-    echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    # De volta ao perfil de desempenho geral (o jogo pode ter usado o dele, e
+    # apps mexem no governor); sem o script, o ondemand de sempre do Onion
+    rm -f /tmp/insert_jogo_atual
+    $sysdir/script/desempenho.sh aplicar || echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
 
     # Reset flags
     rm /tmp/stay_awake 2> /dev/null

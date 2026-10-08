@@ -3,11 +3,19 @@
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
-CFLAGS += -Wall -Wextra -I$(QRCODEGEN) -I$(CJSON)
+CFLAGS += -Wall -Wextra -I$(QRCODEGEN) -I$(CJSON) -I$(COMUM) -I../../include
 QRCODEGEN = ../../third-party/qrcodegen
 # cJSON le as respostas da API do SteamGridDB (sgdb.c)
 CJSON = ../../include/cjson
+# Rotinas do sistema que o keymon tambem usa (brilho, volume): sistema.c e comum.c
+COMUM = ../common
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
+
+# Na toolchain do aparelho (CROSS_COMPILE definido) as rotinas do sistema
+# mexem no hardware; no PC ficam so na memoria (sistema.h).
+ifneq ($(CROSS_COMPILE),)
+CFLAGS += -DPLATFORM_MIYOOMINI
+endif
 
 TARGET = insertLauncher
 BUILD_DIR ?= .
