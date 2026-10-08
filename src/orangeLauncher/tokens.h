@@ -171,6 +171,18 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define CONECTAR_RESUMO_CY 416   // ...e o resumo fica embaixo
 #define QR_MARGEM 2              // modulos claros em volta do codigo (o fundo branco completa)
 
+// Telas de aviso no centro (biblioteca vazia, espera e erros): icone e ate 3 linhas
+#define AVISO_ICONE_CY 170
+#define AVISO_LINHA1_CY 230
+#define AVISO_LINHA2_CY 270
+#define AVISO_LINHA3_CY 300
+
+// SteamGridDB (sgdb.c): busca de capas pelo console
+#define SGDB_LEITURA 100     // ms entre leituras do curl enquanto um pedido corre
+#define SGDB_LISTA_TOPO 100  // primeira linha da lista de jogos encontrados (abaixo da pergunta)
+#define SGDB_LISTA_MAX 5     // jogos na lista: cabem com folga acima das acoes
+#define SGDB_COLUNA_LINHA 30 // entre linhas de texto na coluna da direita (22 px + respiro)
+
 // Controles: tabela de atalhos em duas colunas (a da direita tem os rotulos longos)
 #define CONTROLES_TOPO 64
 #define CONTROLES_LINHA 36

@@ -41,6 +41,7 @@ ICONES = {
     "frame": [24],
     "gamepad-2": [24],
     "info": [24],
+    "image-down": [24],
 }
 
 
