@@ -35,10 +35,10 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 
 | Aba | O que faz |
 |---|---|
-| **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar os saves também") e **Fechar** no fim (devolve o foco ao nome do jogo) |
+| **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar também os saves, a nota e o manual") e **Fechar** no fim (devolve o foco ao nome do jogo). Cada jogo mostra também as horas jogadas ("12 h · jogado há 3 dias") e "oculto"; o painel tem nome no console, versões anteriores do save, manual e nota e **Ocultar no console**. Ver [Biblioteca e saves](#biblioteca-e-saves) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
 | **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
-| **Ajustes** | **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
@@ -62,6 +62,87 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
   - Não pega dois jogos com o mesmo tamanho de save (ex.: dois GB de 8 KB). Para isso existe a cópia anterior.
 - **Cópia anterior.** Ao enviar um save, o save atual vira `<nome>.srm.bak` (e o estado automático, `<nome>.state.auto.bak`). A página mostra "Save anterior" com **Restaurar**, que devolve os dois.
 - Envios chegam como `.<nome>.parcial` e só ganham o nome final inteiros: o launcher ignora ocultos, então um envio interrompido nunca vira cartucho quebrado. Sobras são limpas na próxima abertura.
+
+## Biblioteca e saves
+
+> 2026-10-08. Nome de exibição, horas jogadas, manual e nota, ocultar, backup e versões dos saves. Rotas em `src/insertServidor/rotas_biblioteca.c`; regras comuns ao launcher em `src/insertLauncher/biblioteca.c` e `atividade.c`. No console, ver [biblioteca-console.md](biblioteca-console.md).
+
+### Onde cada coisa fica no cartão
+
+| O quê | Onde | Por quê |
+|---|---|---|
+| Nome de exibição | `Roms/.insertos/nomes`, `<id>\t<nome>` por linha | Junto dos jogos: sobrevive a atualizações (que mexem em `.tmp_update`) e vai junto se as ROMs mudarem de cartão. O ponto inicial deixa a pasta fora da biblioteca |
+| Jogos ocultos | `Roms/.insertos/ocultos`, um `<id>` por linha | Idem |
+| Nota | `Roms/.insertos/jogos/<id>/nota.txt` (UTF-8, até 16 KB) | Uma pasta por jogo, legível por quem abrir o cartão no PC |
+| Manual | `Roms/.insertos/jogos/<id>/manual/<arquivo>` | Idem; o nome do arquivo enviado é mantido ("Manual (2).pdf" se repetir) |
+| Versões do save | `Saves/CurrentProfile/saves/.historico/<core>/<save>.srm/<AAAAMMDD-HHMMSS>.srm` (data UTC) | Ao lado dos saves, fora das pastas de core que o RetroArch lê |
+| Horas jogadas | Só leitura: `Saves/CurrentProfile/play_activity/play_activity_db.sqlite` (playActivity do Onion) | — |
+
+`<id>` é o caminho relativo a `Roms` ("GB/Tetris (World).gb"), o mesmo que a página usa. Os arquivos de texto são regravados por um temporário + `rename` (um corte de energia deixa o anterior inteiro); sem nenhuma linha, o arquivo sai.
+
+### Nome de exibição
+
+- O arquivo nunca muda: saves, capas (`Imgs/<arquivo>.png`) e recentes continuam pelo nome do arquivo. O nome escolhido vale no cartucho gerado, na pílula do nome, nas Opções, na ordenação e no salto por letra (L2/R2), e é o termo da busca de capas.
+- Painel do jogo: **Nome no console** com o nome atual, o nome do arquivo embaixo ("Em branco, volta ao nome do arquivo."), **Limpar nome** (só preenche o campo: tira extensão, região e etiquetas entre parênteses ou colchetes e o ", The"; "Legend of Zelda, The - Link's Awakening (USA)" vira "Legend of Zelda - Link's Awakening") e **Salvar nome**. A pessoa confere antes de salvar.
+- Regras: espaços nas pontas saem e repetidos viram um; até 127 bytes; UTF-8 válido, sem caracteres de controle. Igual ao nome do arquivo ou vazio: a linha sai de `nomes`.
+- A busca da página acha pelo nome escolhido e pelo do arquivo.
+
+### Horas jogadas
+
+- Na lista, embaixo do nome: "12 h · jogado há 3 dias"; nada se o jogo nunca foi jogado (menos de 1 min) ou não há banco.
+- Regra (página e console): menos de 1 h, "45 min"; até 10 h, "2 h 15 min"; depois, "12 h". Última partida por dias de calendário: "jogado hoje", "ontem", "há N dias", "há 1 mês", "há N meses", "há 1 ano", "há N anos". Na página conta o relógio do celular.
+- Consulta: soma de `play_time` por `rom.file_path` e o maior `updated_at` (fim da partida). Partida em andamento (`play_time` nulo) não conta. Caminhos antigos absolutos (`/mnt/SDCARD/Roms/...`) também valem.
+- A `libsqlite3` é aberta com `dlopen` (`libsqlite3.so.0`, a de `.tmp_update/lib`): sem ela ou sem o banco, nada aparece e nada quebra.
+
+### Manual e nota
+
+- **Adicionar fotos ou PDF** (vários de uma vez, com progresso): `.pdf`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.heic`, `.heif`, até 64 MB cada. Cada arquivo tem **Ver** (foto num quadro por cima; PDF numa aba nova), **Baixar** e **Apagar** (pede confirmação).
+- **Nota**: texto livre ("Senhas, dicas, onde você parou…"), **Salvar nota**; vazia apaga. No console ela aparece em Opções do jogo › Nota. O PDF não abre no console (por enquanto).
+- Apagar o jogo com "apagar também os saves, a nota e o manual" leva a pasta inteira do jogo e o histórico de versões; sem marcar, a nota e o manual ficam (servem se o jogo voltar).
+
+### Ocultar
+
+- **Ocultar no console** (seção "No console" do painel): o jogo sai do carrossel, mas continua no cartão com saves, capa, nota e nome. Na lista da página ele continua, com o nome em cinza e "oculto"; o painel avisa e o botão vira **Mostrar no console**.
+- No console, Opções do jogo › Ocultar jogo, com confirmação. Mostrar de novo só pelo celular.
+- Um sistema com todos os jogos ocultos some do L1/R1, como um sistema sem jogos. Todos ocultos: "Todos os jogos estão ocultos. Mostre de novo pelo celular, no painel de cada jogo.", com **A Conectar celular**.
+
+### Versões do save
+
+- Além do "Save anterior" (`.bak`), o console guarda as últimas **5 versões** de cada `.srm`, com a data. Entra uma versão quando o save muda: no envio pela página (o save de antes e o novo), ao restaurar uma versão ou um backup, e no `runtime.sh` antes e depois de cada jogo (`insertLauncher --historico <rom>`; antes do jogo pega saves copiados por fora). Conteúdo igual a uma versão guardada não repete.
+- Limite total de **16 MB** na pasta `.historico`: passou, saem as versões mais antigas de qualquer jogo. Por save, sai a mais antiga, nunca a que acabou de entrar (com o relógio atrasado ela teria a data mais antiga).
+- Painel do jogo, em Saves: "Versões anteriores", da mais nova para a mais antiga ("8 de out. de 2026, 12:59 · 8 KB"), com **Baixar** e **Restaurar**; a igual ao save de agora aparece como "atual", sem Restaurar. Só aparece quando há alguma versão diferente da atual.
+- Restaurar uma versão faz o mesmo que enviar um save: o atual vira "Save anterior" e o estado automático sai do caminho.
+
+### Backup dos saves
+
+- **Baixar todos os saves** (Ajustes › Saves): `insertOS-saves-<AAAA-MM-DD-HHMM>.zip`, com `saves/<core>/*.srm`, `saves/<core>/*.rtc` e `states/<core>/*.state.auto` de todos os cores, na árvore de `Saves/CurrentProfile`, mais um `LEIAME.txt`. Ficam de fora as cópias anteriores (`.bak`), o histórico e os outros estados. Zip *stored* em streaming, o mesmo gerador do diagnóstico (`zip_transmitir`).
+- **Restaurar backup**, em dois passos:
+  1. O zip vai para o console (com barra de progresso) e é conferido: nada muda ainda. A página pergunta: "Restaurar 4 arquivos de 2 jogos? Os saves de agora ficam guardados como cópia anterior. 3 arquivos ficam de fora (a lista está na página)."
+  2. Confirmado, o console aplica. Cada arquivo substituído vira `.bak`, como no envio de um save. Save restaurado sem o estado automático junto: o estado de agora sai do caminho (senão ele entraria por cima).
+- O que entra: as três últimas partes do caminho têm de ser `saves/<core>/<save>.srm|.rtc` ou `states/<core>/<save>.state.auto` (aceita uma pasta em volta, como a que o celular cria ao recompactar), de um jogo da biblioteca; `.srm` passa pela mesma conferência de tamanho do envio de um save (o que pega save de outro jogo). Limites: `.srm` 1 MB, `.rtc` 64 bytes, estado 8 MB, zip 256 MB, 8192 arquivos.
+- O que fica de fora, com o motivo listado na página: fora de `saves/` e `states/`, não é save, jogo que não está no cartão, tamanho errado, jogo sem bateria, arquivo corrompido (CRC), compactação não suportada. `__MACOSX`, ocultos e o `LEIAME.txt` são ignorados sem aviso.
+- Lê zip *stored* e *deflate* (zlib, que o toolchain e o cartão têm em `miyoo/lib`). Zip64 e arquivo com senha: recusados. Descompactar nunca passa do tamanho declarado (zip bomba para no primeiro bloco a mais).
+- O zip conferido espera a confirmação em `Saves/CurrentProfile/.backup-restaurar.zip`, com um token; outro envio ou o fim da restauração o apagam, e a abertura do servidor limpa sobras.
+
+### Rotas
+
+| Rota | Faz |
+|---|---|
+| `GET /api/biblioteca` | Cada jogo ganha `original` (nome do arquivo limpo), `nome_proprio`, `oculto`, `nota`, `manual` (quantos arquivos) e, se jogado, `segundos` e `ultima` |
+| `GET /api/jogo?jogo=` | `{"nota","manual":[{arquivo,tamanho,tipo}],"versoes":[{core,save,versao,tamanho,data,atual}]}` |
+| `POST /api/jogo/nome` | `jogo`, `nome` → `{"nome","nome_proprio"}` |
+| `POST /api/jogo/ocultar` | `jogo`, `oculto=1\|0` |
+| `POST /api/jogo/nota` | `jogo`, `nota` (vazia apaga) |
+| `POST /api/jogo/manual?jogo=` | multipart, vários arquivos → `{"recebidos","arquivos":[{nome,erro}]}` |
+| `GET /api/jogo/manual?jogo=&arquivo=[&baixar=1]` | o arquivo, `inline` ou anexo |
+| `POST /api/jogo/manual/apagar` | `jogo`, `arquivo` |
+| `GET /api/saves/versao?jogo=&core=&versao=` | a versão como anexo ("Tetris 20261008-173200.srm") |
+| `POST /api/saves/versao/restaurar` | `jogo`, `core`, `versao` |
+| `GET /api/saves/backup` | o zip |
+| `POST /api/saves/backup/analisar` | multipart (o zip) → `{"arquivos","jogos","substitui","total_ignorados","ignorados":[{nome,motivo}],"token"}` |
+| `POST /api/saves/backup/restaurar` | `token` → `{"restaurados","jogos","ignorados",...}`; 404 se o token não vale mais |
+
+Sem sessão, 401. Nomes de arquivo passam por `nome_seguro` (sem `/`, `\`, ponto inicial ou controle); manual só da pasta do jogo e sem links. Mudanças de nome, oculto, versões e backup contam como mudança na biblioteca (`seq`): o launcher relê ao fechar a tela. Envios do manual e do backup aparecem em `enviando` no status.
 
 ## Relógio pelo celular
 
@@ -191,4 +272,6 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - Verificado no PC (simulador): telas do console nos dois modos, QR codes decodificados (OpenCV), página no Chrome em tela de celular nos dois temas, envio de jogo e de imagem pela página, API com entradas hostis (travessia de caminho, nomes ocultos, campos longos, multipart truncado) sob AddressSanitizer, fluxo ponta a ponta (envio pelo celular → biblioteca relida ao fechar).
 - Página (revisão de UX de 2026-10, W1 a W9) no Chrome headless em 390×844, temas escuro e claro: busca, Fechar, aviso de mudanças, erro que fica e sucesso que some, envio com total e Cancelar (sem `.parcial` no cartão), sessão encerrada por 401 e por servidor parado. Status `enviando` e contadores com curl (envio completo, simultâneo e interrompido) sob AddressSanitizer.
 - 2026-10-08 (relógio, redes, fotos, diagnóstico): servidor sob AddressSanitizer/UBSan (sem erros nem vazamentos) com curl em todas as rotas novas: 401 sem sessão, relógio em modo arquivo (diferença de 1 min ignorada, 1 h ajustada, fusos −180/+330/0, entradas inválidas → 400), redes (adicionar, atualizar, aberta, esquecer, inválidas → 400, conf maior que 64 KB, bloco sem fim, conf ausente e sem `ctrl_interface`), comparação byte a byte com as funções do `insert_wifi.sh`, fotos (listar, baixar, apagar, `..`, `/`, link, subpasta, oculto → 400/404), zip (`unzip -t` e `zipfile` do Python conferem o CRC; final de 4 MB igual ao do arquivo; acima de 20 MB; quatro downloads ao mesmo tempo; download interrompido; pasta ausente). Página no Chrome headless em 390×844, temas escuro e claro, fuso de São Paulo: sem erros de JS, aviso do relógio, grade de fotos, foto aberta, apagar com foco na seguinte, redes, erro de senha que fica, alvos de toque ≥ 44 px. Build ARM sem avisos.
+- 2026-10-08 (biblioteca e saves): servidor sob AddressSanitizer/UBSan (sem erros nem vazamentos) com curl em todas as rotas novas: 401 sem sessão nas 12; 400 para campos ausentes, nome com tab, byte inválido em UTF-8, nome de 200 bytes, nota acima de 16 KB e com caractere de controle, `oculto=2`; 404 para jogo com `..`, arquivo do manual com `../`, `nota.txt`, link simbólico, versão com `../` e core `..`; manual `.exe` e nome oculto recusados; nome repetido vira "(2)". Versões: envio cria versão, conteúdo repetido não, restaurar volta o conteúdo e guarda `.bak`, limite de 5 por save, `insertLauncher --historico`. Backup: `unzip -t` sem erros; restaurar o próprio zip (stored) e um zip deflate com pasta em volta, `__MACOSX`, `LEIAME`, save de jogo sem bateria, de tamanho errado, de jogo ausente, `../../etc/passwd.srm`; zip bomba (declara 8 KB, abre 10 MB) parado; CRC errado, não-zip, vazio, token errado ou já usado. Apagar com e sem saves. Página no Chrome headless em 390×844 nos dois temas, sem erros de JS: lista com horas e "oculto", painel completo, foto do manual, jogo oculto pela busca, "Limpar nome", restaurar backup com a lista do que ficou de fora. Build ARM sem avisos.
+- **Não verificado no aparelho** (biblioteca e saves): a `libsqlite3.so.0` do cartão pelo `dlopen`, a `libz.so.1` de `miyoo/lib` para o servidor, o `--historico` no `runtime.sh`, o tempo de restaurar um backup grande no cartão, PDF e foto HEIC do manual no Safari do iPhone.
 - **Não verificado no aparelho**: `settimeofday` e `/dev/rtc0` no Miyoo, o relógio do launcher mudando com o `.tz`, o Wi-Fi entrando sozinho numa rede salva pela página depois de fechar o Conectar, download do zip e das fotos no Safari do iPhone (`download` e `<dialog>`), subida do hostapd pelo script, volta do Wi-Fi de casa ao fechar (derrubar `wlan0` para o hotspot e reconectar), tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.
