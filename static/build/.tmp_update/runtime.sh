@@ -252,6 +252,7 @@ launch_orange_launcher() {
     log "\n:: Launch OrangeLauncher"
 
     cd $sysdir
+    rm -f /tmp/mapa_controles_na_tela
 
     # Mesma lista que o MainUI usaria: oculta quando "Mostrar recentes" esta desligado
     if [ -f $sysdir/config/.showRecents ]; then
@@ -270,6 +271,10 @@ launch_orange_launcher() {
 
     # Libera a memoria de video antes do jogo, como depois do MainUI
     $sysdir/bin/freemma
+    # Jogo escolhido na biblioteca: o ultimo quadro do launcher e o mapa dos
+    # controles (controles_jogo.c), que fica na tela enquanto o jogo carrega
+    # no lugar do aviso CARREGANDO
+    [ -f /tmp/cmd_to_run.sh ] && touch /tmp/mapa_controles_na_tela
     mv -f /tmp/cmd_to_run.sh $sysdir/cmd_to_run.sh 2> /dev/null
 
     set_prev_state "mainui"
@@ -437,7 +442,9 @@ launch_game() {
                 change_resolution
             fi
 
-            if [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
+            if [ -f /tmp/mapa_controles_na_tela ]; then
+                rm -f /tmp/mapa_controles_na_tela
+            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
                 infoPanel --message "CARREGANDO" --persistent --romscreen &
                 touch /tmp/dismiss_info_panel
                 sync
