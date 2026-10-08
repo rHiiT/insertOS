@@ -469,8 +469,11 @@ launch_game() {
             if [ -f /tmp/mapa_controles_na_tela ]; then
                 rm -f /tmp/mapa_controles_na_tela
             elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
-                infoPanel --message "CARREGANDO" --persistent --romscreen &
-                touch /tmp/dismiss_info_panel
+                # Jogo que nao saiu da biblioteca (volta depois de desligar,
+                # troca de jogo): "Abrindo o jogo..." no visual do launcher,
+                # no lugar do painel CARREGANDO do Onion. Sem &: o quadro fica
+                # pronto antes de o RetroArch desenhar por cima.
+                bootScreen Loading
                 sync
             fi
 
@@ -495,8 +498,7 @@ launch_game() {
 
             if [ $is_game -eq 1 ] && [ ! -f /tmp/.offOrder ] && [ -f /tmp/.displaySavingMessage ]; then
                 rm /tmp/.displaySavingMessage
-                infoPanel --message "SALVANDO" --persistent --romscreen &
-                touch /tmp/dismiss_info_panel
+                bootScreen Saving
                 sync
             fi
         fi

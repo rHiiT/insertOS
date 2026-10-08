@@ -208,6 +208,15 @@ def salvando_desligando():
     return aviso(["save", "power"], "Salvando o jogo e desligando…")
 
 
+def abrindo_jogo():
+    # "Carregando" ja e a bateria na tomada (menu rapido); aqui e o jogo
+    return aviso(["gamepad-2"], "Abrindo o jogo…")
+
+
+def salvando_jogo():
+    return aviso(["save"], "Salvando o jogo…")
+
+
 def bateria_fraca():
     return aviso(["battery-warning"], "Bateria fraca", ["Conecte o carregador."], VERMELHO_400)
 
@@ -371,6 +380,8 @@ SAIDAS = {
     BOOT / "Screen_Off.png": (desligando, "RGBA"),
     BOOT / "Screen_Off_Save.png": (salvando_desligando, "RGB"),
     BOOT / "lowBat.png": (bateria_fraca, "RGBA"),
+    BOOT / "Screen_Loading.png": (abrindo_jogo, "RGB"),
+    BOOT / "Screen_Saving.png": (salvando_jogo, "RGB"),
     INSTALADOR / "waitingBG.png": (instalador_fundo, "RGB"),
     INSTALADOR / "progress_stripes.png": (listras, "RGB"),
     INSTALADOR_DIST / "firmware.png": (firmware, "RGBA"),

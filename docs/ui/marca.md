@@ -23,8 +23,10 @@ Cada arquivo sai no tamanho e no modo de cor do original que substitui (640×480
 | Arquivo | Quem mostra | O que mudou |
 |---|---|---|
 | `src/bootScreen/res/bootScreen.png` | `bootScreen Boot` (ligando) | marca; versão e mensagens de rede em Departure Mono 22 px (`theme/render/bootScreen.h`) |
-| `src/bootScreen/res/Screen_Off.png` | `bootScreen End` | "Desligando…" |
+| `src/bootScreen/res/Screen_Off.png` | `bootScreen End` | "Desligando…"; a bateria por cima é a pílula do topo do launcher, desenhada em `theme/render/bootScreen.h` com os ícones de `res/icones` |
 | `src/bootScreen/res/Screen_Off_Save.png` | `bootScreen End_Save` (POWER segurado no jogo) | "Salvando o jogo e desligando…" |
+| `src/bootScreen/res/Screen_Loading.png` | `bootScreen Loading` (jogo aberto fora da biblioteca: volta depois de desligar, troca rápida) | "Abrindo o jogo…" no lugar do painel CARREGANDO do Onion ("Carregando" já é a bateria na tomada) |
+| `src/bootScreen/res/Screen_Saving.png` | `bootScreen Saving` (MENU no jogo com salvamento automático) | "Salvando o jogo…" no lugar do painel SALVANDO do Onion |
 | `src/bootScreen/res/lowBat.png` | `bootScreen lowBat` | "Bateria fraca / Conecte o carregador." |
 | `src/chargingState/res/chargingState0..23.png` | carregando com o console desligado | bateria em pixel enchendo um gomo a cada 4 quadros, 125 ms por quadro (`chargingState.json`) |
 | `src/installUI/res/waitingBG.png` | fundo do instalador | marca; versão, mensagem e barra em Departure Mono e zinc (`installUI.c`) |
