@@ -2369,11 +2369,13 @@ int main(int argc, char **argv)
     TTF_Init();
     SDL_WM_SetCaption("insertOS", NULL);
     video = SDL_SetVideoMode(640 * sim_escala, 480 * sim_escala, 32, SDL_HWSURFACE);
-    if (sim_escala > 1) // mesmo formato de pixel da janela: a ampliacao copia direto
-        screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
-                                      video->format->Bmask, 0);
-    else
-        screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
+    // Tela de desenho sempre em software, no formato da janela. Em hardware
+    // (como era no aparelho), o SDL do Miyoo manda a copia das imagens com
+    // alfa para o MI_GFX, que ignora o alfa por pixel: os icones viravam
+    // quadrados e os cantos do cartucho, preto. So apresentar() fala com o
+    // video.
+    screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
+                                  video->format->Bmask, 0);
 
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_display = TTF_OpenFont(argv[3], TIPO_DISPLAY);

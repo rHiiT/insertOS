@@ -134,6 +134,25 @@ diagnostico() {
         arquivos /proc/modules
     fi
 
+    # Rede (Wi-Fi e hotspot): interfaces, radio, processos e o fim do dmesg
+    # sobre o chip. Senhas nao entram: so o nome das redes salvas.
+    secao "Rede"
+    echo "interfaces: $(ls /sys/class/net 2> /dev/null | tr '\n' ' ')"
+    comando ifconfig -a
+    PATH="$PATH:/mnt/SDCARD/.tmp_update/bin" comando iw dev
+    arquivos /proc/net/wireless
+    echo "processos de rede:"
+    ps 2> /dev/null | grep -E 'wpa_supplicant|hostapd|dnsmasq|udhcpc' | grep -v grep
+    for b in /customer/app/axp_test /customer/app/wpa_cli /mnt/SDCARD/miyoo/app/wpa_cli /customer/app/jsonval /mnt/SDCARD/miyoo/app/wpa_supplicant \
+        /mnt/SDCARD/.tmp_update/bin/hostapd /mnt/SDCARD/.tmp_update/bin/dnsmasq /mnt/SDCARD/.tmp_update/bin/iw; do
+        [ -e "$b" ] && echo "existe: $b" || echo "falta: $b"
+    done
+    echo "wifi (system.json): $(sed -n 's/^[[:space:]]*"wifi":[[:space:]]*\([0-9]*\).*/\1/p' /appconfigs/system.json /mnt/SDCARD/system.json 2> /dev/null | tr '\n' ' ')"
+    echo "redes salvas: $(grep -c 'network=' /appconfigs/wpa_supplicant.conf 2> /dev/null)"
+    grep -q '^ctrl_interface=' /appconfigs/wpa_supplicant.conf 2> /dev/null && echo "ctrl_interface: sim" || echo "ctrl_interface: nao"
+    echo "dmesg (wlan, wifi, 8188, ssv, sdio, usb):"
+    dmesg 2> /dev/null | grep -i -E 'wlan|wifi|8188|ssv|sdio|usb|cfg80211' | tail -n 60
+
     secao "Fim"
     comando date
 }
