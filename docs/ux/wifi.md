@@ -46,7 +46,7 @@ Reutilizável (`teclado.c`): título, rótulo ("Senha de Casa"), ação do START
 
 ## Como funciona
 
-A tela não mexe na rede: faz fork de `.tmp_update/script/network/orange_wifi.sh` com um comando por vez e lê o que ele escreve a cada 250 ms. Busca e conexão levam segundos; a tela nunca espera o script. Busca e releitura do estado são só leitura: uma ação da pessoa (conectar, desligar, esquecer, atualizar) as interrompe.
+A tela não mexe na rede: faz fork de `.tmp_update/script/network/insert_wifi.sh` com um comando por vez e lê o que ele escreve a cada 250 ms. Busca e conexão levam segundos; a tela nunca espera o script. Busca e releitura do estado são só leitura: uma ação da pessoa (conectar, desligar, esquecer, atualizar) as interrompe.
 
 | Comando | O que faz |
 |---|---|
@@ -59,14 +59,14 @@ A tela não mexe na rede: faz fork de `.tmp_update/script/network/orange_wifi.sh
 
 Arquivos (chave=valor; SSID sempre em hex, para qualquer nome):
 
-- `/tmp/orange_wifi`: `ligado`, `etapa` (`desligado`, `ligando`, `desligando`, `desconectado`, `conectando`, `conectado`, `erro`), `ssid`, `ip`, `busca`; no fim de um `conectar` que falhou, `falha` (`senha_errada`, `sem_resposta`) e `alvo`.
-- `/tmp/orange_wifi_redes`: `<nível 0-3>\t<aberta|senha>\t<salva 0|1>\t<ssid hex>` por linha.
+- `/tmp/insert_wifi`: `ligado`, `etapa` (`desligado`, `ligando`, `desligando`, `desconectado`, `conectando`, `conectado`, `erro`), `ssid`, `ip`, `busca`; no fim de um `conectar` que falhou, `falha` (`senha_errada`, `sem_resposta`) e `alvo`.
+- `/tmp/insert_wifi_redes`: `<nível 0-3>\t<aberta|senha>\t<salva 0|1>\t<ssid hex>` por linha.
 
 **Persistência:** o interruptor é a chave `"wifi"` do `system.json` (o mesmo do Onion e do firmware), gravada também na cópia por aparelho (`config/system/<uuid>.json`), que o boot copia por cima. No boot, o `update_networking.sh` liga o Wi-Fi se ela for 1. A instalação limpa vem com `"wifi": 0` (`res/miyoo*_system.json`); um cartão que já tinha `/appconfigs/system.json` do firmware mantém o valor dele.
 
-**Redes salvas:** `/appconfigs/wpa_supplicant.conf`, SSID em hex e `psk="..."`, como o orangeServidor grava (o `orange_conectar.sh` lê hex ou aspas). Várias redes podem ficar salvas.
+**Redes salvas:** `/appconfigs/wpa_supplicant.conf`, SSID em hex e `psk="..."`, como o insertServidor grava (o `insert_conectar.sh` lê hex ou aspas). Várias redes podem ficar salvas.
 
-**Para outros módulos:** `wifi.h` expõe `bool wifi_conectado(void)`: a `wlan0` está associada e com IPv4 (no hotspot do Conectar, falso). No simulador (`ORANGE_WIFI`), vale o status do script falso.
+**Para outros módulos:** `wifi.h` expõe `bool wifi_conectado(void)`: a `wlan0` está associada e com IPv4 (no hotspot do Conectar, falso). No simulador (`INSERT_WIFI`), vale o status do script falso.
 
 ## Limites
 

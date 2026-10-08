@@ -1,4 +1,4 @@
-# Planejamento de UX — Launcher do OrangeOS
+# Planejamento de UX — Launcher do insertOS
 
 > Status: **ideação com decisões de produto fechadas** (2026-10-07). Itens marcados com **[SUPOSIÇÃO]** precisam ser validados com usuários.
 

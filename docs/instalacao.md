@@ -1,4 +1,4 @@
-# Instalar o OrangeOS no Miyoo Mini Plus
+# Instalar o insertOS no Miyoo Mini Plus
 
 > Versão de teste: **0.1.0-alpha.2**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem a alpha.1? Veja "Atualizar".
 
@@ -7,7 +7,7 @@
 - Miyoo Mini Plus com bateria carregada.
 - Um cartão microSD de **8 GB ou mais** (de marca; cartões genéricos que vêm com o console costumam falhar). O zip ocupa ~430 MB; o resto fica para os jogos.
 - Um computador com leitor de cartão.
-- O arquivo **`OrangeOS-v0.1.0-alpha.2.zip`**, na página do release no GitHub (Assets).
+- O arquivo **`insertOS-v0.1.0-alpha.2.zip`**, na página do release no GitHub (Assets).
 
 ## 1. Guarde o que já está no cartão
 
@@ -21,9 +21,9 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 - **macOS**: Utilitário de Disco › Visualizar › Mostrar Todos os Dispositivos › selecione o **cartão** (o dispositivo, não o volume) › Apagar › Formato **MS-DOS (FAT)**, Esquema **Mapa de Partição Mestre (MBR)**.
 - **Linux**: no GNOME Discos, formate o cartão com particionamento **MBR/DOS** e uma partição **FAT** (ou `sudo mkfs.vfat -F 32 /dev/sdX1` depois de criar a tabela MBR). Confira o dispositivo duas vezes: formatar o disco errado apaga o computador.
 
-## 3. Copie o OrangeOS para o cartão
+## 3. Copie o insertOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `OrangeOS-v0.1.0-alpha.2`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.2`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
@@ -31,8 +31,8 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 ## 4. Primeira inicialização
 
 1. Coloque o cartão no Miyoo e ligue (segure POWER).
-2. O instalador roda sozinho: barra de progresso "Instalando OrangeOS..." e depois "RetroArch". Leva alguns minutos. **Não desligue** nem tire o cartão.
-3. No fim, o console abre o OrangeOS com a biblioteca vazia: "Nenhum jogo no cartão".
+2. O instalador roda sozinho: barra de progresso "Instalando insertOS..." e depois "RetroArch". Leva alguns minutos. **Não desligue** nem tire o cartão.
+3. No fim, o console abre o insertOS com a biblioteca vazia: "Nenhum jogo no cartão".
 
 Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.
 
@@ -74,7 +74,7 @@ Ajustes (X) › **Controles** mostra a tabela no console. O essencial:
 
 Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Screenshots/`):
 
-1. Instalação: terminou sozinha? Quanto tempo levou? As telas de boot, instalador, carregamento (console desligado na tomada) e desligar mostram a marca OrangeOS? Os ícones aparecem (na alpha.1 eram quadrados)?
+1. Instalação: terminou sozinha? Quanto tempo levou? As telas de boot, instalador, carregamento (console desligado na tomada) e desligar mostram a marca insertOS? Os ícones aparecem (na alpha.1 eram quadrados)?
 2. Biblioteca: abre rápido? Carrossel, troca de sistema e salto de letra fluidos?
 3. Conectar celular: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre? Na segunda vez, o celular entra sozinho na rede?
 4. Envio de um jogo de cada sistema pelo celular; ao fechar Conectar, os jogos aparecem.
@@ -91,4 +91,4 @@ Se algo der errado, os registros ficam em `.tmp_update/logs/` no cartão: copie 
 
 ## Voltar ao sistema anterior
 
-Formate o cartão de novo e instale o outro sistema. O OrangeOS não mexe no firmware interno do Miyoo: tudo fica no cartão.
+Formate o cartão de novo e instale o outro sistema. O insertOS não mexe no firmware interno do Miyoo: tudo fica no cartão.

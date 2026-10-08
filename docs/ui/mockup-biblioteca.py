@@ -3,7 +3,7 @@ from PIL import Image, ImageDraw, ImageFont
 F=sys.argv[1]; OUT=sys.argv[2]
 def font(px): return ImageFont.truetype(F,px)
 BG=(0x16,0x12,0x10); SURF=(0x24,0x1D,0x19); TXT=(0xF3,0xE9,0xDD); SEC=(0xA8,0x9A,0x8C); DIS=(0x5E,0x52,0x49)
-ORANGE=(0xFF,0x8A,0x1F); GBA=(0x7B,0x6C,0xF0)
+LARANJA=(0xFF,0x8A,0x1F); GBA=(0x7B,0x6C,0xF0)
 im=Image.new("RGB",(640,480),BG); d=ImageDraw.Draw(im)
 f22=font(22); f33=font(33)
 # barra de sistemas
@@ -35,7 +35,7 @@ d.text((320,355),"Pokémon Emerald",font=f33,fill=TXT,anchor="mm")
 d.text((320,392),"12 / 48",font=f22,fill=SEC,anchor="mm")
 # legenda
 d.rectangle([0,436,640,480],fill=SURF)
-d.rectangle([16,446,40,470],fill=ORANGE); d.text((28,458),"A",font=f22,fill=BG,anchor="mm")
+d.rectangle([16,446,40,470],fill=LARANJA); d.text((28,458),"A",font=f22,fill=BG,anchor="mm")
 d.text((50,447),"Jogar",font=f22,fill=TXT)
 d.text((440,447),"START",font=f22,fill=SEC); d.text((520,447),"Ajustes",font=f22,fill=TXT)
 im.resize((1280,960),Image.NEAREST).save(OUT)

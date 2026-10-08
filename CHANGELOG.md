@@ -4,6 +4,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Marca
+- Projeto renomeado para insertOS (antes OrangeOS): boot, instalador, ícone e nome do cartão, página do celular e a rede do console (`insertOS-XXXX`, mesma senha; o celular pede a senha uma vez). A marca deixa o laranja e usa só a paleta zinc: cartucho com label escuro. Cartões já instalados mantêm o último jogo, as capas e a rede pela migração.
+
 ### Jogo
 - Ao inserir o cartucho, uma tela mostra os botões do Miyoo → os do console original (GB, GBC, GBA, PICO-8); some em 2 s ou com A, B volta. Ela fica na tela enquanto o jogo carrega, no lugar do aviso "CARREGANDO". Ajustes › Controles ganhou uma página por sistema.
 - Sem turbo (X/Y), troca de paleta (L2/R2 no GB) e acelerar (R2 no GBA), herdados do Onion: só os botões do console original. Cartões já instalados mudam pela migração.

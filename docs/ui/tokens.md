@@ -1,8 +1,8 @@
-# Sistema visual — Launcher do OrangeOS
+# Sistema visual — Launcher do insertOS
 
-> Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/insertLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
 > Marca (boot, instalação, carregamento): [`marca.md`](marca.md).
-> Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
+> Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/insertLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
 
 ## Personalidade
 
@@ -90,7 +90,7 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 
 ## Ícones
 
-[Lucide](https://lucide.dev) (licença ISC, `src/orangeLauncher/res/icones/LUCIDE-LICENSE.txt`), versão fixa em `tools/gerar_icones.py`.
+[Lucide](https://lucide.dev) (licença ISC, `src/insertLauncher/res/icones/LUCIDE-LICENSE.txt`), versão fixa em `tools/gerar_icones.py`.
 
 - **Estilo:** o SVG é rasterizado em 24 px e o alfa passa por um limiar, sem meio-tom, para casar com a Departure Mono. Ícone grande (48 px) é o de 24 ampliado 2× por vizinho mais próximo.
 - **Cor:** cada PNG é uma máscara branca; o launcher pinta com o token na hora (`desenhar_icone`) e guarda a versão pintada até a cor mudar. Um arquivo serve aos dois temas.
@@ -132,7 +132,7 @@ Grade da tela (layout v2):
 | Botão **A/B/X/Y** | círculo de pixel, 22 px (`BOTAO_TAM`) | botões de ação do console |
 | Gatilho **L/R** | retângulo de canto cortado, 22 px | botões de ombro |
 
-Altura da pílula: 34 px (`PILULA_ALTURA`); 12 px de respiro nas pontas (`PILULA_PADDING`) e 8 px entre itens (`PILULA_ESPACO`). Dentro da pílula preenchida, os botões invertem (círculo na cor do texto, letra na cor da pílula). Tudo é montado por `chip()` em `orangeLauncher.c`, a partir de uma lista de itens.
+Altura da pílula: 34 px (`PILULA_ALTURA`); 12 px de respiro nas pontas (`PILULA_PADDING`) e 8 px entre itens (`PILULA_ESPACO`). Dentro da pílula preenchida, os botões invertem (círculo na cor do texto, letra na cor da pílula). Tudo é montado por `chip()` em `insertLauncher.c`, a partir de uma lista de itens.
 
 ## Profundidade
 

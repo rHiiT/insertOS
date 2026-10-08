@@ -1,4 +1,4 @@
-# Atalhos do OrangeOS
+# Atalhos do insertOS
 
 > Decidido em 2026-10-07. Princípio: **jogar como no console original**. Os botões de jogo (A, B, L, R, Start, Select, direcional) são 100% do jogo; atalhos só existem em botões de sistema (POWER, VOL, MENU).
 
@@ -11,7 +11,7 @@
 | VOL+ / VOL− | Volume | `keymon.c`, `HW_BTN_VOLUME_*` |
 | MENU + ↑ / ↓ | Brilho + / − | `keymon.c`, `HW_BTN_UP` / `HW_BTN_DOWN` |
 | MENU + R1 | Screenshot | `keymon.c`, `HW_BTN_R1` |
-| MENU (segurar, sozinho) | Mostra a tela de atalhos; soltar fecha | biblioteca: `orangeLauncher/atalhos.c`; jogo: `keymon/atalhos_jogo.h` |
+| MENU (segurar, sozinho) | Mostra a tela de atalhos; soltar fecha | biblioteca: `insertLauncher/atalhos.c`; jogo: `keymon/atalhos_jogo.h` |
 
 No jogo, o `keymon` segura a entrada enquanto o MENU está apertado (`keyinput_disable`, em `menuButtonAction.h`): o botão do atalho não chega ao jogo.
 
@@ -23,7 +23,7 @@ Como o botão Steam segurado no Steam Deck: segurar o **MENU sozinho** por 0,6 s
 - outro botão apertado **com a tela aberta** fecha a tela e o combo funciona normalmente (o screenshot sai do jogo, não da tela de atalhos);
 - o toque curto do MENU continua igual (no jogo salva e volta; na biblioteca, nada).
 
-Na biblioteca (e em qualquer tela do launcher) a tela é a mesma tabela dos Controles, com o relógio e a bateria no topo. No jogo ela mostra só o que vale no jogo, numa coluna, sem relógio: é uma imagem que o launcher grava ao inserir o cartucho, no tema atual, em `config/orangeLauncher.state.atalhos.png` (regravada só quando o desenho muda), e o `keymon` desenha no `/dev/fb0` com o jogo pausado (PAUSE do RetroArch + SIGSTOP, som mudo). Ao soltar, a tela do jogo volta exatamente como estava e o jogo continua. Sem essa imagem (nenhum cartucho inserido pelo launcher ainda), segurar o MENU no jogo não faz nada.
+Na biblioteca (e em qualquer tela do launcher) a tela é a mesma tabela dos Controles, com o relógio e a bateria no topo. No jogo ela mostra só o que vale no jogo, numa coluna, sem relógio: é uma imagem que o launcher grava ao inserir o cartucho, no tema atual, em `config/insertLauncher.state.atalhos.png` (regravada só quando o desenho muda), e o `keymon` desenha no `/dev/fb0` com o jogo pausado (PAUSE do RetroArch + SIGSTOP, som mudo). Ao soltar, a tela do jogo volta exatamente como estava e o jogo continua. Sem essa imagem (nenhum cartucho inserido pelo launcher ainda), segurar o MENU no jogo não faz nada.
 
 | Biblioteca | Jogo |
 |---|---|
@@ -42,7 +42,7 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 
 ### Mapa dos controles por sistema
 
-Botão do Miyoo → botão do console original. É o que a tela antes do jogo mostra (abaixo) e o que Ajustes › Controles mostra em uma página por sistema. Fonte no código: `src/orangeLauncher/controles_jogo.c`; ao mudar um remap ou core, mude lá.
+Botão do Miyoo → botão do console original. É o que a tela antes do jogo mostra (abaixo) e o que Ajustes › Controles mostra em uma página por sistema. Fonte no código: `src/insertLauncher/controles_jogo.c`; ao mudar um remap ou core, mude lá.
 
 | Miyoo | GB / GBC (Gambatte) | GBA (gpSP) | PICO-8 (fake-08) |
 |---|---|---|---|
@@ -75,9 +75,9 @@ Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o n
 | B | Volta à biblioteca (o jogo não abre) |
 | Outro botão | Para a contagem, para ler com calma; depois, A joga |
 
-O launcher só grava o comando do jogo e sai depois disso, e não desenha mais nada ao sair: o mapa fica na tela até o próximo programa desenhar. O mapa é a tela de carregamento (decidido em 2026-10-08): quando o jogo vem da biblioteca, o `runtime.sh` (`launch_orange_launcher`) marca `/tmp/mapa_controles_na_tela` e pula o `infoPanel --message "CARREGANDO"`; o RetroArch desenha por cima quando o jogo abre. O jogo retomado ao religar o console continua com o CARREGANDO. Se o SDL ou o `freemma` limparem a tela ao sair, é o que só o aparelho mostra.
+O launcher só grava o comando do jogo e sai depois disso, e não desenha mais nada ao sair: o mapa fica na tela até o próximo programa desenhar. O mapa é a tela de carregamento (decidido em 2026-10-08): quando o jogo vem da biblioteca, o `runtime.sh` (`launch_insert_launcher`) marca `/tmp/mapa_controles_na_tela` e pula o `infoPanel --message "CARREGANDO"`; o RetroArch desenha por cima quando o jogo abre. O jogo retomado ao religar o console continua com o CARREGANDO. Se o SDL ou o `freemma` limparem a tela ao sair, é o que só o aparelho mostra.
 
-Nas capturas de teste (`ORANGE_CAPTURA`) não há contagem: a tela espera A ou B do `ORANGE_ROTEIRO`, para não depender do relógio.
+Nas capturas de teste (`INSERT_CAPTURA`) não há contagem: a tela espera A ou B do `INSERT_ROTEIRO`, para não depender do relógio.
 
 ## Na biblioteca
 
@@ -88,7 +88,7 @@ Nas capturas de teste (`ORANGE_CAPTURA`) não há contagem: a tela espera A ou B
 | L2 / R2 | Salta para a letra anterior / próxima |
 | A | Insere o cartucho; depois do mapa dos controles, joga |
 | B | Cancela a inserção |
-| X | Ajustes do OrangeOS |
+| X | Ajustes do insertOS |
 | Y | Opções do jogo em foco (capa, buscar capa, apagar) |
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
@@ -115,7 +115,7 @@ Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (G
 
 ### Sobre
 
-Versão do sistema (`.tmp_update/onionVersion/version.txt`; no simulador, `ORANGE_VERSAO`, ou "dev") e espaço livre no cartão ("7,7 GB de 8,2 GB", unidades decimais como na etiqueta do cartão, lido da pasta de ROMs ao abrir a tela). **B** volta aos Ajustes.
+Versão do sistema (`.tmp_update/onionVersion/version.txt`; no simulador, `INSERT_VERSAO`, ou "dev") e espaço livre no cartão ("7,7 GB de 8,2 GB", unidades decimais como na etiqueta do cartão, lido da pasta de ROMs ao abrir a tela). **B** volta aos Ajustes.
 
 ### Wi-Fi
 
