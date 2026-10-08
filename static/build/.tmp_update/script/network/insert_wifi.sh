@@ -41,7 +41,7 @@ espera_salva=15   # ao ligar, s esperando entrar sozinho numa rede salva ao alca
 # wpa_supplicant e udhcpc nao podem herdar o libpadsp.so (travava apps: ver
 # libpadspblocker em update_networking.sh)
 unset LD_PRELOAD
-export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib"
+export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib:$sysdir/lib/parasyte"
 export PATH="$sysdir/bin:$PATH"
 
 logfile=insert_wifi
@@ -243,9 +243,16 @@ escanear() {
     roda $wpa_cli scan
     # A busca leva de 2 a 4 s; os resultados vao chegando
     sleep 3
-    log "scan_results: $($wpa_cli scan_results 2>&1 | wc -l) linhas"
+    # Saida crua e salvas para o launcher montar a lista (wifi.c): o awk do
+    # busybox do firmware devolvia a lista vazia. Copia no log para o
+    # diagnostico.
+    $wpa_cli scan_results > /tmp/insert_wifi_bruto.tmp 2>&1
+    mv -f /tmp/insert_wifi_bruto.tmp /tmp/insert_wifi_bruto
+    salvas_hex > /tmp/insert_wifi_salvas 2> /dev/null
+    cp -f /tmp/insert_wifi_bruto $sysdir/logs/insert_wifi_scan.txt 2> /dev/null
+    log "scan_results: $(wc -l < /tmp/insert_wifi_bruto) linhas"
     salvas=$(salvas_hex | tr '\n' ' ')
-    $wpa_cli scan_results 2> /dev/null | LC_ALL=C awk -F '\t' -v salvas=" $salvas" "$AWK_HEX"'
+    LC_ALL=C awk -F '\t' -v salvas=" $salvas" "$AWK_HEX"'
         # bssid / frequencia / sinal / flags / ssid. Sem nome (oculta) e WEP ficam de fora.
         NR > 1 && $5 != "" && $4 !~ /WEP/ {
             h = hexdesc($5); s = $3 + 0
@@ -259,8 +266,9 @@ escanear() {
                 else n = s >= 75 ? 3 : s >= 50 ? 2 : s >= 25 ? 1 : 0
                 printf "%d\t%d\t%s\t%d\t%s\n", (s < 0 ? s : s - 100), n, seg[h], (index(salvas, " " h " ") > 0), h
             }
-        }' | sort -n -r | cut -f 2- > $redes.tmp
+        }' < /tmp/insert_wifi_bruto | sort -n -r | cut -f 2- > $redes.tmp
     mv -f $redes.tmp $redes
+    log "lista (awk): $(wc -l < $redes) redes"
     busca=0
 }
 
@@ -302,7 +310,7 @@ desligar() {
     pkill -9 udhcpc
     pkill -9 wpa_supplicant
     /customer/app/axp_test wifioff > /dev/null
-    rm -f $redes
+    rm -f $redes /tmp/insert_wifi_bruto /tmp/insert_wifi_salvas
     etapa=desligado
     ssid=""
     ip=""

@@ -21,7 +21,8 @@ config=$sysdir/config
 wpa_conf=/appconfigs/wpa_supplicant.conf
 hotspot_ip=192.168.100.100
 
-export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib"
+# parasyte: a libatomic.so.1 do hostapd e do iw (como no update_networking.sh)
+export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib:$sysdir/lib/parasyte"
 export PATH="$sysdir/bin:$PATH"
 # hostapd, dnsmasq e wpa_supplicant nao podem herdar o libpadsp.so (ver
 # libpadspblocker em update_networking.sh)
