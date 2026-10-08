@@ -25,6 +25,11 @@
 
 #define WIFI_STATUS "/tmp/insert_wifi"
 #define WIFI_REDES "/tmp/insert_wifi_redes"
+// Saida crua do `wpa_cli scan_results` e os SSIDs salvos (hex, um por linha),
+// gravados pelo script. O launcher monta a lista a partir deles: o awk do
+// busybox do firmware do Miyoo devolvia a lista vazia com 35 redes no scan.
+#define WIFI_BRUTO "/tmp/insert_wifi_bruto"
+#define WIFI_SALVAS "/tmp/insert_wifi_salvas"
 #define WIFI_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/insert_wifi.sh"
 #define WIFI_SYSTEM_JSON "/mnt/SDCARD/system.json" // o "wifi" que o boot respeita
 #define WIFI_MAX_REDES 32
@@ -79,6 +84,112 @@ static void de_hex(const char *hex, char *saida, size_t n)
         saida[k++] = (char)v;
     }
     saida[k] = '\0';
+}
+
+// Desfaz o escape do wpa_cli (printf_encode: \xNN, \\, \", \n, \r, \t, \e).
+static void de_escape(const char *s, char *saida, size_t n)
+{
+    size_t k = 0;
+    while (*s && *s != '\n' && *s != '\r' && k + 1 < n) {
+        char c = *s++;
+        if (c == '\\' && *s) {
+            c = *s++;
+            unsigned v;
+            if (c == 'x' && sscanf(s, "%2x", &v) == 1) {
+                c = (char)v;
+                s += s[1] ? 2 : 1;
+            }
+            else if (c == 'n')
+                c = '\n';
+            else if (c == 'r')
+                c = '\r';
+            else if (c == 't')
+                c = '\t';
+            else if (c == 'e')
+                c = 27;
+        }
+        saida[k++] = c;
+    }
+    saida[k] = '\0';
+}
+
+static bool rede_salva(const char *ssid)
+{
+    char hex[2 * WIFI_SSID + 1], linha[2 * WIFI_SSID + 8];
+    size_t k = 0;
+    for (const unsigned char *c = (const unsigned char *)ssid; *c && k + 2 < sizeof(hex); c++, k += 2)
+        snprintf(hex + k, 3, "%02x", *c);
+    hex[k] = '\0';
+    FILE *f = fopen(WIFI_SALVAS, "r");
+    bool achou = false;
+    while (f && !achou && fgets(linha, sizeof(linha), f)) {
+        linha[strcspn(linha, "\r\n")] = '\0';
+        achou = strcasecmp(linha, hex) == 0;
+    }
+    if (f)
+        fclose(f);
+    return achou;
+}
+
+static int por_nivel(const void *a, const void *b) { return ((const rede_t *)b)->nivel - ((const rede_t *)a)->nivel; }
+
+// Lista a partir da saida crua do scan: "bssid\tfreq\tsinal\tflags\tssid",
+// uma linha por ponto de acesso. Sem nome (oculta) e WEP ficam de fora; o
+// mesmo nome em varios pontos fica com o sinal mais forte. Devolve quantas.
+static int ler_bruto(void)
+{
+    FILE *f = fopen(WIFI_BRUTO, "r");
+    if (!f)
+        return -1;
+    int sinais[WIFI_MAX_REDES];
+    int n = 0;
+    char linha[512];
+    while (fgets(linha, sizeof(linha), f)) {
+        char *campo[5];
+        int nc = 0;
+        for (char *p = linha; nc < 5; nc++) {
+            campo[nc] = p;
+            p = nc < 4 ? strchr(p, '\t') : NULL;
+            if (!p)
+                break;
+            *p++ = '\0';
+        }
+        if (nc < 4 || strchr(campo[0], ':') == NULL || strstr(campo[3], "WEP"))
+            continue;
+        char ssid[WIFI_SSID];
+        de_escape(campo[4], ssid, sizeof(ssid));
+        if (!ssid[0])
+            continue;
+        int sinal = atoi(campo[2]);
+        if (sinal >= 0) // qualidade 0-100 em vez de dBm, conforme o driver
+            sinal -= 100;
+        int i = 0;
+        while (i < n && strcmp(redes[i].ssid, ssid) != 0)
+            i++;
+        if (i == n) {
+            if (n == WIFI_MAX_REDES)
+                continue;
+            snprintf(redes[n].ssid, sizeof(redes[n].ssid), "%s", ssid);
+            sinais[n] = -1000;
+            redes[n].salva = rede_salva(ssid);
+            n++;
+        }
+        if (sinal > sinais[i]) {
+            sinais[i] = sinal;
+            redes[i].senha = strstr(campo[3], "WPA") || strstr(campo[3], "RSN") || strstr(campo[3], "SAE");
+            redes[i].nivel = sinal >= -55 ? 3 : sinal >= -67 ? 2
+                                            : sinal >= -78   ? 1
+                                                             : 0;
+        }
+    }
+    fclose(f);
+    // Mais forte primeiro; a ordem do nivel basta (estavel o suficiente)
+    for (int i = 0; i < n; i++)
+        redes[i].nivel = redes[i].nivel * 1000 + (sinais[i] + 1000) / 10;
+    qsort(redes, n, sizeof(redes[0]), por_nivel);
+    for (int i = 0; i < n; i++)
+        redes[i].nivel /= 1000;
+    return n;
 }
 
 static Uint32 tique(Uint32 intervalo, void *param)
@@ -315,6 +426,24 @@ void wifi_alternar(void)
 static void ler_redes(void)
 {
     struct stat st;
+    // Saida crua do scan (scripts novos): o launcher monta a lista
+    if (stat(WIFI_BRUTO, &st) == 0) {
+        if (st.st_ino == redes_ino && st.st_mtime == redes_mtime)
+            return;
+        redes_ino = st.st_ino;
+        redes_mtime = st.st_mtime;
+        char focada[WIFI_SSID] = "";
+        if (sel > 0 && sel <= num_redes)
+            snprintf(focada, sizeof(focada), "%s", redes[sel - 1].ssid);
+        int n = ler_bruto();
+        num_redes = n < 0 ? 0 : n;
+        if (sel > num_redes)
+            sel = num_redes;
+        for (int i = 0; focada[0] && i < num_redes; i++)
+            if (strcmp(redes[i].ssid, focada) == 0)
+                sel = i + 1;
+        return;
+    }
     if (stat(WIFI_REDES, &st) != 0) {
         if (redes_ino) {
             num_redes = 0;

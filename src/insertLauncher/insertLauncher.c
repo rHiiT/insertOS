@@ -71,6 +71,7 @@ static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
 static SDL_Surface *video;
+static SDL_Surface *tela_hw;       // so no aparelho: ver apresentar
 const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito em aplicar_tema
 // Bordas em volta do jogo: fundo desfocado da capa (padrao) ou pretas. Ver gerar_fundo_jogo.
@@ -1380,6 +1381,10 @@ void apresentar(void)
 {
     if (sim_escala > 1)
         sim_ampliar(screen, video);
+    else if (tela_hw) {
+        SDL_BlitSurface(screen, NULL, tela_hw, NULL);
+        SDL_BlitSurface(tela_hw, NULL, video, NULL);
+    }
     else
         SDL_BlitSurface(screen, NULL, video, NULL);
     SDL_Flip(video);
@@ -2376,6 +2381,11 @@ int main(int argc, char **argv)
     // video.
     screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
                                   video->format->Bmask, 0);
+    // No aparelho, o giro de 180 graus da tela acontece na copia entre duas
+    // superficies de hardware (MI_GFX): a tela pronta, ja sem alfa, passa por
+    // esta antes de ir para o video (ver apresentar).
+    if (sim_escala == 1)
+        tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_display = TTF_OpenFont(argv[3], TIPO_DISPLAY);
