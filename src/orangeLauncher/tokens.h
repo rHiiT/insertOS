@@ -129,7 +129,8 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define NOME_CY 356            // centro da pilula com o nome do jogo
 #define CARROSSEL_PASSO 248    // distancia entre cartuchos (vizinhos em x = 72 e 568)
 #define AJUSTES_TOPO 64        // primeira linha da lista de Ajustes
-#define AJUSTES_LINHA 48       // altura de cada item da lista de Ajustes
+#define AJUSTES_LINHA 44       // altura de uma linha de lista (Opcoes, Wi-Fi, confirmacoes)
+#define AJUSTES_ITEM 40        // item do menu de Ajustes: 7 itens, separados por ESPACO_1, + ajuda cabem acima das acoes
 #define AJUDA_LINHA 26         // linha de ajuda sob o item selecionado nos Ajustes
 #define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
 #define OPCOES_LISTA_X 330     // ...e lista a direita
@@ -171,12 +172,46 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define CONECTAR_RESUMO_CY 416   // ...e o resumo fica embaixo
 #define QR_MARGEM 2              // modulos claros em volta do codigo (o fundo branco completa)
 
+// Telas de aviso no centro (biblioteca vazia, espera e erros): icone e ate 3 linhas
+#define AVISO_ICONE_CY 170
+#define AVISO_LINHA1_CY 230
+#define AVISO_LINHA2_CY 270
+#define AVISO_LINHA3_CY 300
+
+// SteamGridDB (sgdb.c): busca de capas pelo console
+#define SGDB_LEITURA 100     // ms entre leituras do curl enquanto um pedido corre
+#define SGDB_LISTA_TOPO 100  // primeira linha da lista de jogos encontrados (abaixo da pergunta)
+#define SGDB_LISTA_MAX 5     // jogos na lista: cabem com folga acima das acoes
+#define SGDB_COLUNA_LINHA 30 // entre linhas de texto na coluna da direita (22 px + respiro)
+
 // Controles: tabela de atalhos em duas colunas (a da direita tem os rotulos longos)
 #define CONTROLES_TOPO 64
 #define CONTROLES_LINHA 36
 #define CONTROLES_COL1_X 20
 #define CONTROLES_COL2_X 276
 #define TECLA_FOLGA 4 // entre o nome e a borda da tecla com nome (L1, MENU, POWER)
+
+// Wi-Fi: interruptor na linha de Ajustes (AJUSTES_TOPO), estado, e a lista de redes
+#define WIFI_LEITURA 250    // ms entre leituras do status do script
+#define WIFI_ESTADO 5000    // ms entre releituras do estado real com a tela parada
+#define WIFI_STATUS_CY 136  // "Conectado a Casa", "Senha errada"...
+#define WIFI_SECAO_CY 176   // "Redes ao alcance" e o X Atualizar
+#define WIFI_LISTA_TOPO 200 // primeira rede
+#define WIFI_LINHA 40       // altura de cada rede (5 cabem acima das acoes)
+#define WIFI_LINHAS_VISIVEIS 5
+#define WIFI_PAINEL_Y 140 // confirmacao de esquecer: painel como o de apagar jogo
+#define WIFI_PAINEL_H 200
+
+// Teclado na tela: 10 colunas, 4 fileiras de caracteres e 1 de teclas especiais
+#define TECLADO_ROTULO_CY 72 // "Senha de Casa" (ou o aviso, em COR_PERIGO)
+#define TECLADO_CAMPO_Y 88   // campo com o texto digitado
+#define TECLADO_CAMPO_ALTURA 48
+#define TECLADO_CAMADAS_CY 160 // [L] abc ABC #+= [R]
+#define TECLADO_TOPO 188       // primeira fileira de teclas
+#define TECLA_LARGURA 56       // 10 x 56 + 9 x 4 = 596 px, centrado
+#define TECLA_ALTURA 44
+#define TECLA_ESPACO 4
+#define TECLADO_REPETICAO 350 // ms: B mais perto que isso do anterior e repeticao (segurado), nao volta
 
 // Fundo desfocado em volta do jogo (bordas da escala inteira)
 #define FUNDO_CELULAS_W 8 // a capa vira 8x6 cores antes de ampliar: o desfoque

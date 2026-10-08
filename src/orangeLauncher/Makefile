@@ -3,8 +3,10 @@
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
-CFLAGS += -Wall -Wextra -I$(QRCODEGEN)
+CFLAGS += -Wall -Wextra -I$(QRCODEGEN) -I$(CJSON)
 QRCODEGEN = ../../third-party/qrcodegen
+# cJSON le as respostas da API do SteamGridDB (sgdb.c)
+CJSON = ../../include/cjson
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
 
 TARGET = orangeLauncher
@@ -16,9 +18,9 @@ all: $(BUILD_DIR)/$(TARGET)
 # Cada tela grande fica num modulo proprio (wifi.c, sgdb.c...); interface.h liga todos.
 FONTES = $(wildcard *.c)
 
-$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
 res:

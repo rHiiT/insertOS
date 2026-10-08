@@ -3,8 +3,9 @@
 // Roda so enquanto a tela esta aberta: o launcher o inicia (via
 // orange_conectar.sh, que liga a rede antes) e o encerra com SIGTERM ao
 // fechar a tela. Serve uma pagina para o navegador do celular: enviar e
-// apagar jogos, trocar capa, baixar e repor saves, Wi-Fi de casa e chave do
-// SteamGridDB.
+// apagar jogos, trocar capa, baixar e repor saves e guardar a chave do
+// SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
+// rede do console nao ha internet).
 //
 // Acesso: PIN de 6 digitos mostrado no console (o QR code ja o leva na URL).
 // O PIN vale uma vez; a cada uso ou 5 erros vira outro. Quem acerta recebe
@@ -16,8 +17,8 @@
 // contadores da sessao jogos, capas, saves e apagados.
 //
 // Uso: orangeServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
-//        [--porta 80] [--recentes <arq>] [--wifi <wpa_supplicant.conf>]
-//        [--chave <arq>] [--status <arq>] [--ca <cacert.pem>] [--res <res do launcher>]
+//        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
+//        [--res <res do launcher>]
 
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -31,7 +32,6 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "biblioteca.h"
@@ -45,7 +45,7 @@
 #define MAX_ENVIOS 8             // envios ao mesmo tempo (o CivetWeb roda 4 threads)
 
 static struct {
-    const char *roms, *web, *fonte, *estado, *recentes, *wifi, *chave, *status, *ca, *res;
+    const char *roms, *web, *fonte, *estado, *recentes, *chave, *status, *res;
     char capas[MAX_CAMINHO + 8];
     const char *porta;
 } cfg = {.porta = "80"};
@@ -904,44 +904,7 @@ static int api_save_restaurar(struct mg_connection *conn)
     return restaurados > 0 ? ok(conn) : erro(conn, 404, "Não há cópia anterior deste save.");
 }
 
-// ------------------------------------------------------------------ ajustes
-
-// SSID do wpa_supplicant.conf: entre aspas ou em hex (como gravamos).
-static void ssid_atual(char *saida, size_t n)
-{
-    *saida = '\0';
-    FILE *f = cfg.wifi ? fopen(cfg.wifi, "r") : NULL;
-    if (!f)
-        return;
-    char linha[256];
-    while (fgets(linha, sizeof(linha), f)) {
-        char *p = linha;
-        while (*p == ' ' || *p == '\t')
-            p++;
-        if (strncmp(p, "ssid=", 5) != 0)
-            continue;
-        p += 5;
-        p[strcspn(p, "\r\n")] = '\0';
-        if (*p == '"') {
-            p++;
-            char *fim = strrchr(p, '"');
-            if (fim)
-                *fim = '\0';
-            snprintf(saida, n, "%s", p);
-        }
-        else {
-            size_t k = 0;
-            for (; p[0] && p[1] && k + 1 < n; p += 2) {
-                unsigned v;
-                if (sscanf(p, "%2x", &v) != 1)
-                    break;
-                saida[k++] = (char)v;
-            }
-            saida[k] = '\0';
-        }
-    }
-    fclose(f);
-}
+// --------------------------------------------------- chave do steamgriddb
 
 static void chave_atual(char *saida, size_t n)
 {
@@ -954,69 +917,18 @@ static void chave_atual(char *saida, size_t n)
     fclose(f);
 }
 
-static int api_ajustes(struct mg_connection *conn)
+// So diz se ha chave: ela nunca volta inteira, so o final, para a pessoa
+// reconhecer qual e.
+static int api_sgdb_get(struct mg_connection *conn)
 {
-    char ssid[64], chave[128];
-    ssid_atual(ssid, sizeof(ssid));
+    char chave[128];
     chave_atual(chave, sizeof(chave));
     size_t n = strlen(chave);
     buf_t b = {0};
-    bput(&b, "{\"wifi\":");
-    bstr(&b, ssid);
-    // A chave nunca volta inteira: so o final, para a pessoa reconhecer qual e
-    bput(&b, ",\"sgdb\":");
+    bput(&b, "{\"final\":");
     bstr(&b, n >= 4 ? chave + n - 4 : "");
     bput(&b, "}");
     return json(conn, &b);
-}
-
-static bool texto_valido(const char *s, size_t min, size_t max)
-{
-    size_t n = strlen(s);
-    if (n < min || n > max)
-        return false;
-    for (; *s; s++)
-        if ((unsigned char)*s < 0x20 || *s == 0x7f)
-            return false;
-    return true;
-}
-
-// Uma rede so, a de casa. O SSID vai em hex: aceita qualquer caractere sem
-// escapar nada. Sem senha, rede aberta.
-static int api_wifi(struct mg_connection *conn)
-{
-    char corpo[512], ssid[64] = "", senha[96] = "";
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "ssid", ssid, sizeof(ssid)))
-        return erro(conn, 400, "Digite o nome da rede.");
-    if (!campo_opcional(corpo, "senha", senha, sizeof(senha)))
-        return erro(conn, 400, "A senha do Wi-Fi tem de 8 a 63 caracteres.");
-    if (!texto_valido(ssid, 1, 32))
-        return erro(conn, 400, "Nome da rede inválido (até 32 caracteres).");
-    if (*senha && !texto_valido(senha, 8, 63))
-        return erro(conn, 400, "A senha do Wi-Fi tem de 8 a 63 caracteres.");
-    if (!cfg.wifi)
-        return erro(conn, 500, "Wi-Fi indisponível.");
-
-    char tmp[MAX_CAMINHO + 8];
-    snprintf(tmp, sizeof(tmp), "%s.tmp", cfg.wifi);
-    FILE *f = fopen(tmp, "w");
-    if (!f)
-        return erro(conn, 500, "Não deu para salvar a rede.");
-    fprintf(f, "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n\nnetwork={\n\tssid=");
-    for (const char *c = ssid; *c; c++)
-        fprintf(f, "%02x", (unsigned char)*c);
-    if (*senha)
-        fprintf(f, "\n\tpsk=\"%s\"\n}\n", senha);
-    else
-        fprintf(f, "\n\tkey_mgmt=NONE\n}\n");
-    fclose(f);
-    chmod(tmp, 0600);
-    rename(tmp, cfg.wifi);
-    sync();
-    pthread_mutex_lock(&trava);
-    registrar_evento(false, "Wi-Fi salvo: %s", ssid);
-    pthread_mutex_unlock(&trava);
-    return ok(conn);
 }
 
 static int api_sgdb(struct mg_connection *conn)
@@ -1053,214 +965,6 @@ static int api_sgdb(struct mg_connection *conn)
     return ok(conn);
 }
 
-// ---------------------------------------------------------- steamgriddb
-//
-// Busca de capas no SteamGridDB com a chave da pessoa. O console faz os
-// pedidos (o celular nao tem a chave e a API nao aceita CORS) pelo curl do
-// Onion, com o pacote de CAs no cartao: a chave nunca passa por TLS sem
-// verificacao. A pagina recebe o JSON da API como veio e, para a imagem
-// escolhida, os bytes pelo console (mesma origem: o canvas pode ler e
-// reduzir antes de mandar para /api/imagem).
-//
-// So funciona com o console na rede de casa: na rede propria nao ha internet.
-
-#define SGDB_RESPOSTA_MAX (8 << 20) // imagem de capa: poucas centenas de KiB; folga
-#define SGDB_TEMPO "20"             // s por pedido
-
-static const char *sgdb_base(void)
-{
-    const char *b = getenv("ORANGE_SGDB_BASE"); // so para teste com servidor falso
-    return b ? b : "https://www.steamgriddb.com/api/v2";
-}
-
-static const char *sgdb_cdn(void)
-{
-    const char *c = getenv("ORANGE_SGDB_CDN");
-    return c ? c : "https://cdn2.steamgriddb.com/";
-}
-
-// Roda o curl e devolve o corpo (malloc) e o codigo HTTP. A chave vai pela
-// entrada padrao (-K -), nunca na linha de comando, que aparece no `ps`.
-// Devolve o codigo de saida do curl (0 = ok) ou -1.
-static int curl_get(const char *url, const char *chave, char **corpo, size_t *n, int *http)
-{
-    int entrada[2], saida[2];
-    if (pipe(entrada) != 0)
-        return -1;
-    if (pipe(saida) != 0) {
-        close(entrada[0]);
-        close(entrada[1]);
-        return -1;
-    }
-    pid_t pid = fork();
-    if (pid == 0) {
-        dup2(entrada[0], 0);
-        dup2(saida[1], 1);
-        close(entrada[1]);
-        close(saida[0]);
-        int nulo = open("/dev/null", O_WRONLY);
-        if (nulo >= 0)
-            dup2(nulo, 2);
-        const char *args[16];
-        int k = 0;
-        args[k++] = "curl";
-        args[k++] = "-sS";
-        args[k++] = "-L";
-        args[k++] = "--max-time";
-        args[k++] = SGDB_TEMPO;
-        args[k++] = "--max-filesize";
-        args[k++] = "8388608";
-        if (cfg.ca) {
-            args[k++] = "--cacert";
-            args[k++] = cfg.ca;
-        }
-        args[k++] = "-K";
-        args[k++] = "-";
-        args[k++] = "-w";
-        args[k++] = "\n%{http_code}";
-        args[k++] = url;
-        args[k] = NULL;
-        execvp("curl", (char *const *)args);
-        _exit(127);
-    }
-    close(entrada[0]);
-    close(saida[1]);
-    if (pid < 0) {
-        close(entrada[1]);
-        close(saida[0]);
-        return -1;
-    }
-    if (chave)
-        dprintf(entrada[1], "header = \"Authorization: Bearer %s\"\n", chave);
-    close(entrada[1]);
-
-    size_t cap = 64 << 10, k = 0;
-    char *buf = malloc(cap);
-    ssize_t r;
-    while (buf && (r = read(saida[0], buf + k, cap - k - 1)) > 0) {
-        k += r;
-        if (k + 1 == cap) {
-            if (cap > SGDB_RESPOSTA_MAX)
-                break;
-            cap *= 2;
-            char *novo = realloc(buf, cap);
-            if (!novo)
-                free(buf);
-            buf = novo;
-        }
-    }
-    close(saida[0]);
-    int st = 0;
-    waitpid(pid, &st, 0);
-    int codigo = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-    if (!buf)
-        return -1;
-    buf[k] = '\0';
-    // -w acrescenta "\n<codigo HTTP>" no fim. memrchr: imagem tem bytes nulos
-    char *ultima = k ? memrchr(buf, '\n', k) : NULL;
-    *http = ultima ? atoi(ultima + 1) : 0;
-    if (ultima)
-        k = ultima - buf;
-    buf[k] = '\0';
-    *corpo = buf;
-    *n = k;
-    return codigo;
-}
-
-static void url_codificar(const char *s, char *saida, size_t n)
-{
-    size_t k = 0;
-    for (; *s && k + 4 < n; s++) {
-        unsigned char c = (unsigned char)*s;
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' ||
-            c == '_' || c == '~')
-            saida[k++] = c;
-        else
-            k += snprintf(saida + k, n - k, "%%%02X", c);
-    }
-    saida[k] = '\0';
-}
-
-// Pede `url` a API e responde a pagina: o corpo como veio, ou um erro em portugues.
-static int sgdb_pedir(struct mg_connection *conn, const char *url, const char *tipo, bool com_chave)
-{
-    char chave[128] = "";
-    if (com_chave) {
-        chave_atual(chave, sizeof(chave));
-        if (!*chave)
-            return erro(conn, 400, "Salve a chave do SteamGridDB na aba Ajustes.");
-    }
-    char *corpo = NULL;
-    size_t n = 0;
-    int http = 0;
-    int r = curl_get(url, com_chave ? chave : NULL, &corpo, &n, &http);
-    if (r == 6 || r == 7 || r == 28) {
-        free(corpo);
-        return erro(conn, 502, "Sem internet. Para buscar capas, o console precisa estar no Wi-Fi de casa.");
-    }
-    if (r != 0 || !corpo) {
-        free(corpo);
-        return erro(conn, 502, r == 127 ? "curl não encontrado no console." : "Não deu para falar com o SteamGridDB.");
-    }
-    if (http == 401 || http == 403) {
-        free(corpo);
-        return erro(conn, 400, "O SteamGridDB recusou a chave. Confira na aba Ajustes.");
-    }
-    if (http == 404 && com_chave) { // jogo sem capas: lista vazia, nao erro
-        free(corpo);
-        const char *vazio = "{\"success\":true,\"data\":[]}";
-        responder(conn, 200, "application/json", vazio, strlen(vazio), NULL);
-        return 200;
-    }
-    if (http != 200) {
-        free(corpo);
-        return erro(conn, 502, "O SteamGridDB não respondeu direito. Tente de novo.");
-    }
-    responder(conn, 200, tipo, corpo, n, NULL);
-    free(corpo);
-    return 200;
-}
-
-static int api_sgdb_buscar(struct mg_connection *conn, const char *query)
-{
-    char termo[MAX_NOME], cod[MAX_NOME * 3], url[MAX_CAMINHO];
-    if (!campo(query, "termo", termo, sizeof(termo)) || !*termo)
-        return erro(conn, 400, "Digite o nome do jogo.");
-    url_codificar(termo, cod, sizeof(cod));
-    snprintf(url, sizeof(url), "%s/search/autocomplete/%s", sgdb_base(), cod);
-    return sgdb_pedir(conn, url, "application/json", true);
-}
-
-// Grades no formato do label: quadradas no GB, GBC e PICO-8; largas (quase
-// 2:1, como o label do cartucho) no GBA. So estaticas, PNG ou JPEG (o
-// navegador converte para PNG), sem conteudo adulto.
-static int api_sgdb_grades(struct mg_connection *conn, const char *query)
-{
-    char id[16], sistema[16], url[MAX_CAMINHO];
-    if (!campo(query, "id", id, sizeof(id)) || !*id || strspn(id, "0123456789") != strlen(id))
-        return erro(conn, 400, "Pedido inválido.");
-    campo(query, "sistema", sistema, sizeof(sistema));
-    const char *dim = strcmp(sistema, "gba") == 0 ? "460x215,920x430" : "512x512,1024x1024";
-    snprintf(url, sizeof(url), "%s/grids/game/%s?dimensions=%s&types=static&mimes=image/png,image/jpeg&nsfw=false",
-             sgdb_base(), id, dim);
-    return sgdb_pedir(conn, url, "application/json", true);
-}
-
-// Imagem escolhida, pelo console: so do CDN do SteamGridDB.
-static int api_sgdb_imagem(struct mg_connection *conn, const char *query)
-{
-    char url[MAX_CAMINHO];
-    const char *cdn = sgdb_cdn();
-    if (!campo(query, "url", url, sizeof(url)) || strncmp(url, cdn, strlen(cdn)) != 0 ||
-        strspn(url + strlen(cdn), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-") !=
-            strlen(url + strlen(cdn)) ||
-        strstr(url, ".."))
-        return erro(conn, 400, "Imagem inválida.");
-    size_t n = strlen(url);
-    const char *tipo = n > 4 && strcasecmp(url + n - 4, ".png") == 0 ? "image/png" : "image/jpeg";
-    return sgdb_pedir(conn, url, tipo, false);
-}
-
 // -------------------------------------------------------------------- rotas
 
 static int rotear(struct mg_connection *conn, void *dados)
@@ -1289,16 +993,10 @@ static int rotear(struct mg_connection *conn, void *dados)
 
     if (get && strcmp(uri, "/api/biblioteca") == 0)
         return api_biblioteca(conn);
-    if (get && strcmp(uri, "/api/ajustes") == 0)
-        return api_ajustes(conn);
+    if (get && strcmp(uri, "/api/sgdb") == 0)
+        return api_sgdb_get(conn);
     if (get && strcmp(uri, "/api/imagem") == 0)
         return api_imagem_get(conn, query);
-    if (get && strcmp(uri, "/api/sgdb/buscar") == 0)
-        return api_sgdb_buscar(conn, query);
-    if (get && strcmp(uri, "/api/sgdb/grades") == 0)
-        return api_sgdb_grades(conn, query);
-    if (get && strcmp(uri, "/api/sgdb/imagem") == 0)
-        return api_sgdb_imagem(conn, query);
     if (get && strcmp(uri, "/api/save") == 0)
         return api_save_get(conn, query);
     if (post && strcmp(uri, "/api/jogos") == 0)
@@ -1317,8 +1015,6 @@ static int rotear(struct mg_connection *conn, void *dados)
         return api_cartucho(conn, query);
     if (post && strcmp(uri, "/api/capa") == 0)
         return api_capa(conn);
-    if (post && strcmp(uri, "/api/wifi") == 0)
-        return api_wifi(conn);
     if (post && strcmp(uri, "/api/sgdb") == 0)
         return api_sgdb(conn);
     return erro(conn, 404, "Página não encontrada.");
@@ -1370,22 +1066,18 @@ int main(int argc, char **argv)
             cfg.estado = v;
         else if (strcmp(k, "--recentes") == 0)
             cfg.recentes = v;
-        else if (strcmp(k, "--wifi") == 0)
-            cfg.wifi = v;
         else if (strcmp(k, "--chave") == 0)
             cfg.chave = v;
         else if (strcmp(k, "--status") == 0)
             cfg.status = v;
         else if (strcmp(k, "--porta") == 0)
             cfg.porta = v;
-        else if (strcmp(k, "--ca") == 0)
-            cfg.ca = v;
         else if (strcmp(k, "--res") == 0)
             cfg.res = v;
     }
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
-                        "[--recentes <arq>] [--wifi <conf>] [--chave <arq>] [--status <arq>] [--ca <pem>] [--res <pasta>]\n",
+                        "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>]\n",
                 argv[0]);
         return 2;
     }

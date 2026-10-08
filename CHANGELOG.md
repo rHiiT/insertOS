@@ -2,6 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
+## [Não lançado] - 0.1.0-alpha.2
+
+Correções e mudanças a partir do primeiro teste no aparelho.
+
+### Corrigido
+- Ícones apareciam como quadrados no aparelho: as imagens com transparência passaram a ser superfícies de software ARGB (a cópia por hardware do Miyoo ignora o alfa).
+
+### Wi-Fi e Conectar celular
+- **Wi-Fi** separado do Conectar celular, em Ajustes: interruptor (desligado por padrão, guardado no `system.json` que o boot respeita), lista de redes com sinal e cadeado, conectar, esquecer, aviso de senha errada e de rede que não respondeu.
+- Teclado na tela (abc, ABC, símbolos com L1/R1), usado na senha do Wi-Fi.
+- **Conectar celular é sempre a rede do console (hotspot)**; se o Wi-Fi estava ligado, ele volta ao fechar a tela. A página do celular perdeu o Wi-Fi de casa e a busca de capas (sem internet no hotspot) e guarda só a chave do SteamGridDB.
+
+### Capas
+- Busca no SteamGridDB pelo console, com o Wi-Fi ligado: Opções do jogo (Y) › Buscar capa, com prévia no cartucho e escolha entre as capas; Ajustes › Buscar capas para todos os jogos sem capa, com progresso e B para parar. Só capas PNG (a biblioteca de imagens do aparelho não abre JPEG).
+
+### Marca
+- Boot, desligar, bateria fraca, carregamento e instalador com a marca do OrangeOS, em pt-BR; 4 dicas do OrangeOS no instalador no lugar das novidades do Onion; ícone e nome do cartão.
+- Quick Guide do Onion removido (inclusive de cartões já instalados).
+
 ## [0.1.0-alpha.1] - 2026-10-07
 
 Primeira versão para teste no aparelho ([como instalar](docs/instalacao.md)). Parte do Onion 4.4.0-beta-20260120.

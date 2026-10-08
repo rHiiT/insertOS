@@ -1,6 +1,7 @@
 # Sistema visual — Launcher do OrangeOS
 
 > Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/orangeLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
+> Marca (boot, instalação, carregamento): [`marca.md`](marca.md).
 > Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/orangeLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
 
 ## Personalidade
@@ -103,6 +104,9 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 | `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
 | `gamepad-2` | Ajustes › Controles | `COR_TEXTO` |
 | `info` | Ajustes › Sobre | `COR_TEXTO` |
+| `wifi` / `wifi-off` | Ajustes › Wi-Fi e o interruptor da tela Wi-Fi (ligado / desligado) | `COR_TEXTO` |
+| `wifi-zero` / `-low` / `-high` / `wifi` | sinal de cada rede na lista do Wi-Fi (nível 0 a 3) | `COR_TEXTO` |
+| `lock` | rede com senha, na lista do Wi-Fi | `COR_TEXTO_SECUNDARIO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 

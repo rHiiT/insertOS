@@ -34,15 +34,12 @@
 #include "interface.h"
 #include "keymap.h"
 #include "qrcodegen.h"
+#include "sgdb.h"
 #include "simulador.h"
 #include "tokens.h"
+#include "wifi.h"
 
 #define JANELA_CACHE 7 // foco, 2 vizinhos visiveis e 2 de folga de cada lado
-
-typedef struct {
-    SDL_Surface *foco, *foco_sombra, *vizinho;
-    SDL_Rect label_foco, label_vizinho;
-} molde_t;
 
 // Vizinhos desbotam em direcao a borda da tela: uma versao para cada lado.
 typedef enum { LADO_ESQ,
@@ -61,7 +58,7 @@ static int pilha[NUM_SISTEMAS][MAX_JOGOS];
 static int tam_pilha[NUM_SISTEMAS];
 static int foco_pilha[NUM_SISTEMAS];
 
-static molde_t moldes[NUM_SISTEMAS];
+molde_t moldes[NUM_SISTEMAS];
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
@@ -576,7 +573,7 @@ static void carregar_moldes(const char *res)
     }
 }
 
-static SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
+SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
 {
     molde_t *m = &moldes[s];
     SDL_Surface *c = copiar(m->foco);
@@ -675,6 +672,12 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/frame-24.png",
     "icones/gamepad-2-24.png",
     "icones/info-24.png",
+    "icones/wifi-off-24.png",
+    "icones/wifi-zero-24.png",
+    "icones/wifi-low-24.png",
+    "icones/wifi-high-24.png",
+    "icones/lock-24.png",
+    "icones/image-down-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -992,29 +995,38 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e bordas trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_BORDAS,
+               AJ_WIFI,
                AJ_CONECTAR,
+               AJ_CAPAS,
                AJ_CONTROLES,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Conectar celular", "Controles", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CELULAR, IC_CONTROLE, IC_SOBRE};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Wi-Fi", "Conectar celular",
+                                                  "Buscar capas", "Controles", "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
 // jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
+// Uma linha so (ate 40 caracteres): com 6 itens, uma ajuda de 2 linhas
+// empurrava o ultimo para baixo das acoes.
 static const char *ajuste_ajuda(ajuste_t i)
 {
     switch (i) {
     case AJ_TEMA:
         return "Cores da interface: escuro ou claro.";
     case AJ_BORDAS:
-        return bordas_desfoque ? "Preenche as laterais do jogo com as cores da capa."
+        return bordas_desfoque ? "Pinta as laterais com as cores da capa."
                                : "Deixa as laterais do jogo pretas.";
+    case AJ_WIFI:
+        return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
-        return "Envie jogos e capas pelo celular, via Wi-Fi.";
+        return "Envie jogos e capas pelo celular.";
+    case AJ_CAPAS:
+        return "Busca no SteamGridDB os jogos sem capa.";
     case AJ_CONTROLES:
         return "Botões e atalhos do console.";
     default:
-        return "Versão do sistema e espaço livre no cartão.";
+        return "Versão e espaço livre no cartão.";
     }
 }
 
@@ -1025,9 +1037,9 @@ static void desenhar_ajustes(int selecionado)
 
     int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_AJUSTES; i++) {
-        int cy = y + AJUSTES_LINHA / 2;
+        int cy = y + AJUSTES_ITEM / 2;
         if (i == selecionado)
-            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_LINHA);
+            faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_ITEM);
         int x = MARGEM + PILULA_PADDING, x_rotulo = x + 24 + ESPACO_2;
         icone_t ic = i == AJ_TEMA && tema != &TEMA_ESCURO ? IC_SOL : AJUSTES_ICONE[i];
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
@@ -1037,11 +1049,16 @@ static void desenhar_ajustes(int selecionado)
             snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else if (i == AJ_WIFI) {
+            char resumo[48];
+            wifi_resumo(resumo, sizeof(resumo));
+            snprintf(valor, sizeof(valor), "%s >", resumo);
+        }
         else
             snprintf(valor, sizeof(valor), ">"); // abre uma tela
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
-        y += AJUSTES_LINHA + ESPACO_2;
+        y += AJUSTES_ITEM + ESPACO_1;
 
         // Ajuda sob o item selecionado, alinhada ao rotulo; empurra os de baixo
         if (i == selecionado) {
@@ -1279,7 +1296,7 @@ static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const
 }
 
 // Cartucho em foco com a capa atual do jogo, para a previa das Opcoes.
-static SDL_Surface *montar_previa(int s, const jogo_t *j)
+SDL_Surface *montar_previa(int s, const jogo_t *j)
 {
     SDL_Surface *capa = carregar_capa(j, j->capa);
     SDL_Surface *p = compor_foco(s, j->nome, capa);
@@ -1289,6 +1306,7 @@ static SDL_Surface *montar_previa(int s, const jogo_t *j)
 }
 
 typedef enum { OP_CAPA,
+               OP_SGDB,
                OP_APAGAR,
                NUM_OPCOES } opcao_t;
 
@@ -1317,7 +1335,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     for (int i = 0; i < n; i++)
         texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 
-    const char *rotulos[NUM_OPCOES] = {"Capa", "Apagar jogo"};
+    const char *rotulos[NUM_OPCOES] = {"Capa", "Buscar capa", "Apagar jogo"};
     for (int i = 0; i < NUM_OPCOES; i++) {
         int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
         int cy = y + AJUSTES_LINHA / 2;
@@ -1331,10 +1349,15 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             texto(fonte_body, valor, i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
                   640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
         }
+        else if (i == OP_SGDB) // abre a busca no SteamGridDB
+            texto(fonte_body, ">", i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
+                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
     }
     // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
+    else if (sel == OP_SGDB)
+        desenhar_acoes("A", "Buscar", COR_ACAO, "B", "Voltar");
     else
         desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
@@ -1365,8 +1388,8 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 // ------------------------------------------------- conectar celular
 //
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
-// o orange_conectar.sh (rede: etapa, modo, fase, rede, espera, aviso, senha,
-// url) e o orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
+// o orange_conectar.sh (rede do console: etapa, rede, senha, url, erro) e o
+// orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
 // jogos, capas, saves, apagados). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
@@ -1379,8 +1402,6 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
-// Quando a tela viu a busca pela rede de casa comecar (contagem regressiva); 0: ainda nao
-static Uint32 conectar_casa_desde;
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1417,7 +1438,6 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_REDE);
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
-    conectar_casa_desde = 0;
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -1522,37 +1542,11 @@ void texto_andando(const char *s, Uint32 cor, int cy)
     texto_cortado(fonte_body, msg, cor, 320 - w / 2, cy, 640 - 2 * MARGEM, false);
 }
 
-// Enquanto a rede sobe. Com a rede de casa salva o script pode passar ate
-// `espera` s procurando por ela e depois cair para o hotspot: a tela diz o
-// que esta acontecendo, quanto falta e por que trocou de rede.
-static void desenhar_espera_rede(const char *modo, const char *fase, const char *rede, const char *espera,
-                                 const char *aviso)
+// Enquanto o console cria a propria rede e sobe o servidor.
+static void desenhar_espera_rede(void)
 {
     desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
-    char linha[160];
-    if (strcmp(fase, "casa") == 0) {
-        if (!conectar_casa_desde)
-            conectar_casa_desde = SDL_GetTicks() | 1;
-        int resta = atoi(espera) - (int)((SDL_GetTicks() - conectar_casa_desde) / 1000);
-        snprintf(linha, sizeof(linha), "Procurando %s", rede[0] ? rede : "a rede de casa");
-        texto_andando(linha, COR_TEXTO, 230);
-        if (atoi(espera) > 0) {
-            snprintf(linha, sizeof(linha), "Esperando até %d s. Se não responder,", resta > 1 ? resta : 1);
-            texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, 270, true);
-            texto(fonte_body, "o console cria a própria rede.", COR_TEXTO_SECUNDARIO, 320, 300, true);
-        }
-    }
-    else if (strcmp(modo, "hotspot") == 0) {
-        int cy = 230;
-        if (aviso[0]) { // a rede de casa nao respondeu
-            snprintf(linha, sizeof(linha), "%s:", aviso);
-            texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, cy, 640 - 2 * MARGEM, true);
-            cy += 32;
-        }
-        texto_andando(aviso[0] ? "criando a rede do console" : "Criando a rede do console", COR_TEXTO, cy);
-    }
-    else
-        texto_andando("Ligando o Wi-Fi", COR_TEXTO, 230);
+    texto_andando("Criando a rede do console", COR_TEXTO, 230);
     desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
 }
 
@@ -1587,13 +1581,8 @@ static void resumo_sessao(char *saida, size_t n)
 
 static void desenhar_conectar(void)
 {
-    char etapa[16], modo[16], fase[16], rede[64], espera[8], aviso[128], senha[64], url[96], erro[128], pin[8],
-        celulares[8], evento[256];
+    char etapa[16], rede[64], senha[64], url[96], erro[128], pin[8], celulares[8], evento[256];
     valor_kv(conectar_rede, "etapa", etapa, sizeof(etapa));
-    valor_kv(conectar_rede, "fase", fase, sizeof(fase));
-    valor_kv(conectar_rede, "espera", espera, sizeof(espera));
-    valor_kv(conectar_rede, "aviso", aviso, sizeof(aviso));
-    valor_kv(conectar_rede, "modo", modo, sizeof(modo));
     valor_kv(conectar_rede, "rede", rede, sizeof(rede));
     valor_kv(conectar_rede, "senha", senha, sizeof(senha));
     valor_kv(conectar_rede, "url", url, sizeof(url));
@@ -1613,7 +1602,7 @@ static void desenhar_conectar(void)
         return;
     }
     if (strcmp(etapa, "pronto") != 0 || !pin[0]) {
-        desenhar_espera_rede(modo, fase, rede, espera, aviso);
+        desenhar_espera_rede();
         return;
     }
 
@@ -1622,37 +1611,23 @@ static void desenhar_conectar(void)
     snprintf(host, sizeof(host), "%s", strncmp(url, "http://", 7) == 0 ? url + 7 : url);
     int col_w = 320 - 2 * MARGEM;
 
-    if (strcmp(modo, "hotspot") == 0) {
-        // Dois passos lado a lado: entrar na rede do console e abrir a pagina
-        char wifi[160];
-        snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
-        texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
-        desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
-        snprintf(linha, sizeof(linha), "Senha %s", senha);
-        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
+    // Dois passos lado a lado: entrar na rede do console e abrir a pagina
+    char wifi[160];
+    snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
+    texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
+    desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+    texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
+    snprintf(linha, sizeof(linha), "Senha %s", senha);
+    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
 
-        texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
-        desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
-        snprintf(linha, sizeof(linha), "PIN %s", pin);
-        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
-    }
-    else {
-        // Rede de casa: o celular ja esta nela, basta abrir a pagina
-        texto(fonte_body, "Abra a página", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
-        desenhar_qr(endereco, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        int x = 320 + ESPACO_4, y = CONECTAR_QR_Y + 12;
-        texto(fonte_body, "Rede", COR_TEXTO_SECUNDARIO, x, y, false);
-        texto_cortado(fonte_body, rede[0] ? rede : "Wi-Fi de casa", COR_TEXTO, x, y + 28, col_w - ESPACO_4, false);
-        texto(fonte_body, "Endereço", COR_TEXTO_SECUNDARIO, x, y + 72, false);
-        texto_cortado(fonte_body, host, COR_TEXTO, x, y + 100, col_w - ESPACO_4, false);
-        texto(fonte_body, "PIN", COR_TEXTO_SECUNDARIO, x, y + 144, false);
-        texto(fonte_display, pin, COR_TEXTO, x, y + 188, false);
-    }
+    texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
+    desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+    texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
+    snprintf(linha, sizeof(linha), "PIN %s", pin);
+    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
 
     // Retorno do que o celular fez (ultimo evento e, embaixo, o acumulado da
-    // sessao); antes da primeira conexao, o motivo do hotspot ou a dica
+    // sessao); antes da primeira conexao, a dica
     char resumo[160];
     resumo_sessao(resumo, sizeof(resumo));
     if (atoi(celulares) > 0 && evento[0]) {
@@ -1665,11 +1640,6 @@ static void desenhar_conectar(void)
         texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, cy, w, false);
         if (resumo[0])
             texto_cortado(fonte_body, resumo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_RESUMO_CY, 640 - 2 * MARGEM, true);
-    }
-    else if (aviso[0] && strcmp(modo, "hotspot") == 0) {
-        char motivo[160];
-        snprintf(motivo, sizeof(motivo), "%s.", aviso);
-        texto_cortado(fonte_body, motivo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY, 640 - 2 * MARGEM, true);
     }
     else
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
@@ -1914,7 +1884,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_INSERIR } anim_t;
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
-// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, M/m MENU apertado/solto) um por vez, esperando cada
+// (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; 'w' espera 500 ms (tela Conectar celular); ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
@@ -1943,6 +1913,8 @@ static SDLKey tecla_roteiro(char c)
         return BTN_UP;
     case 'd':
         return BTN_DOWN;
+    case 's':
+        return BTN_START;
     default:
         return SDLK_UNKNOWN;
     }
@@ -2078,6 +2050,10 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (sgdb_aberto()) { // SteamGridDB por cima das Opcoes ou dos Ajustes
+                    sgdb_tecla(k);
+                    continue;
+                }
                 if (em_conectar) {
                     // B fecha; com um envio em andamento, so depois de confirmar (A)
                     char enviando[256];
@@ -2113,6 +2089,11 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (em_ajustes && ajuste_tela == AJ_WIFI) {
+                    if (!wifi_tecla(k))
+                        ajuste_tela = -1;
+                    continue;
+                }
                 if (em_ajustes && ajuste_tela >= 0) {
                     if (k == BTN_B)
                         ajuste_tela = -1;
@@ -2129,6 +2110,12 @@ int main(int argc, char **argv)
                         bordas_desfoque = !bordas_desfoque;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_WIFI) {
+                        wifi_abrir();
+                        ajuste_tela = AJ_WIFI;
+                    }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CAPAS)
+                        sgdb_abrir_lote();
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
@@ -2175,6 +2162,8 @@ int main(int argc, char **argv)
                             previa = montar_previa(sistema, j);
                         }
                     }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
+                        sgdb_abrir_jogo(idx, arq_capas);
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
                         com_saves = false;
@@ -2270,7 +2259,12 @@ int main(int argc, char **argv)
         if (prog > 1)
             prog = 1;
 
-        if (em_conectar) {
+        if (sgdb_aberto())
+            sgdb_atualizar(); // pode fechar a tela (capa aplicada): as Opcoes desenham neste quadro
+        if (sgdb_aberto()) {
+            sgdb_desenhar();
+        }
+        else if (em_conectar) {
             conectar_atualizar();
             char enviando[256];
             conectar_enviando(enviando, sizeof(enviando));
@@ -2280,6 +2274,9 @@ int main(int argc, char **argv)
                 desenhar_confirmar_fechar(enviando);
             else
                 desenhar_conectar();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_WIFI) {
+            wifi_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
             desenhar_controles();
@@ -2294,6 +2291,10 @@ int main(int argc, char **argv)
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
         }
         else if (em_opcoes) {
+            if (sgdb_trocou_capa()) { // capa do SteamGridDB aplicada: previa nova
+                SDL_FreeSurface(previa);
+                previa = montar_previa(sistema, &jogos[pilha[sistema][foco_pilha[sistema]]]);
+            }
             desenhar_opcoes(sistema, opcao_sel, previa);
         }
         else if (vazio) {
@@ -2374,6 +2375,7 @@ int main(int argc, char **argv)
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
     if (em_conectar)
         conectar_fechar();
+    sgdb_fechar(); // curl em andamento
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);

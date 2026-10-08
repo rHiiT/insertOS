@@ -69,9 +69,9 @@ main() {
     cd $sysdir
     bootScreen "Boot"
 
-    # Set filebrowser branding to "Onion" and apply custom theme
+    # Set filebrowser branding to "OrangeOS" and apply custom theme
     if [ -f "$sysdir/config/filebrowser/first.run" ]; then
-        $sysdir/bin/filebrowser config set --branding.name "Onion" -d $sysdir/config/filebrowser/filebrowser.db
+        $sysdir/bin/filebrowser config set --branding.name "OrangeOS" -d $sysdir/config/filebrowser/filebrowser.db
         $sysdir/bin/filebrowser config set --branding.files "$sysdir/config/filebrowser/theme" -d $sysdir/config/filebrowser/filebrowser.db
 
         rm "$sysdir/config/filebrowser/first.run"
@@ -438,7 +438,7 @@ launch_game() {
             fi
 
             if [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
-                infoPanel --message "LOADING" --persistent --romscreen &
+                infoPanel --message "CARREGANDO" --persistent --romscreen &
                 touch /tmp/dismiss_info_panel
                 sync
             fi
@@ -458,7 +458,7 @@ launch_game() {
 
             if [ $is_game -eq 1 ] && [ ! -f /tmp/.offOrder ] && [ -f /tmp/.displaySavingMessage ]; then
                 rm /tmp/.displaySavingMessage
-                infoPanel --message "SAVING" --persistent --romscreen &
+                infoPanel --message "SALVANDO" --persistent --romscreen &
                 touch /tmp/dismiss_info_panel
                 sync
             fi
@@ -470,9 +470,9 @@ launch_game() {
     log "cmd retval: $retval"
 
     if [ $retval -eq 404 ]; then
-        infoPanel --title "File not found" --message "The requested file was not found." --auto
+        infoPanel --title "Arquivo não encontrado" --message "O arquivo do jogo não está no cartão." --auto
     elif [ $retval -ge 128 ] && [ $retval -ne 143 ] && [ $retval -ne 255 ] && [ ! -f /tmp/.forceKillRetroarch ]; then
-        infoPanel --title "Fatal error occurred" --message "The program exited unexpectedly.\n(Error code: $retval)" --auto
+        infoPanel --title "Erro" --message "O jogo fechou de forma inesperada.\n(Código do erro: $retval)" --auto
     fi
 
     launch_game_postprocess $is_game "$launch_script" "$rompath"

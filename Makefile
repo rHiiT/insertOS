@@ -97,6 +97,9 @@ $(CACHE)/.setup:
 		$(SRC_DIR)/themeSwitcher \
 		-depth -type d -name script -exec cp -r {}/. $(BUILD_DIR)/.tmp_update/script/ \;
 	@find $(SRC_DIR)/installUI -depth -type d -name res -exec cp -r {}/. $(INSTALLER_DIR)/res/ \;
+# O instalador escreve na fonte do OrangeOS antes de o sistema existir no cartao
+	@mkdir -p $(INSTALLER_DIR)/res/fonts
+	@cp $(STATIC_BUILD)/.tmp_update/res/fonts/DepartureMono-* $(INSTALLER_DIR)/res/fonts/
 # Download themes from theme repo
 	@chmod a+x $(ROOT_DIR)/.github/get_themes.sh && $(ROOT_DIR)/.github/get_themes.sh
 # Copy static configs
@@ -175,7 +178,6 @@ apps: $(CACHE)/.setup
 	@cd $(SRC_DIR)/randomGamePicker && BUILD_DIR="$(BIN_DIR)" make
 # Preinstalled apps
 	@cp -a "$(PACKAGES_APP_DEST)/Activity Tracker/." $(BUILD_DIR)/
-	@cp -a "$(PACKAGES_APP_DEST)/Quick Guide/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_APP_DEST)/RetroArch (Shortcut)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_APP_DEST)/Tweaks/." $(BUILD_DIR)/
 # Preinstalled emulators (OrangeOS: zero-config, nada a escolher na instalacao)

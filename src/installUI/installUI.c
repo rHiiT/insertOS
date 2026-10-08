@@ -20,6 +20,13 @@
 #define ONION_VERSION "4.x.x-dev-test"
 #endif
 
+// Identidade do OrangeOS (src/orangeLauncher/tokens.h, tema escuro). O
+// instalador roda antes do sistema existir no cartao: a fonte vem junto em res/.
+#define FONTE "res/fonts/DepartureMono-Regular.otf"
+#define FONTE_RESERVA "/customer/app/Exo-2-Bold-Italic.ttf"
+#define TIPO_BODY 22 // Departure Mono so e nitida em multiplos de 11 px
+#define MARGEM 12
+
 #define TIMEOUT_M 10
 #define CHECK_TIMEOUT 300
 #define SLIDE_TIMEOUT 10000
@@ -96,28 +103,28 @@ int main(int argc, char *argv[])
     SDL_Surface *waiting_bg = IMG_Load("res/waitingBG.png");
     SDL_Surface *progress_stripes = IMG_Load("res/progress_stripes.png");
 
-    TTF_Font *font = TTF_OpenFont("/customer/app/Exo-2-Bold-Italic.ttf", 36);
-    TTF_Font *font_small =
-        TTF_OpenFont("/customer/app/Exo-2-Bold-Italic.ttf", 18);
-    SDL_Color fg_color = {255, 255, 255, 0};
+    const char *font_path = exists(FONTE) ? FONTE : FONTE_RESERVA;
+    TTF_Font *font = TTF_OpenFont(font_path, TIPO_BODY);
+    SDL_Color fg_color = {0xFA, 0xFA, 0xFA, 0};           // ZINC_50
+    SDL_Color fg_secondary_color = {0xA1, 0xA1, 0xAA, 0}; // ZINC_400
 
     char version_str[STR_MAX];
     sprintf(version_str, "v%s", ONION_VERSION);
 
-    SDL_Surface *surface_version = TTF_RenderUTF8_Blended(font_small, version_str, fg_color);
-    SDL_Rect rect_version = {10, 10};
+    SDL_Surface *surface_version = TTF_RenderUTF8_Blended(font, version_str, fg_secondary_color);
+    SDL_Rect rect_version = {MARGEM, MARGEM};
 
-    Uint32 progress_bg = SDL_MapRGB(video->format, 29, 30, 37);
-    Uint32 progress_color = SDL_MapRGB(video->format, 114, 71, 194);
-    Uint32 failed_color = SDL_MapRGB(video->format, 194, 71, 71);
+    Uint32 progress_bg = SDL_MapRGB(video->format, 0x27, 0x27, 0x2A);    // ZINC_800
+    Uint32 progress_color = SDL_MapRGB(video->format, 0xFA, 0xFA, 0xFA); // ZINC_50
+    Uint32 failed_color = SDL_MapRGB(video->format, 0xF8, 0x71, 0x71);   // VERMELHO_400
 
-    SDL_Rect rectMessage = {10, 414};
+    SDL_Rect rectMessage = {MARGEM, 430};
     SDL_Rect rectProgress = {0, 470, 0, 10};
     SDL_Rect stripes_pos = {0, 470};
     SDL_Rect stripes_frame = {0, 0, 640, 10};
 
     int current_slide = -1;
-    int num_slides = 9;
+    int num_slides = 4; // dicas do primeiro uso (tools/marca/gerar_marca.py)
     config_get("currentSlide", CONFIG_INT, &current_slide);
 
     bool quit = false;
@@ -173,7 +180,7 @@ int main(int argc, char *argv[])
         }
 
         if (exists(".installFailed")) {
-            sprintf(message_str, "Installation failed");
+            sprintf(message_str, "A instalação falhou");
             progress = 100;
             failed = true;
             quit = true;
@@ -189,7 +196,7 @@ int main(int argc, char *argv[])
             }
             else if (!quit && ticks - check_timer > TIMEOUT_M * 60 * 1000 &&
                      !exists(".waitConfirm")) {
-                sprintf(message_str, "The installation timed out, exiting...");
+                sprintf(message_str, "A instalação demorou demais e parou.");
                 progress = 100;
                 failed = true;
                 quit = true;
@@ -251,7 +258,6 @@ int main(int argc, char *argv[])
     config_setNumber("currentSlide", current_slide);
 
     TTF_CloseFont(font);
-    TTF_CloseFont(font_small);
     TTF_Quit();
 
     if (slide != NULL) {
