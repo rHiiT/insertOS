@@ -5,6 +5,10 @@ on:
     tags:
       - v*
 
+# Criar o release e anexar o zip: o token padrao deste repositorio so le.
+permissions:
+  contents: write
+
 jobs:
   tagged-release:
     name: Tagged release
