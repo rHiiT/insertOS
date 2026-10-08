@@ -28,7 +28,7 @@ $(BUILD_DIR)/$(TARGET): orangeServidor.c ../orangeLauncher/biblioteca.c ../orang
 # Roda no PC na porta 8080, com estado e saves em /tmp.
 run: $(BUILD_DIR)/$(TARGET)
 	$(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar --fonte $(FONTE) --estado /tmp/orange_estado.txt \
-		--recentes /tmp/orange_recentes.json --wifi /tmp/orange_wpa.conf --chave /tmp/orange_sgdb.key \
+		--recentes /tmp/orange_recentes.json --chave /tmp/orange_sgdb.key \
 		--status /tmp/orange_servidor --porta 8080
 
 clean:

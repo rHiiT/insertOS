@@ -1365,8 +1365,8 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 // ------------------------------------------------- conectar celular
 //
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
-// o orange_conectar.sh (rede: etapa, modo, fase, rede, espera, aviso, senha,
-// url) e o orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
+// o orange_conectar.sh (rede do console: etapa, rede, senha, url, erro) e o
+// orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
 // jogos, capas, saves, apagados). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
@@ -1379,8 +1379,6 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
-// Quando a tela viu a busca pela rede de casa comecar (contagem regressiva); 0: ainda nao
-static Uint32 conectar_casa_desde;
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1417,7 +1415,6 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_REDE);
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
-    conectar_casa_desde = 0;
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -1522,37 +1519,11 @@ void texto_andando(const char *s, Uint32 cor, int cy)
     texto_cortado(fonte_body, msg, cor, 320 - w / 2, cy, 640 - 2 * MARGEM, false);
 }
 
-// Enquanto a rede sobe. Com a rede de casa salva o script pode passar ate
-// `espera` s procurando por ela e depois cair para o hotspot: a tela diz o
-// que esta acontecendo, quanto falta e por que trocou de rede.
-static void desenhar_espera_rede(const char *modo, const char *fase, const char *rede, const char *espera,
-                                 const char *aviso)
+// Enquanto o console cria a propria rede e sobe o servidor.
+static void desenhar_espera_rede(void)
 {
     desenhar_icone(IC_WIFI, 320, 170, COR_TEXTO_SECUNDARIO);
-    char linha[160];
-    if (strcmp(fase, "casa") == 0) {
-        if (!conectar_casa_desde)
-            conectar_casa_desde = SDL_GetTicks() | 1;
-        int resta = atoi(espera) - (int)((SDL_GetTicks() - conectar_casa_desde) / 1000);
-        snprintf(linha, sizeof(linha), "Procurando %s", rede[0] ? rede : "a rede de casa");
-        texto_andando(linha, COR_TEXTO, 230);
-        if (atoi(espera) > 0) {
-            snprintf(linha, sizeof(linha), "Esperando até %d s. Se não responder,", resta > 1 ? resta : 1);
-            texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, 270, true);
-            texto(fonte_body, "o console cria a própria rede.", COR_TEXTO_SECUNDARIO, 320, 300, true);
-        }
-    }
-    else if (strcmp(modo, "hotspot") == 0) {
-        int cy = 230;
-        if (aviso[0]) { // a rede de casa nao respondeu
-            snprintf(linha, sizeof(linha), "%s:", aviso);
-            texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, cy, 640 - 2 * MARGEM, true);
-            cy += 32;
-        }
-        texto_andando(aviso[0] ? "criando a rede do console" : "Criando a rede do console", COR_TEXTO, cy);
-    }
-    else
-        texto_andando("Ligando o Wi-Fi", COR_TEXTO, 230);
+    texto_andando("Criando a rede do console", COR_TEXTO, 230);
     desenhar_acoes("B", "Cancelar", 0, NULL, NULL);
 }
 
@@ -1587,13 +1558,8 @@ static void resumo_sessao(char *saida, size_t n)
 
 static void desenhar_conectar(void)
 {
-    char etapa[16], modo[16], fase[16], rede[64], espera[8], aviso[128], senha[64], url[96], erro[128], pin[8],
-        celulares[8], evento[256];
+    char etapa[16], rede[64], senha[64], url[96], erro[128], pin[8], celulares[8], evento[256];
     valor_kv(conectar_rede, "etapa", etapa, sizeof(etapa));
-    valor_kv(conectar_rede, "fase", fase, sizeof(fase));
-    valor_kv(conectar_rede, "espera", espera, sizeof(espera));
-    valor_kv(conectar_rede, "aviso", aviso, sizeof(aviso));
-    valor_kv(conectar_rede, "modo", modo, sizeof(modo));
     valor_kv(conectar_rede, "rede", rede, sizeof(rede));
     valor_kv(conectar_rede, "senha", senha, sizeof(senha));
     valor_kv(conectar_rede, "url", url, sizeof(url));
@@ -1613,7 +1579,7 @@ static void desenhar_conectar(void)
         return;
     }
     if (strcmp(etapa, "pronto") != 0 || !pin[0]) {
-        desenhar_espera_rede(modo, fase, rede, espera, aviso);
+        desenhar_espera_rede();
         return;
     }
 
@@ -1622,37 +1588,23 @@ static void desenhar_conectar(void)
     snprintf(host, sizeof(host), "%s", strncmp(url, "http://", 7) == 0 ? url + 7 : url);
     int col_w = 320 - 2 * MARGEM;
 
-    if (strcmp(modo, "hotspot") == 0) {
-        // Dois passos lado a lado: entrar na rede do console e abrir a pagina
-        char wifi[160];
-        snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
-        texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
-        desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
-        snprintf(linha, sizeof(linha), "Senha %s", senha);
-        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
+    // Dois passos lado a lado: entrar na rede do console e abrir a pagina
+    char wifi[160];
+    snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
+    texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
+    desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+    texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
+    snprintf(linha, sizeof(linha), "Senha %s", senha);
+    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
 
-        texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
-        desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
-        snprintf(linha, sizeof(linha), "PIN %s", pin);
-        texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
-    }
-    else {
-        // Rede de casa: o celular ja esta nela, basta abrir a pagina
-        texto(fonte_body, "Abra a página", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
-        desenhar_qr(endereco, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-        int x = 320 + ESPACO_4, y = CONECTAR_QR_Y + 12;
-        texto(fonte_body, "Rede", COR_TEXTO_SECUNDARIO, x, y, false);
-        texto_cortado(fonte_body, rede[0] ? rede : "Wi-Fi de casa", COR_TEXTO, x, y + 28, col_w - ESPACO_4, false);
-        texto(fonte_body, "Endereço", COR_TEXTO_SECUNDARIO, x, y + 72, false);
-        texto_cortado(fonte_body, host, COR_TEXTO, x, y + 100, col_w - ESPACO_4, false);
-        texto(fonte_body, "PIN", COR_TEXTO_SECUNDARIO, x, y + 144, false);
-        texto(fonte_display, pin, COR_TEXTO, x, y + 188, false);
-    }
+    texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
+    desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+    texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
+    snprintf(linha, sizeof(linha), "PIN %s", pin);
+    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
 
     // Retorno do que o celular fez (ultimo evento e, embaixo, o acumulado da
-    // sessao); antes da primeira conexao, o motivo do hotspot ou a dica
+    // sessao); antes da primeira conexao, a dica
     char resumo[160];
     resumo_sessao(resumo, sizeof(resumo));
     if (atoi(celulares) > 0 && evento[0]) {
@@ -1665,11 +1617,6 @@ static void desenhar_conectar(void)
         texto_cortado(fonte_body, evento, COR_TEXTO, x + 24 + ESPACO_2, cy, w, false);
         if (resumo[0])
             texto_cortado(fonte_body, resumo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_RESUMO_CY, 640 - 2 * MARGEM, true);
-    }
-    else if (aviso[0] && strcmp(modo, "hotspot") == 0) {
-        char motivo[160];
-        snprintf(motivo, sizeof(motivo), "%s.", aviso);
-        texto_cortado(fonte_body, motivo, COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY, 640 - 2 * MARGEM, true);
     }
     else
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,

@@ -38,10 +38,10 @@ Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.
 
 ## 5. Coloque os jogos
 
-- **Pelo celular**: na biblioteca vazia, aperte **A** (Conectar celular). Na primeira vez o console cria a própria rede: escaneie o primeiro QR code para entrar nela e o segundo para abrir a página. Em **Enviar**, escolha os jogos.
+- **Pelo celular**: na biblioteca vazia, aperte **A** (Conectar celular). O console cria a própria rede: escaneie o primeiro QR code para entrar nela e o segundo para abrir a página. Em **Enviar**, escolha os jogos.
 - **Pelo computador**: copie os arquivos para `Roms/GB`, `Roms/GBC`, `Roms/GBA` e `Roms/PICO` no cartão (`.gb`, `.gbc`, `.gba`, `.p8`, `.p8.png`). Jogos compactados (`.zip`) ainda não são reconhecidos.
 
-Para o Wi-Fi de casa e as capas do SteamGridDB, veja a aba **Ajustes** da página do celular.
+A chave do SteamGridDB (para capas) se salva na aba **Ajustes** da página do celular; as capas o console busca com o Wi-Fi de casa ligado (Ajustes › Wi-Fi, no console).
 
 ## Controles
 
@@ -64,14 +64,14 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 
 1. Instalação: terminou sozinha? Quanto tempo levou?
 2. Biblioteca: abre rápido? Carrossel, troca de sistema e salto de letra fluidos?
-3. Conectar celular na primeira vez: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre?
+3. Conectar celular: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre? Na segunda vez, o celular entra sozinho na rede?
 4. Envio de um jogo de cada sistema pelo celular; ao fechar Conectar, os jogos aparecem.
 5. Jogar GB, GBC, GBA e PICO-8: imagem nítida (pixel perfect), bordas com o fundo desfocado, som, desempenho.
 6. MENU no jogo volta à biblioteca; inserir o cartucho de novo continua de onde parou.
 7. POWER: toque suspende e acorda; segurar desliga salvando.
 8. Brilho (MENU + ↑/↓), volume e screenshot.
-9. Wi-Fi de casa: salve pela página, feche e abra Conectar de novo: ele entra na sua rede?
-10. Capas do SteamGridDB (com a sua chave, no Wi-Fi de casa).
+9. Com o Wi-Fi de casa ligado, abra e feche Conectar celular: o Wi-Fi de casa volta sozinho?
+10. Capas do SteamGridDB (chave salva pela página, busca pelo console no Wi-Fi de casa).
 11. Bateria: quanto tempo dura jogando? E parada na biblioteca?
 
 Se algo der errado, os registros ficam em `.tmp_update/logs/` no cartão: copie a pasta junto com o relato.

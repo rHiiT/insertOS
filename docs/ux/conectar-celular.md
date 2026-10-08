@@ -2,7 +2,9 @@
 
 > Etapa 2 do plano de capas (local → conectar → SteamGridDB). Decidido em 2026-10-07.
 
-O console não tem teclado bom para digitar senha de Wi-Fi nem chave de API. Quem digita é o celular: a tela "Conectar celular" mostra um QR code, o celular abre uma página servida pelo próprio console e dali gerencia a biblioteca.
+O console não tem teclado bom para digitar chave de API nem para escolher arquivos. Quem faz isso é o celular: a tela "Conectar celular" cria a rede do próprio console, mostra dois QR codes e o celular abre uma página servida pelo console, de onde gerencia a biblioteca.
+
+**Conectar celular é sempre a rede do console (hotspot); internet é outra coisa.** O Wi-Fi de casa (para o console buscar capas, por exemplo) fica em Ajustes › Wi-Fi, no próprio console. Decidido em 2026-10-07 depois do teste no aparelho: misturar as duas coisas confundia, e a rede própria funciona igual em qualquer lugar, sem depender do roteador.
 
 ## Onde fica
 
@@ -13,11 +15,11 @@ O console não tem teclado bom para digitar senha de Wi-Fi nem chave de API. Que
 
 | Situação | O console faz | A tela mostra |
 |---|---|---|
-| Primeira vez (nenhuma rede salva) | Cria a própria rede (hotspot) `OrangeOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão | Dois QR codes: **1. Entre na rede** (QR de Wi-Fi, a câmera do celular conecta sozinha) e **2. Abra a página**, mais nome, senha, endereço e PIN em texto |
-| Com a rede de casa salva | Entra na rede de casa (até 20 s) | Enquanto procura: "Procurando <rede>..." e "Esperando até N s. Se não responder, o console cria a própria rede." (contagem regressiva). Pronta: um QR code (página + PIN), nome da rede, endereço e o PIN em destaque |
-| Rede de casa fora de alcance | Desiste após 20 s e cria a própria rede | "<rede> não respondeu: criando a rede do console..." e, pronta, como na primeira vez, com "<rede> não respondeu." no lugar da dica |
+| Abrir | Cria a própria rede (hotspot) `OrangeOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão (o celular lembra da rede nas próximas vezes). Se o Wi-Fi de casa estava ligado, ele cai enquanto a tela está aberta: o chip faz uma coisa ou outra | "Criando a rede do console..." e **B Cancelar** |
+| Rede pronta | Sobe o servidor da página | Dois QR codes: **1. Entre na rede** (QR de Wi-Fi, a câmera do celular conecta sozinha) e **2. Abra a página**, mais nome, senha, endereço e PIN em texto; embaixo, "Aponte a câmera do celular para o código." |
+| O hotspot não sobe | Desfaz o que ligou e devolve o Wi-Fi como estava | "Não deu para criar a rede do console." e "Feche e tente de novo.", com **B Voltar** |
 | Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") e, embaixo, o acumulado da sessão sem zeros ("2 jogos recebidos · 1 capa"; se não couber numa linha, a forma curta "2 jogos · 3 capas · 2 saves · 1 apagado") |
-| B | Desliga o servidor e devolve o Wi-Fi ao estado anterior; se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |
+| B | Desliga o servidor e o hotspot e devolve o Wi-Fi ao estado anterior (desligado, ou reconectado ao Wi-Fi de casa se estava ligado); se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |
 | B com um envio em andamento | Nada, até confirmar: fechar derruba o servidor e o arquivo se perde | Confirmação sozinha na tela: "Um envio está em andamento: <nome>. Fechar mesmo?", **A Fechar** (cor de perigo) ou **B Continuar**. Se o envio terminar com ela aberta, ela some |
 
 O nome `OrangeOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se confundem. A senha evita caracteres ambíguos (l, 1, 0, o) para quem precisar digitar.
@@ -35,13 +37,13 @@ O nome `OrangeOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 |---|---|
 | **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar os saves também") e **Fechar** no fim (devolve o foco ao nome do jogo) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
-| **Ajustes** | Wi-Fi de casa (nome e senha, com **Mostrar**/**Ocultar** a senha) e chave da API do SteamGridDB (mostra só o final da chave salva) |
+| **Ajustes** | Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Opções do jogo › Capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
 - **Mudanças só no fechar.** Depois da primeira mudança na biblioteca (jogo enviado, capa trocada, enviada ou removida, save enviado ou restaurado, jogo apagado), fica fixo abaixo das abas: "As mudanças aparecem no console ao fechar Conectar celular." O launcher só relê a biblioteca ao fechar a tela.
 - **Aviso no pé da tela** (`aria-live`): sucesso some em 3 s, com contorno verde; erro fica até ser tocado (no "×" ou em qualquer ponto do aviso), em fundo vermelho e com `role="alert"`.
-- **Sessão encerrada.** Se um pedido volta 401 ou não tem resposta depois de já ter entrado (a tela do console fechou), a página volta ao PIN explicando: "A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código." Na primeira entrada a mensagem não aparece. Envios e capas automáticas em andamento param.
+- **Sessão encerrada.** Se um pedido volta 401 ou não tem resposta depois de já ter entrado (a tela do console fechou), a página volta ao PIN explicando: "A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código." Na primeira entrada a mensagem não aparece. Envios em andamento param.
 
 Mesma linguagem visual do launcher: zinc, Departure Mono (servida pelo console), cantos cortados, escuro por padrão e claro conforme o celular.
 
@@ -59,17 +61,13 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/orangeLaunch
 - **Cópia anterior.** Ao enviar um save, o save atual vira `<nome>.srm.bak` (e o estado automático, `<nome>.state.auto.bak`). A página mostra "Save anterior" com **Restaurar**, que devolve os dois.
 - Envios chegam como `.<nome>.parcial` e só ganham o nome final inteiros: o launcher ignora ocultos, então um envio interrompido nunca vira cartucho quebrado. Sobras são limpas na próxima abertura.
 
-## Capas do SteamGridDB (etapa 3)
+## Capas do SteamGridDB
 
-No painel do jogo, **Buscar no SteamGridDB** (só aparece com a chave salva) busca pelo nome do jogo, lista os jogos encontrados (nome e ano) e mostra as capas; um toque aplica.
+A página só guarda a chave; a busca de capas saiu dela. Na rede do console não há internet, então quem busca é o próprio console, com o Wi-Fi de casa ligado, em Opções do jogo (Y) › Capa.
 
-- O console faz os pedidos à API com a chave da pessoa; o celular nunca vê a chave e a API não aceita pedidos do navegador (CORS).
-- Grades no formato do label: **512×512 / 1024×1024** no GB, GBC e PICO-8; **460×215 / 920×430** no GBA (quase 2:1, como o label do cartucho). Só estáticas, PNG ou JPEG, sem conteúdo adulto.
-- A imagem escolhida vem pelo console (`/api/sgdb/imagem`, só do CDN `cdn2.steamgriddb.com`), para o navegador poder reduzi-la no `canvas` e mandá-la pelo mesmo caminho de "Enviar imagem": PNG de até 384 px na pasta `Imgs`, capa "Do cartão".
-- HTTPS pelo `curl` do Onion com `--cacert` (certificados da Mozilla no cartão, `.tmp_update/etc/ssl/cacert.pem`); o Onion usa `curl -k`, sem verificar o certificado, o que exporia a chave. A chave vai ao curl pela entrada padrão (`-K -`), não pela linha de comando, visível no `ps`.
-- **Só funciona com o console no Wi-Fi de casa**: na rede própria não há internet, e a página diz isso.
-- Erros em português: sem chave, chave recusada (401/403), sem internet, jogo sem capas no formato.
-- **Capas automáticas.** Ao salvar a chave (e no botão "Buscar capas para todos os jogos" dos Ajustes), a página busca capa para cada jogo sem capa: primeiro resultado da busca pelo nome ("Legend of Zelda, The - X" vira "The Legend of Zelda: X") e a capa mais votada. Pula PICO-8 (cartuchos têm o próprio label, e "celeste" traria o jogo de PC), jogos com imagem e jogos com capa escolhida à mão; pode rodar de novo. Mostra o progresso e, no fim, os jogos sem capa encontrada. **Parar** interrompe entre um jogo e outro (o jogo em andamento termina) e mostra o resumo: quantos jogos foram vistos, quantas capas aplicadas e quais ficaram sem capa; o botão dos Ajustes continua de onde parou, porque os jogos que ganharam capa são pulados. Para sozinho no primeiro erro de internet ou de chave. O primeiro resultado pode ser o jogo errado: troca-se no painel do jogo.
+- `GET /api/sgdb` responde `{"final":"<últimos 4 caracteres>"}` (vazio sem chave); a chave nunca volta inteira.
+- `POST /api/sgdb` com `chave=<texto>` grava (só letras, números, `-` e `_`; arquivo com permissão 600); com `chave=` vazia, remove. O campo da página é obrigatório: remover só pelo botão **Remover**.
+- Saíram (2026-10-07): a busca no painel do jogo, as capas automáticas com **Parar** e as rotas `/api/sgdb/buscar`, `/api/sgdb/grades`, `/api/sgdb/imagem`, que chamavam o `curl`. O pacote de certificados `.tmp_update/etc/ssl/cacert.pem` continua no cartão para a busca pelo console.
 
 ## Prévia e imagem da capa
 
@@ -79,16 +77,17 @@ No painel do jogo, **Buscar no SteamGridDB** (só aparece com a chave salva) bus
 ## Arquitetura
 
 ```
-launcher ──fork──> orange_conectar.sh ──> rede (wpa_supplicant | hostapd + dnsmasq)
+launcher ──fork──> orange_conectar.sh ──> rede do console (hostapd + dnsmasq em wlan1)
    │                     └──> orangeServidor (CivetWeb, porta 80)
    │                               │
-   └── lê a cada 250 ms ── /tmp/orange_conectar   (etapa, modo, fase, rede, espera, aviso, senha, url)
+   └── lê a cada 250 ms ── /tmp/orange_conectar   (etapa, rede, senha, url, erro)
                            /tmp/orange_servidor   (pin, celulares, seq, evento, enviando,
                                                    jogos, capas, saves, apagados)
 ```
 
-- `fase=casa` (com `rede=<ssid salvo>` e `espera=20`) enquanto o script procura a rede de casa; `fase=hotspot` ao criar a própria rede, com `aviso=<ssid> não respondeu` quando caiu para ela. O SSID salvo sai do `wpa_supplicant.conf` (em hex, como o servidor grava, ou entre aspas).
-- No simulador, `ORANGE_MODO=queda` (com `ORANGE_ESPERA`, padrão 20 s) simula a rede de casa sem responder e a queda para o hotspot.
+- `etapa=rede` enquanto o hotspot sobe, `etapa=pronto` com `rede`, `senha` e `url`, `etapa=erro` com `erro`. No erro o script continua vivo até o SIGTERM, para a tela mostrar o motivo.
+- Wi-Fi de casa: o script anota se o cliente (`wpa_supplicant` com IP em `wlan0`) estava ligado ao abrir. Ao subir o hotspot ele o derruba; ao fechar (ou se o hotspot falhar), reconecta com o `/appconfigs/wpa_supplicant.conf`. Se estava desligado, desliga o rádio.
+- No simulador, `ORANGE_FALHA=1` simula o hotspot sem subir (tela de erro).
 
 Status do servidor (`/tmp/orange_servidor`, `chave=valor` por linha, gravado num temporário e renomeado):
 
@@ -100,23 +99,24 @@ Status do servidor (`/tmp/orange_servidor`, `chave=valor` por linha, gravado num
 | `evento` | o que o celular fez por último ("Recebido: Tetris (World).gb") |
 | `enviando` | nome do arquivo chegando agora (jogo, imagem ou save); vazio sem envio. Entra quando o arquivo começa e sai quando o pedido termina, completo, recusado ou com a conexão caída. Com envios simultâneos, o que começou por último; quando ele termina, volta ao que ainda está chegando. O launcher usa para pedir confirmação antes de fechar a tela |
 | `jogos` | jogos recebidos na sessão |
-| `capas` | capas trocadas, enviadas (inclui SteamGridDB) ou imagens removidas |
+| `capas` | capas trocadas, enviadas ou imagens removidas |
 | `saves` | saves enviados ou restaurados (recusados não contam) |
 | `apagados` | jogos apagados |
 
-- `static/build/.tmp_update/script/network/orange_conectar.sh`: liga a rede, sobe o servidor e espera o SIGTERM do launcher. Ao sair, desliga o servidor e devolve o Wi-Fi como estava (desligado, ou de volta à rede de antes se já estava ligado).
+- `static/build/.tmp_update/script/network/orange_conectar.sh`: cria a rede do console, sobe o servidor e espera o SIGTERM do launcher. Ao sair, desliga o servidor e o hotspot e devolve o Wi-Fi como estava (desligado, ou de volta à rede de casa se já estava ligado).
 - `src/orangeServidor/`: o servidor (C, CivetWeb sem SSL/CGI/Lua) e a página (`res/conectar/index.html`, HTML único sem dependências externas).
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
-- A rede de casa vai para `/appconfigs/wpa_supplicant.conf` (uma rede só, SSID em hex, permissão 600). A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/orange_hotspot`.
+- A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/orange_hotspot`. A página não grava mais o Wi-Fi de casa (`/api/wifi` saiu); ele é configurado em Ajustes › Wi-Fi, no console.
 
 ## Fora do escopo desta etapa
 
 - Enviar save de PICO-8 (o fake-08 grava dados do cartucho de outro jeito; baixar funciona).
-- Trocar para a rede de casa sem fechar a tela: a rede salva vale a partir da próxima abertura.
+- Internet na rede do console (o hotspot não repassa a conexão de casa).
 
 ## Verificado e não verificado
 
+- 2026-10-07 (só hotspot): telas de espera, pronta e erro nos dois temas pelo simulador; launcher e servidor sob AddressSanitizer; rotas removidas respondendo 404 e a chave (salvar, trocar, remover, recusar inválida) por curl e pela página no Chrome headless.
 - Verificado no PC (simulador): telas do console nos dois modos, QR codes decodificados (OpenCV), página no Chrome em tela de celular nos dois temas, envio de jogo e de imagem pela página, API com entradas hostis (travessia de caminho, nomes ocultos, campos longos, multipart truncado) sob AddressSanitizer, fluxo ponta a ponta (envio pelo celular → biblioteca relida ao fechar).
-- Página (revisão de UX de 2026-10, W1 a W9) no Chrome headless em 390×844, temas escuro e claro: busca, Fechar, aviso de mudanças, erro que fica e sucesso que some, envio com total e Cancelar (sem `.parcial` no cartão), Parar das capas automáticas contra um SteamGridDB falso, sessão encerrada por 401 e por servidor parado. Status `enviando` e contadores com curl (envio completo, simultâneo e interrompido) sob AddressSanitizer.
-- **Não verificado no aparelho**: subida do hostapd/wpa_supplicant pelo script, tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.
+- Página (revisão de UX de 2026-10, W1 a W9) no Chrome headless em 390×844, temas escuro e claro: busca, Fechar, aviso de mudanças, erro que fica e sucesso que some, envio com total e Cancelar (sem `.parcial` no cartão), sessão encerrada por 401 e por servidor parado. Status `enviando` e contadores com curl (envio completo, simultâneo e interrompido) sob AddressSanitizer.
+- **Não verificado no aparelho**: subida do hostapd pelo script, volta do Wi-Fi de casa ao fechar (derrubar `wlan0` para o hotspot e reconectar), tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.

@@ -41,12 +41,12 @@ Outro controle: rode com `ORANGE_CONTROLE_DEBUG=1` para ver o número de cada bo
 | `ORANGE_CONTROLE` | `1` | Lê o primeiro controle conectado |
 | `ORANGE_SAVES` | `~/.local/share/orangeos-simulador/saves` | Pasta de saves/estados que "Apagar jogo e saves" limpa (no aparelho, `/mnt/SDCARD/Saves/CurrentProfile`) |
 | `ORANGE_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `ORANGE_BATERIA=7` |
-| `ORANGE_MODO` | `casa` | Conectar celular: `casa` simula a rede de casa (um QR code); `hotspot`, a primeira vez, com a rede do console (dois QR codes) |
+| `ORANGE_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
 | `ORANGE_PORTA` | `8080` | Porta do servidor da página do celular |
 
 ## Conectar celular
 
-No simulador, a tela não mexe no Wi-Fi do PC: o `tools/simulador/conectar.sh` sobe o servidor de verdade com o IP do PC na rede local. Com o celular na mesma rede, aponte a câmera para o QR code da página e use a página como no aparelho; jogos, capas e saves enviados vão para a pasta de ROMs e para `~/.local/share/orangeos-simulador/`. A rede de casa e a chave do SteamGridDB salvas pela página ficam na mesma pasta. Se o celular não abrir a página, confira se o firewall do PC libera a porta 8080.
+No simulador, a tela não mexe no Wi-Fi do PC: o `tools/simulador/conectar.sh` sobe o servidor de verdade com o IP do PC na rede local. A tela mostra os dois QR codes como no aparelho, mas a rede do primeiro (`OrangeOS-1A2B`) é fictícia: com o celular na mesma rede do PC, pule o passo 1 e aponte a câmera para o QR code da página. Jogos, capas e saves enviados vão para a pasta de ROMs e para `~/.local/share/orangeos-simulador/`; a chave do SteamGridDB salva pela página fica na mesma pasta. Se o celular não abrir a página, confira se o firewall do PC libera a porta 8080.
 
 ## Limites
 
