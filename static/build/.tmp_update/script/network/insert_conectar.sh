@@ -23,6 +23,9 @@ hotspot_ip=192.168.100.100
 
 export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib"
 export PATH="$sysdir/bin:$PATH"
+# hostapd, dnsmasq e wpa_supplicant nao podem herdar o libpadsp.so (ver
+# libpadspblocker em update_networking.sh)
+unset LD_PRELOAD
 
 status=$1
 status_servidor=$2
@@ -30,7 +33,7 @@ estado=$3
 recentes=$4
 
 logfile=insert_conectar
-. $sysdir/script/log.sh
+. $sysdir/script/network/log_rede.sh
 # Registro de uso (docs/registro.md): hotspot no ar (quanto levou) e tela fechada
 if [ -f $sysdir/script/registro.sh ]; then
     . $sysdir/script/registro.sh
@@ -93,9 +96,10 @@ trap encerrar TERM INT
 
 ligar_radio() {
     if ! ifconfig wlan0 > /dev/null 2>&1; then
-        /customer/app/axp_test wifion > /dev/null
+        roda /customer/app/axp_test wifion
         sleep 2
     fi
+    retrato_rede
 }
 
 # Nome e senha do hotspot ficam no cartao: o celular lembra da rede na
@@ -125,15 +129,16 @@ ligar_hotspot() {
     pkill -9 udhcpc
     pkill -9 hostapd
     pkill -9 dnsmasq
-    ifconfig wlan0 down 2> /dev/null
-    ifconfig wlan1 up 2> /dev/null
+    roda ifconfig wlan0 down
+    roda ifconfig wlan1 up
     sleep 1
-    ifconfig wlan1 $hotspot_ip netmask 255.255.255.0
-    dnsmasq --conf-file=$config/dnsmasq.conf -u root &
-    hostapd -i wlan1 /tmp/insert_hostapd.conf > /dev/null 2>&1 &
+    roda ifconfig wlan1 $hotspot_ip netmask 255.255.255.0
+    dnsmasq --conf-file=$config/dnsmasq.conf -u root >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
+    hostapd -i wlan1 /tmp/insert_hostapd.conf > $sysdir/logs/insert_hostapd.log 2>&1 &
     sleep 1
     if ! pgrep hostapd > /dev/null; then
-        log "Conectar: hostapd nao subiu"
+        log "Conectar: hostapd nao subiu (saida em logs/insert_hostapd.log)"
+        retrato_rede
         return 1
     fi
     ip=$hotspot_ip

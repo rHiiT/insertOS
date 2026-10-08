@@ -28,7 +28,10 @@
 sysdir=/mnt/SDCARD/.tmp_update
 miyoodir=/mnt/SDCARD/miyoo
 wpa_conf=/appconfigs/wpa_supplicant.conf
-wpa_cli="/customer/app/wpa_cli -p /var/run/wpa_supplicant -i wlan0"
+# wpa_cli do cartao (vem no pacote, junto do wpa_supplicant) ou o do firmware
+wpa_cli_bin=/mnt/SDCARD/miyoo/app/wpa_cli
+[ -x $wpa_cli_bin ] || wpa_cli_bin=/customer/app/wpa_cli
+wpa_cli="$wpa_cli_bin -p /var/run/wpa_supplicant -i wlan0"
 status=/tmp/insert_wifi
 redes=/tmp/insert_wifi_redes
 espera_conexao=20 # s ate desistir de associar a rede
@@ -42,7 +45,7 @@ export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib"
 export PATH="$sysdir/bin:$PATH"
 
 logfile=insert_wifi
-. $sysdir/script/log.sh
+. $sysdir/script/network/log_rede.sh
 # Registro de uso (docs/registro.md): ligar, desligar, conectar e esquecer
 if [ -f $sysdir/script/registro.sh ]; then
     . $sysdir/script/registro.sh
@@ -141,19 +144,20 @@ garantir_conf() {
 ligar_radio() {
     garantir_conf
     if ! ifconfig wlan0 > /dev/null 2>&1; then
-        /customer/app/axp_test wifion > /dev/null
+        roda /customer/app/axp_test wifion
         sleep 2
     fi
-    ifconfig wlan0 up
+    roda ifconfig wlan0 up
     # Subiu com um conf sem ctrl_interface (antigo): sem ele o wpa_cli nao fala
     if pgrep wpa_supplicant > /dev/null && ! $wpa_cli status > /dev/null 2>&1; then
         pkill -9 wpa_supplicant
         sleep 1
     fi
     if ! pgrep wpa_supplicant > /dev/null; then
-        $miyoodir/app/wpa_supplicant -B -D nl80211 -iwlan0 -c $wpa_conf
+        roda $miyoodir/app/wpa_supplicant -B -D nl80211 -iwlan0 -c $wpa_conf
         sleep 1
     fi
+    retrato_rede
     pgrep udhcpc > /dev/null || udhcpc -i wlan0 -s /etc/init.d/udhcpc.script > /dev/null 2>&1 &
     iw dev wlan0 set power_save off 2> /dev/null
     radio_ligado
@@ -236,9 +240,10 @@ gravar_rede() {
 escanear() {
     busca=1
     escrever
-    $wpa_cli scan > /dev/null 2>&1
+    roda $wpa_cli scan
     # A busca leva de 2 a 4 s; os resultados vao chegando
     sleep 3
+    log "scan_results: $($wpa_cli scan_results 2>&1 | wc -l) linhas"
     salvas=$(salvas_hex | tr '\n' ' ')
     $wpa_cli scan_results 2> /dev/null | LC_ALL=C awk -F '\t' -v salvas=" $salvas" "$AWK_HEX"'
         # bssid / frequencia / sinal / flags / ssid. Sem nome (oculta) e WEP ficam de fora.
@@ -260,7 +265,7 @@ escanear() {
 }
 
 ligar() {
-    log "Wi-Fi: ligando"
+    log "Wi-Fi: ligando (wpa_cli: $wpa_cli_bin)"
     gravar_ajuste 1
     ligado=1
     etapa=ligando
