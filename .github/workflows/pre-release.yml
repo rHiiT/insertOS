@@ -10,6 +10,10 @@ on:
   #     - '**/README.md'
   workflow_dispatch:
 
+# Criar o release e anexar o zip: o token padrao deste repositorio so le.
+permissions:
+  contents: write
+
 jobs:
   pre-release:
     name: Pre-release
