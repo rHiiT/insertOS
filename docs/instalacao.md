@@ -1,13 +1,13 @@
 # Instalar o insertOS no Miyoo Mini Plus
 
-> Versão de teste: **0.1.0-alpha.4**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem uma versão anterior? Veja "Atualizar" (o nome muda para insertOS e a rede do console para `insertOS-XXXX`, com a mesma senha).
+> Versão de teste: **0.1.0-alpha.5**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem uma versão anterior? Veja "Atualizar" (o nome muda para insertOS e a rede do console para `insertOS-XXXX`, com a mesma senha).
 
 ## Você vai precisar
 
 - Miyoo Mini Plus com bateria carregada.
 - Um cartão microSD de **8 GB ou mais** (de marca; cartões genéricos que vêm com o console costumam falhar). O zip ocupa ~430 MB; o resto fica para os jogos.
 - Um computador com leitor de cartão.
-- O arquivo **`insertOS-v0.1.0-alpha.4.zip`**, na página do release no GitHub (Assets).
+- O arquivo **`insertOS-v0.1.0-alpha.5.zip`**, na página do release no GitHub (Assets).
 
 ## 1. Guarde o que já está no cartão
 
@@ -23,7 +23,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 
 ## 3. Copie o insertOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.4`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.5`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
