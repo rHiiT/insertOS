@@ -31,6 +31,14 @@ recentes=$4
 
 logfile=insert_conectar
 . $sysdir/script/log.sh
+# Registro de uso (docs/registro.md): hotspot no ar (quanto levou) e tela fechada
+if [ -f $sysdir/script/registro.sh ]; then
+    . $sysdir/script/registro.sh
+else
+    registro() { :; }
+    registro_ms() { echo 0; }
+fi
+t_inicio=$(registro_ms)
 
 escrever() {
     printf '%s\n' "$@" > "$status.tmp"
@@ -75,6 +83,7 @@ desfazer_rede() {
 encerrar() {
     trap - TERM INT
     log "Conectar: encerrando"
+    registro conectar conectar_fechado "ms=$(($(registro_ms) - t_inicio))"
     [ -n "$servidor" ] && kill "$servidor" 2> /dev/null && wait "$servidor"
     desfazer_rede
     rm -f "$status" "$status.tmp"
@@ -135,9 +144,11 @@ if ! ligar_hotspot; then
     # A tela mostra o erro ate o launcher fechar (SIGTERM roda encerrar)
     desfazer_rede
     escrever etapa=erro "erro=Não deu para criar a rede do console."
+    registro conectar hotspot_no_ar resultado=erro motivo=hostapd "ms=$(($(registro_ms) - t_inicio))"
     while :; do sleep 1; done
 fi
 log "Conectar: hotspot em $ip ($rede)"
+registro conectar hotspot_no_ar resultado=ok "wifi_de_casa=$wifi_estava_ligado" "ms=$(($(registro_ms) - t_inicio))"
 
 # A pagina tambem guarda redes Wi-Fi (o mesmo conf do insert_wifi.sh), mostra
 # as capturas de tela (MENU + R1), baixa os registros num zip e acerta o
@@ -157,4 +168,5 @@ escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip"
 wait $servidor
 servidor=""
 escrever etapa=erro "erro=O servidor parou."
+registro conectar servidor_caiu resultado=falha
 while :; do sleep 1; done

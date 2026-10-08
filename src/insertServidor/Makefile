@@ -3,7 +3,7 @@
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
-CFLAGS += -Wall -Wextra -I../insertLauncher -I$(CIVETWEB)
+CFLAGS += -Wall -Wextra -I../insertLauncher -I../common -I$(CIVETWEB)
 # CivetWeb so com HTTP: sem SSL, CGI, Lua, Duktape, zlib e HTTP/2
 CIVETWEB = ../../third-party/civetweb
 CIVETWEB_FLAGS = -DNO_SSL -DNO_CGI -DNO_CACHING -w
@@ -21,9 +21,13 @@ $(OBJ_DIR)/civetweb.o: $(CIVETWEB)/civetweb.c $(CIVETWEB)/civetweb.h
 	@mkdir -p $(OBJ_DIR)
 	$(CC) -O2 $(CIVETWEB_FLAGS) -I$(CIVETWEB) -c -o $@ $<
 
-$(BUILD_DIR)/$(TARGET): insertServidor.c ../insertLauncher/biblioteca.c ../insertLauncher/biblioteca.h $(OBJ_DIR)/civetweb.o
+# Fontes do servidor (insertServidor.c e o registro_servidor.c) e as comuns:
+# regras da biblioteca (do launcher) e registro de uso (docs/registro.md)
+FONTES = $(wildcard *.c) ../insertLauncher/biblioteca.c ../common/registro/registro.c
+
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h ../common/registro/registro.h $(OBJ_DIR)/civetweb.o
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ insertServidor.c ../insertLauncher/biblioteca.c $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
 
 # Roda no PC na porta 8080, com estado e saves em /tmp. O relogio do PC
 # nunca muda: INSERT_RELOGIO_ARQ so anota o que o console faria.

@@ -4,7 +4,8 @@ include ../common/config.mk
 
 CFILES := $(CFILES) \
 	../common/utils/udp.c \
-	../common/utils/retroarch_cmd.c
+	../common/utils/retroarch_cmd.c \
+	../common/registro/registro.c
 
 TARGET = keymon
 CFLAGS := $(CFLAGS) -Os -ffunction-sections -fdata-sections

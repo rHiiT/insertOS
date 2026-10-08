@@ -43,6 +43,13 @@ export PATH="$sysdir/bin:$PATH"
 
 logfile=insert_wifi
 . $sysdir/script/log.sh
+# Registro de uso (docs/registro.md): ligar, desligar, conectar e esquecer
+if [ -f $sysdir/script/registro.sh ]; then
+    . $sysdir/script/registro.sh
+else
+    registro() { :; }
+    registro_ms() { echo 0; }
+fi
 
 ligado=0
 etapa=desligado
@@ -400,9 +407,17 @@ esquecer() {
 
 comando=$1
 [ $# -gt 0 ] && shift
+t0=$(registro_ms)
 case "$comando" in
-ligar) ligar ;;
-desligar) desligar ;;
+ligar)
+    ligar
+    [ "$etapa" = erro ] && reg=erro || reg=ok
+    registro wifi ligar "resultado=$reg" "etapa=$etapa" "ms=$(($(registro_ms) - t0))"
+    ;;
+desligar)
+    desligar
+    registro wifi desligar "ms=$(($(registro_ms) - t0))"
+    ;;
 escanear)
     ler_estado
     if [ "$etapa" != desligado ]; then
@@ -417,8 +432,20 @@ estado)
     ler_estado
     escrever
     ;;
-conectar) [ -n "$1" ] && conectar "$@" ;;
-esquecer) [ -n "$1" ] && esquecer "$1" ;;
+conectar)
+    if [ -n "$1" ]; then
+        resultado=erro # o radio nao ligou: conectar() sai antes de tentar
+        conectar "$@"
+        # ok, senha_errada, sem_resposta ou erro; a senha nunca vai para o registro
+        registro wifi conectar "rede=$1" "resultado=$resultado" "nova=${nova:-0}" "ms=$(($(registro_ms) - t0))"
+    fi
+    ;;
+esquecer)
+    if [ -n "$1" ]; then
+        esquecer "$1"
+        registro wifi esquecer "rede=$1"
+    fi
+    ;;
 *)
     echo "uso: $0 ligar|desligar|escanear|estado|conectar <ssid> [senha]|esquecer <ssid>" >&2
     exit 2
