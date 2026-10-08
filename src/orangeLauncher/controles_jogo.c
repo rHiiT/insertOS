@@ -5,11 +5,9 @@
 // - o RetroArch do Onion (sdl_miyoomini_joypad.c) entrega cada botao do Miyoo
 //   como o botao de mesmo nome do controle libretro, e o retroarch.cfg nao
 //   troca nenhum (input_player1_*_btn = indice do proprio botao);
-// - o remap do Gambatte (remaps/Gambatte/Gambatte.rmp) tira o L1/R1 e manda o
-//   L2/R2 para o L/R do core, que troca a paleta interna do Game Boy (so nos
-//   jogos de GB; nos de GBC a colorizacao fica desligada);
-// - Gambatte e gpSP tem turbo no X (A) e no Y (B); o gpSP acelera com o R2
-//   segurado (o R2 do Gambatte foi para a paleta);
+// - os remaps (remaps/{Gambatte,gpSP}/*.rmp) desligam o que o console original
+//   nao tem: turbo no X/Y, paleta no L2/R2 do Gambatte, acelerar no R2 do gpSP
+//   e o L1/R1 no Game Boy;
 // - o fake-08 le B como O e A como X, e START abre a pausa do PICO-8.
 //
 // A tela fica parada ate o A, o B ou o fim da contagem. O jogo so abre
@@ -29,15 +27,6 @@ static const atalho_t BOTOES_GB[] = {
     {"START", "→ Start"},
     {"SELECT", "→ Select"},
 };
-static const atalho_t EXTRAS_GB[] = {
-    {NULL, "Extras"},
-    {"(X)", "Turbo A"},
-    {"(Y)", "Turbo B"},
-    {"L2 R2", "Troca a paleta"},
-    {NULL, "No jogo"},
-    {"MENU", "Salva e volta"},
-};
-
 static const atalho_t BOTOES_GBC[] = {
     {NULL, "Miyoo → GBC"},
     {"←↑↓→", "→ Direcional"},
@@ -46,14 +35,6 @@ static const atalho_t BOTOES_GBC[] = {
     {"START", "→ Start"},
     {"SELECT", "→ Select"},
 };
-static const atalho_t EXTRAS_GBC[] = {
-    {NULL, "Extras"},
-    {"(X)", "Turbo A"},
-    {"(Y)", "Turbo B"},
-    {NULL, "No jogo"},
-    {"MENU", "Salva e volta"},
-};
-
 static const atalho_t BOTOES_GBA[] = {
     {NULL, "Miyoo → GBA"},
     {"←↑↓→", "→ Direcional"},
@@ -64,15 +45,6 @@ static const atalho_t BOTOES_GBA[] = {
     {"START", "→ Start"},
     {"SELECT", "→ Select"},
 };
-static const atalho_t EXTRAS_GBA[] = {
-    {NULL, "Extras"},
-    {"(X)", "Turbo A"},
-    {"(Y)", "Turbo B"},
-    {"R2", "Segure: acelera"},
-    {NULL, "No jogo"},
-    {"MENU", "Salva e volta"},
-};
-
 static const atalho_t BOTOES_PICO8[] = {
     {NULL, "Miyoo → PICO-8"},
     {"←↑↓→", "→ Direcional"},
@@ -80,22 +52,23 @@ static const atalho_t BOTOES_PICO8[] = {
     {"(A)", "→ X"},
     {"START", "→ Pausa"},
 };
-static const atalho_t EXTRAS_PICO8[] = {
+// Igual em todos os sistemas: o resto dos botoes nao faz nada no jogo
+static const atalho_t NO_JOGO[] = {
     {NULL, "No jogo"},
     {"MENU", "Salva e volta"},
 };
 
 typedef struct {
     const char *nome; // por extenso, no topo
-    const atalho_t *botoes, *extras;
-    int n_botoes, n_extras;
+    const atalho_t *botoes;
+    int n_botoes;
 } mapa_t;
 
 static const mapa_t MAPAS[NUM_SISTEMAS] = {
-    [SIS_GB] = {"Game Boy", BOTOES_GB, EXTRAS_GB, N(BOTOES_GB), N(EXTRAS_GB)},
-    [SIS_GBC] = {"Game Boy Color", BOTOES_GBC, EXTRAS_GBC, N(BOTOES_GBC), N(EXTRAS_GBC)},
-    [SIS_GBA] = {"Game Boy Advance", BOTOES_GBA, EXTRAS_GBA, N(BOTOES_GBA), N(EXTRAS_GBA)},
-    [SIS_PICO8] = {"PICO-8", BOTOES_PICO8, EXTRAS_PICO8, N(BOTOES_PICO8), N(EXTRAS_PICO8)},
+    [SIS_GB] = {"Game Boy", BOTOES_GB, N(BOTOES_GB)},
+    [SIS_GBC] = {"Game Boy Color", BOTOES_GBC, N(BOTOES_GBC)},
+    [SIS_GBA] = {"Game Boy Advance", BOTOES_GBA, N(BOTOES_GBA)},
+    [SIS_PICO8] = {"PICO-8", BOTOES_PICO8, N(BOTOES_PICO8)},
 };
 
 static bool aberto = false, contando = false;
@@ -107,7 +80,7 @@ const char *nome_do_sistema(sistema_t s) { return MAPAS[s].nome; }
 void desenhar_mapa_controles(sistema_t s)
 {
     coluna_atalhos(MAPAS[s].botoes, MAPAS[s].n_botoes, CONTROLES_COL1_X);
-    coluna_atalhos(MAPAS[s].extras, MAPAS[s].n_extras, CONTROLES_JOGO_COL2_X);
+    coluna_atalhos(NO_JOGO, N(NO_JOGO), CONTROLES_JOGO_COL2_X);
 }
 
 void controles_jogo_abrir(sistema_t s, bool contar)

@@ -36,17 +36,17 @@ Botão do Miyoo → botão do console original. É o que a tela antes do jogo mo
 | START | Start | Start | Pausa (menu do PICO-8) |
 | SELECT | Select | Select | — |
 | L1 / R1 | — (o remap tira) | L / R | — |
-| X / Y | Turbo A / Turbo B | Turbo A / Turbo B | — |
+| X / Y, L2 / R2 | — (o remap tira) | — (o remap tira) | — |
 | L2 / R2 | Paleta anterior / próxima (só GB) | — / acelera enquanto segura | — |
 | MENU | Salva e volta | Salva e volta | Salva e volta |
 
 De onde vem cada linha:
 
 - **Botão físico → botão libretro**: o RetroArch do Onion (`sdl_miyoomini_joypad.c` em [OnionUI/RetroArch-patch](https://github.com/OnionUI/RetroArch-patch)) entrega cada botão como o de mesmo nome do controle libretro, e o `retroarch.cfg` não troca nenhum (`input_player1_a_btn = "8"`, `b = 0`, `l = 10`, `l2 = 12`...: o índice é o do próprio botão; B0 Y1 SELECT2 START3 ↑4 ↓5 ←6 →7 A8 X9 L10 R11 L2 12 R2 13).
-- **Gambatte**: `remaps/Gambatte/Gambatte.rmp` faz `btn_l = -1`, `btn_r = -1` (L1/R1 não mandam nada), `btn_l2 = 10`, `btn_r2 = 11` (L2/R2 mandam L/R). No core, L/R trocam a paleta interna (`gambatte_gb_colorization = "internal"` no `Gambatte.opt`); só vale em jogo de GB: nos de GBC a colorização fica desligada. X/Y são Turbo A/B (`gambatte_turbo_period = 4`). O R2 do core (acelerar) não é alcançável, porque o R2 físico foi para a paleta.
-- **gpSP**: `remaps/gpSP/gpSP.rmp` não troca botão. X/Y são Turbo A/B (`gpsp_turbo_period = 4`) e o R2 libretro acelera enquanto segurado (o core pede ao RetroArch, `SET_FASTFORWARDING_OVERRIDE`; independe das hotkeys, que estão desligadas).
+- **Gambatte**: `remaps/Gambatte/Gambatte.rmp` faz `btn_l`, `btn_r`, `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`: só ficam os botões do Game Boy. O core usava X/Y para turbo e L/R para trocar a paleta interna.
+- **gpSP**: `remaps/gpSP/gpSP.rmp` faz `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`. O core usava X/Y para turbo e o R2 para acelerar enquanto segurado (`SET_FASTFORWARDING_OVERRIDE`, que independe das hotkeys).
 - **fake-08**: sem remap. O core lê o B libretro como O e o A como X (`libretro.cpp`: `JOYPAD_B` "Button O", `JOYPAD_A` "Button X", `JOYPAD_START` "Button Pause"); os outros botões não fazem nada.
-- **Em aberto (herdado do Onion)**: turbo no X/Y, paleta no L2/R2 do GB e acelerar no R2 do GBA não existem no console original e vão contra o princípio do topo (botões de jogo 100% do jogo). Ficaram como estão porque são escolhas do core e do Onion, não defeitos; a tela mostra como "Extras" para ninguém se surpreender. Para tirar: `btn_x`/`btn_y`/`btn_r2 = "-1"` nos `.rmp` (e `btn_l2`/`btn_r2 = "-1"` no do Gambatte).
+- **Decidido em 2026-10-08**: turbo, troca de paleta e acelerar, herdados do Onion e dos cores, saíram (pedido do usuário: experiência nativa, sem atalhos que encurtam a paciência e o controle). Cartões já instalados recebem a mudança pela migração `00023_remove_turbo_e_acelerar.sh`.
 - Conferido também nas strings dos cores do build (`gpsp_libretro.so` e `gambatte_libretro.so` têm "Turbo A", "Fast Forward"; o Gambatte, "Prev./Next Internal Palette"; o fake-08, "Button O", "Button X", "Button Pause").
 
 ### Ao inserir o cartucho
