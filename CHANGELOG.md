@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
+## [Não lançado]
+
+### Jogo
+- Ao inserir o cartucho, uma tela mostra os botões do Miyoo → os do console original (GB, GBC, GBA, PICO-8); some em 2 s ou com A, B volta. Ajustes › Controles ganhou uma página por sistema.
+- Sem turbo (X/Y), troca de paleta (L2/R2 no GB) e acelerar (R2 no GBA), herdados do Onion: só os botões do console original. Cartões já instalados mudam pela migração.
+- Segurar o MENU sozinho (~0,6 s) mostra todos os atalhos, na biblioteca e no jogo (o jogo pausa); soltar fecha. Com outro botão junto, vale o combo de sempre.
+
 ## [0.1.0-alpha.2] - 2026-10-08
 
 Correções e mudanças a partir do primeiro teste no aparelho.
@@ -20,6 +27,7 @@ Correções e mudanças a partir do primeiro teste no aparelho.
 ### Marca
 - Boot, desligar, bateria fraca, carregamento e instalador com a marca do OrangeOS, em pt-BR; 4 dicas do OrangeOS no instalador no lugar das novidades do Onion; ícone e nome do cartão.
 - Quick Guide do Onion removido (inclusive de cartões já instalados).
+- PDF e vídeo de exemplo do Onion (`Media/`) removidos, inclusive de cartões já instalados.
 
 ## [0.1.0-alpha.1] - 2026-10-07
 

@@ -194,6 +194,12 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 // Tela de atalhos do MENU segurado (atalhos.c)
 #define ATALHOS_SEGURAR 600 // ms com o MENU sozinho ate abrir; o keymon usa o mesmo no jogo
 
+// Mapa dos controles ao inserir o cartucho (controles_jogo.c): mesma tabela,
+// some sozinho depois da contagem ou com A
+#define CONTROLES_JOGO_TEMPO 2000 // ms ate o jogo abrir sozinho
+#define CONTROLES_JOGO_BARRA 160  // largura da barra da contagem, entre as acoes
+#define CONTROLES_JOGO_COL2_X 320 // a coluna da esquerda tem "SELECT → Select", mais larga que a dos atalhos
+
 // Wi-Fi: interruptor na linha de Ajustes (AJUSTES_TOPO), estado, e a lista de redes
 #define WIFI_LEITURA 250    // ms entre leituras do status do script
 #define WIFI_ESTADO 5000    // ms entre releituras do estado real com a tela parada

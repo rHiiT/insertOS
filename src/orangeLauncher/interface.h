@@ -53,6 +53,12 @@ typedef struct {
     SDL_Rect label_foco, label_vizinho;
 } molde_t;
 
+// Linha da tabela de atalhos (Ajustes > Controles e mapa do jogo): as teclas
+// numa string ("(A)" botao redondo, "+" combinacao, o resto tecla com nome).
+typedef struct {
+    const char *teclas, *acao; // teclas NULL: titulo de secao
+} atalho_t;
+
 typedef enum { ANCORA_ESQ,
                ANCORA_CENTRO,
                ANCORA_DIR } ancora_t;
@@ -87,6 +93,8 @@ void desenhar_fundo(void);
 void desenhar_topo(const char *centro, const char *posicao);
 void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32 cheia_esq, const char *botao_dir, const char *rotulo_dir);
 void apresentar(void);
+int teclas_atalho(const char *teclas, int x, int cy, bool desenhar);
+void coluna_atalhos(const atalho_t *at, int n, int x);
 void esvaziar_cache(void);
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n);
 void desenhar_qr(const char *conteudo, int cx, int y, int lado_max);
