@@ -41,6 +41,11 @@ ICONES = {
     "frame": [24],
     "gamepad-2": [24],
     "info": [24],
+    "wifi-off": [24],
+    "wifi-zero": [24],
+    "wifi-low": [24],
+    "wifi-high": [24],
+    "lock": [24],
 }
 
 

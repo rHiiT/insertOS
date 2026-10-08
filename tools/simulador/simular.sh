@@ -51,6 +51,7 @@ while true; do
     rm -f "$CMD"
     ORANGE_ESCALA=${ORANGE_ESCALA:-2} ORANGE_CONTROLE=${ORANGE_CONTROLE:-1} ORANGE_BATERIA=${ORANGE_BATERIA:-76} \
         ORANGE_SAVES="$DADOS/saves" ORANGE_CONECTAR="$RAIZ/tools/simulador/conectar.sh" \
+        ORANGE_WIFI="$RAIZ/tools/simulador/wifi.sh" \
         ORANGE_SERVIDOR="$CACHE/orangeServidor" ORANGE_ROMS="$ROMS" ORANGE_RAIZ="$RAIZ" ORANGE_DADOS="$DADOS" \
         "$CACHE/orangeLauncher" \
         "$ROMS" "$LAUNCHER_SRC/res" "$FONTE" "$CMD" \

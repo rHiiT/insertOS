@@ -1,0 +1,182 @@
+#!/bin/sh
+# Faz o papel do orange_wifi.sh no simulador, sem mexer no Wi-Fi do PC: redes
+# ficticias, com os mesmos arquivos de status e atrasos parecidos com os do
+# aparelho. O launcher chama este script quando ORANGE_WIFI aponta para ele.
+#
+# Senha certa de todas as redes com senha: laranja123
+# "Sinal Fraco" nunca responde (testa o "nao respondeu", depois de
+# ORANGE_WIFI_ESPERA segundos, 8 por padrao; no aparelho sao ate 20).
+#
+# Estado (interruptor, redes salvas, rede conectada) fica em
+# $ORANGE_DADOS/wifi/, como o system.json e o wpa_supplicant.conf no cartao.
+set -u
+
+status=/tmp/orange_wifi
+redes=/tmp/orange_wifi_redes
+dados=${ORANGE_DADOS:-/tmp/orangeos-simulador}/wifi
+espera=${ORANGE_WIFI_ESPERA:-8}
+senha_certa=laranja123
+mkdir -p "$dados"
+
+# nome|seguranca|nivel do sinal (0 a 3). POSIX sh: o launcher roda "sh <script>".
+REDES='Casa|senha|3
+Vizinho 5G|senha|2
+Café da Esquina|aberta|2
+NET_2G_A1B2|senha|1
+Apartamento 302|senha|1
+Biblioteca Pública|aberta|1
+Sinal Fraco|senha|0'
+
+
+hex() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n'; }
+
+ligado=$(cat "$dados/ligado" 2> /dev/null || echo 0)
+conectada=$(cat "$dados/conectada" 2> /dev/null || true) # hex
+touch "$dados/salvas"                                    # "<hex>\t<senha>" por linha
+etapa=desligado
+ssid=""
+ip=""
+busca=0
+falha=""
+alvo=""
+
+escrever() {
+    printf 'ligado=%s\netapa=%s\nssid=%s\nip=%s\nbusca=%s\n' "$ligado" "$etapa" "$ssid" "$ip" "$busca" > "$status.tmp"
+    [ -n "$falha" ] && printf 'falha=%s\nalvo=%s\n' "$falha" "$alvo" >> "$status.tmp"
+    mv -f "$status.tmp" "$status"
+}
+
+ler_estado() {
+    if [ "$ligado" != 1 ]; then
+        etapa=desligado
+        ssid=""
+        ip=""
+    elif [ -n "$conectada" ]; then
+        etapa=conectado
+        ssid=$conectada
+        ip=192.168.0.42
+    else
+        etapa=desconectado
+        ssid=""
+        ip=""
+    fi
+}
+
+salva() { grep -q "^$1	" "$dados/salvas"; }
+
+escanear() {
+    busca=1
+    escrever
+    sleep 2.5
+    : > "$redes.tmp"
+    printf '%s\n' "$REDES" | while IFS='|' read -r nome seg nivel; do
+        h=$(hex "$nome")
+        s=0
+        salva "$h" && s=1
+        printf '%s\t%s\t%s\t%s\n' "$nivel" "$seg" "$s" "$h" >> "$redes.tmp"
+    done
+    sort -n -r -s -k1,1 "$redes.tmp" > "$redes"
+    rm -f "$redes.tmp"
+    busca=0
+}
+
+comando=${1:-}
+[ $# -gt 0 ] && shift
+case "$comando" in
+ligar)
+    ligado=1
+    echo 1 > "$dados/ligado"
+    etapa=ligando
+    escrever
+    sleep 1.5
+    ler_estado
+    escanear
+    # Entra sozinho na primeira rede salva (todas as ficticias estao ao alcance)
+    primeira=$(head -n 1 "$dados/salvas" | cut -f 1)
+    if [ -n "$primeira" ] && [ "$primeira" != "$(hex 'Sinal Fraco')" ]; then
+        etapa=conectando
+        ssid=$primeira
+        escrever
+        sleep 2
+        conectada=$primeira
+        echo "$conectada" > "$dados/conectada"
+    fi
+    ler_estado
+    escrever
+    ;;
+desligar)
+    etapa=desligando
+    escrever
+    sleep 1
+    ligado=0
+    echo 0 > "$dados/ligado"
+    rm -f "$dados/conectada" "$redes"
+    conectada=""
+    ler_estado
+    escrever
+    ;;
+escanear)
+    ler_estado
+    if [ "$ligado" = 1 ]; then
+        escanear
+    else
+        rm -f "$redes"
+    fi
+    escrever
+    ;;
+estado)
+    ler_estado
+    escrever
+    ;;
+conectar)
+    nome=$1
+    h=$(hex "$nome")
+    if [ $# -ge 2 ]; then
+        senha=$2
+    else
+        senha=$(grep "^$h	" "$dados/salvas" | cut -f 2-)
+    fi
+    seg=$(printf '%s\n' "$REDES" | awk -F '|' -v n="$nome" '$1 == n { print $2 }')
+    [ -n "$seg" ] || seg=aberta
+    etapa=conectando
+    ssid=$h
+    escrever
+    if [ "$nome" = "Sinal Fraco" ]; then
+        sleep "$espera"
+        falha=sem_resposta
+        alvo=$h
+        ler_estado
+    elif [ "$seg" = senha ] && [ "$senha" != "$senha_certa" ]; then
+        sleep 4
+        falha=senha_errada
+        alvo=$h
+        ler_estado
+    else
+        sleep 3
+        conectada=$h
+        echo "$h" > "$dados/conectada"
+        # Grava so depois de conectar, como o script do aparelho
+        grep -v "^$h	" "$dados/salvas" > "$dados/salvas.tmp"
+        printf '%s\t%s\n' "$h" "$senha" >> "$dados/salvas.tmp"
+        mv -f "$dados/salvas.tmp" "$dados/salvas"
+        ler_estado
+    fi
+    escrever
+    ;;
+esquecer)
+    h=$(hex "$1")
+    sleep 0.5
+    grep -v "^$h	" "$dados/salvas" > "$dados/salvas.tmp"
+    mv -f "$dados/salvas.tmp" "$dados/salvas"
+    if [ "$conectada" = "$h" ]; then
+        conectada=""
+        rm -f "$dados/conectada"
+    fi
+    ler_estado
+    escrever
+    ;;
+*)
+    echo "uso: $0 ligar|desligar|escanear|estado|conectar <ssid> [senha]|esquecer <ssid>" >&2
+    exit 2
+    ;;
+esac
