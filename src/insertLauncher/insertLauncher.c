@@ -286,6 +286,36 @@ static SDL_PixelFormat *formato_argb(void)
     return modelo->format;
 }
 
+// Superficie de software de verdade. No SDL 1.2, criar com SDL_SRCALPHA (ou
+// SDL_SRCCOLORKEY) nas flags, com a janela em SDL_HWSURFACE, faz o SDL trocar
+// por SDL_HWSURFACE sozinho, mesmo pedindo SDL_SWSURFACE. No Miyoo a copia
+// para essa superficie passa pelo acelerador (MI_GFX), que gira 180 graus:
+// icones e cartuchos saiam de cabeca para baixo. Por isso as flags levam so
+// SDL_SWSURFACE e o alfa por pixel e ligado depois, com SDL_SetAlpha.
+static SDL_Surface *superficie_sw(int w, int h, const SDL_PixelFormat *f)
+{
+    SDL_Surface *s = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, f->BitsPerPixel, f->Rmask, f->Gmask, f->Bmask, f->Amask);
+    if (s && f->Amask)
+        SDL_SetAlpha(s, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
+    return s;
+}
+
+static Uint32 ler_pixel(const SDL_Surface *s, int x, int y)
+{
+    const Uint8 *p = (const Uint8 *)s->pixels + y * s->pitch + x * s->format->BytesPerPixel;
+    switch (s->format->BytesPerPixel) {
+    case 1:
+        return *p;
+    case 2:
+        return *(const Uint16 *)p;
+    case 3:
+        return SDL_BYTEORDER == SDL_BIG_ENDIAN ? (Uint32)p[0] << 16 | p[1] << 8 | p[2]
+                                               : (Uint32)p[2] << 16 | p[1] << 8 | p[0];
+    default:
+        return *(const Uint32 *)p;
+    }
+}
+
 SDL_Surface *carregar_png(const char *res, const char *nome)
 {
     char caminho[MAX_CAMINHO];
@@ -296,22 +326,39 @@ SDL_Surface *carregar_png(const char *res, const char *nome)
         reg_imagem_falhou(caminho, IMG_GetError());
         exit(1);
     }
-    // Superficie de software com alfa. SDL_DisplayFormatAlpha herdava o
-    // SDL_HWSURFACE da janela: no Miyoo a copia entre superficies de hardware
-    // vai para o acelerador (MI_GFX), que ignora o alfa por pixel, e os icones
-    // viravam quadrados. No PC (sdl12-compat) a flag nao muda nada.
-    SDL_Surface *s = SDL_ConvertSurface(bruta, formato_argb(), SDL_SWSURFACE | SDL_SRCALPHA);
+    // ARGB em software, convertido pixel a pixel: nenhuma copia do SDL entre
+    // superficies (ver superficie_sw). A cor transparente (PNG com paleta)
+    // vira alfa 0.
+    SDL_Surface *s = superficie_sw(bruta->w, bruta->h, formato_argb());
+    bool chave = bruta->flags & SDL_SRCCOLORKEY;
+    SDL_LockSurface(bruta);
+    for (int y = 0; y < bruta->h; y++) {
+        Uint32 *d = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
+        for (int x = 0; x < bruta->w; x++) {
+            Uint32 p = ler_pixel(bruta, x, y);
+            Uint8 r, g, b, a;
+            SDL_GetRGBA(p, bruta->format, &r, &g, &b, &a);
+            if (chave && p == bruta->format->colorkey)
+                a = 0;
+            d[x] = (Uint32)a << 24 | (Uint32)r << 16 | (Uint32)g << 8 | b;
+        }
+    }
+    SDL_UnlockSurface(bruta);
     SDL_FreeSurface(bruta);
-    SDL_SetAlpha(s, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
     return s;
 }
 
 SDL_Surface *copiar(SDL_Surface *s)
 {
-    // Sempre em software (ver carregar_png); mantem o alfa por pixel.
-    SDL_Surface *c = SDL_ConvertSurface(s, s->format, SDL_SWSURFACE | (s->flags & SDL_SRCALPHA));
-    if (c && (s->flags & SDL_SRCALPHA))
-        SDL_SetAlpha(c, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
+    // Mesmo formato, linha a linha, em software (ver superficie_sw).
+    SDL_Surface *c = superficie_sw(s->w, s->h, s->format);
+    if (!c)
+        return NULL;
+    SDL_LockSurface(s);
+    for (int y = 0; y < s->h; y++)
+        memcpy((Uint8 *)c->pixels + y * c->pitch, (Uint8 *)s->pixels + y * s->pitch,
+               (size_t)s->w * s->format->BytesPerPixel);
+    SDL_UnlockSurface(s);
     return c;
 }
 
@@ -729,6 +776,21 @@ static void carregar_icones(const char *res)
 {
     for (int i = 0; i < NUM_ICONES; i++)
         icone_mascara[i] = carregar_png(res, ICONE_ARQUIVO[i]);
+}
+
+// Uma vez por abertura: onde o SDL pos cada superficie. `promove` diz se
+// pedir SDL_SWSURFACE | SDL_SRCALPHA ainda da SDL_HWSURFACE (o defeito que
+// superficie_sw evita); `molde` e `icone`, se as imagens ficaram em software.
+static void registrar_superficies(void)
+{
+    SDL_Surface *t = SDL_CreateRGBSurface(SDL_SWSURFACE | SDL_SRCALPHA, 1, 1, 32, 0x00FF0000, 0x0000FF00,
+                                          0x000000FF, 0xFF000000);
+    registro_evento(REG_LAUNCHER, "superficies", "video_hw=%d tela_hw=%d promove=%d molde_hw=%d icone_hw=%d",
+                    (video->flags & SDL_HWSURFACE) != 0, tela_hw && (tela_hw->flags & SDL_HWSURFACE) != 0,
+                    t && (t->flags & SDL_HWSURFACE) != 0, (moldes[0].foco->flags & SDL_HWSURFACE) != 0,
+                    (icone_mascara[0]->flags & SDL_HWSURFACE) != 0);
+    if (t)
+        SDL_FreeSurface(t);
 }
 
 void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
@@ -2402,6 +2464,7 @@ int main(int argc, char **argv)
     montar_pilhas();
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
+    registrar_superficies();
 
     time_t agora = time(NULL);
     SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
