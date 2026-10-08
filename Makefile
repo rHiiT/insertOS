@@ -2,7 +2,7 @@
 
 TARGET=insertOS
 # SemVer (docs/versao.md): 0.x enquanto em desenvolvimento; pre-releases com -alpha.N / -beta.N
-VERSION=0.1.0-alpha.3
+VERSION=0.1.0-alpha.4
 # Versao do Onion de que o insertOS partiu (mostrada em Ajustes > Sobre)
 ONION_BASE=4.4.0-beta-20260120
 RA_SUBVERSION=1.22.2-1

@@ -1,13 +1,13 @@
 # Instalar o insertOS no Miyoo Mini Plus
 
-> Versão de teste: **0.1.0-alpha.3**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem a alpha.1 ou a alpha.2? Veja "Atualizar" (o nome muda para insertOS e a rede do console para `insertOS-XXXX`, com a mesma senha).
+> Versão de teste: **0.1.0-alpha.4**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem uma versão anterior? Veja "Atualizar" (o nome muda para insertOS e a rede do console para `insertOS-XXXX`, com a mesma senha).
 
 ## Você vai precisar
 
 - Miyoo Mini Plus com bateria carregada.
 - Um cartão microSD de **8 GB ou mais** (de marca; cartões genéricos que vêm com o console costumam falhar). O zip ocupa ~430 MB; o resto fica para os jogos.
 - Um computador com leitor de cartão.
-- O arquivo **`insertOS-v0.1.0-alpha.3.zip`**, na página do release no GitHub (Assets).
+- O arquivo **`insertOS-v0.1.0-alpha.4.zip`**, na página do release no GitHub (Assets).
 
 ## 1. Guarde o que já está no cartão
 
@@ -23,7 +23,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 
 ## 3. Copie o insertOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.3`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.4`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
@@ -103,7 +103,11 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 15. MENU + A (biblioteca e jogo): o menu rápido abre? No jogo, nenhum botão apertado com o painel aberto chega ao jogo? Troque o perfil de desempenho e o brilho; feche com B. Lista completa em [docs/ux/menu-rapido.md](ux/menu-rapido.md).
 16. Página do celular: o relógio do console ficou certo? Adicione uma rede Wi-Fi pela página e veja se o console conecta com o Wi-Fi ligado. Aba Fotos mostra os screenshots do MENU + R1?
 
-**Mande o diagnóstico junto com o relato**: na página do celular, aba Ajustes › **Baixar diagnóstico**. O zip traz `diagnostico.txt` (kernel, processador, memória, bateria) e os registros do sistema.
+17. Ícones: aparecem desenhados (não mais quadrados)?
+18. Wi-Fi e Conectar: tente ligar o Wi-Fi e abrir o Conectar mesmo que falhe; os logs novos (`logs/insert_wifi.log`, `insert_conectar.log`, `insert_hostapd.log`) contam o que aconteceu.
+19. Página: nome de exibição, nota, ocultar jogo, versões e backup dos saves, estado do console.
+
+**Mande o diagnóstico junto com o relato**: na página do celular, aba Ajustes › **Baixar diagnóstico**. O zip traz `diagnostico.txt` (kernel, processador, memória, bateria, rede), os registros do sistema e o registro de uso. **Se a página não abrir** (Conectar falhou), copie do cartão a pasta `.tmp_update/logs/` inteira.
 
 Se algo der errado, os registros ficam em `.tmp_update/logs/` no cartão: copie a pasta junto com o relato.
 
