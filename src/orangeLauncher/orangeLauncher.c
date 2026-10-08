@@ -1164,8 +1164,9 @@ static void desenhar_controles(void)
 // ----------------------------------------------------------------- sobre
 
 #define ARQ_VERSAO "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
+#define ARQ_BASE "/mnt/SDCARD/.tmp_update/onionVersion/base.txt" // Onion de que o OrangeOS partiu
 
-static char sobre_versao[32], sobre_espaco[64];
+static char sobre_versao[32], sobre_base[48], sobre_espaco[64];
 
 // "12,3 GB" (decimal, como na etiqueta do cartao) ou "850 MB".
 static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
@@ -1179,7 +1180,8 @@ static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
 }
 
 // Le versao e espaco livre ao abrir a tela (nao a cada quadro). Versao:
-// ORANGE_VERSAO (simulador), o version.txt do cartao ou "dev".
+// ORANGE_VERSAO (simulador), o version.txt do cartao ou "dev". Base: o Onion
+// de origem, gravado pelo build em base.txt (credito e diagnostico).
 static void sobre_ler(const char *roms)
 {
     const char *env = getenv("ORANGE_VERSAO");
@@ -1191,6 +1193,10 @@ static void sobre_ler(const char *roms)
     sobre_versao[strcspn(sobre_versao, "\r\n")] = '\0';
     if (!sobre_versao[0])
         snprintf(sobre_versao, sizeof(sobre_versao), "dev");
+    ler_arquivo(ARQ_BASE, sobre_base, sizeof(sobre_base));
+    sobre_base[strcspn(sobre_base, "\r\n")] = '\0';
+    if (!sobre_base[0])
+        snprintf(sobre_base, sizeof(sobre_base), "Onion");
 
     struct statvfs fs;
     if (statvfs(roms, &fs) == 0) {
@@ -1207,9 +1213,9 @@ static void desenhar_sobre(void)
 {
     desenhar_fundo();
     desenhar_topo("Sobre", NULL);
-    const char *rotulos[] = {"Versão", "Espaço livre"};
-    const char *valores[] = {sobre_versao, sobre_espaco};
-    for (int i = 0; i < 2; i++) {
+    const char *rotulos[] = {"Versão", "Baseado em", "Espaço livre"};
+    const char *valores[] = {sobre_versao, sobre_base, sobre_espaco};
+    for (int i = 0; i < 3; i++) {
         int cy = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2) + AJUSTES_LINHA / 2;
         texto(fonte_body, rotulos[i], COR_TEXTO_SECUNDARIO, MARGEM + PILULA_PADDING, cy, false);
         texto(fonte_body, valores[i], COR_TEXTO, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valores[i]),
