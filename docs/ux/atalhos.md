@@ -75,7 +75,7 @@ Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o n
 | B | Volta à biblioteca (o jogo não abre) |
 | Outro botão | Para a contagem, para ler com calma; depois, A joga |
 
-O launcher só grava o comando do jogo e sai depois disso, e não desenha mais nada ao sair: o mapa fica na tela até o próximo programa desenhar. No `runtime.sh`, o próximo é o `infoPanel --message "CARREGANDO" --romscreen` (quando não há `/tmp/new_res_available`), que cobre o mapa enquanto o RetroArch carrega. Se o SDL ou o `freemma` limparem a tela ao sair, é o que só o aparelho mostra.
+O launcher só grava o comando do jogo e sai depois disso, e não desenha mais nada ao sair: o mapa fica na tela até o próximo programa desenhar. O mapa é a tela de carregamento (decidido em 2026-10-08): quando o jogo vem da biblioteca, o `runtime.sh` (`launch_orange_launcher`) marca `/tmp/mapa_controles_na_tela` e pula o `infoPanel --message "CARREGANDO"`; o RetroArch desenha por cima quando o jogo abre. O jogo retomado ao religar o console continua com o CARREGANDO. Se o SDL ou o `freemma` limparem a tela ao sair, é o que só o aparelho mostra.
 
 Nas capturas de teste (`ORANGE_CAPTURA`) não há contagem: a tela espera A ou B do `ORANGE_ROTEIRO`, para não depender do relógio.
 
