@@ -38,7 +38,7 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 |---|---|
 | ![Lista de redes Wi-Fi com sinal, cadeado e rede conectada](docs/ui/telas/wifi-redes.png) | ![Teclado na tela digitando a senha](docs/ui/telas/wifi-teclado.png) |
 
-**Página do celular**: biblioteca e painel do jogo (capa, saves, apagar); a aba Ajustes guarda a chave do SteamGridDB.
+**Página do web mobile**: biblioteca e painel do jogo (capa, saves, apagar); a aba Ajustes guarda a chave do SteamGridDB.
 
 ![Página do celular: lista de jogos e painel do jogo](docs/ui/telas/celular.png)
 
