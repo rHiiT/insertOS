@@ -241,11 +241,6 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define TECLA_ESPACO 4
 #define TECLADO_REPETICAO 350 // ms: B mais perto que isso do anterior e repeticao (segurado), nao volta
 
-// Fundo desfocado em volta do jogo (bordas da escala inteira)
-#define FUNDO_CELULAS_W 8 // a capa vira 8x6 cores antes de ampliar: o desfoque
-#define FUNDO_CELULAS_H 6
-#define FUNDO_ESCURECER 0.45 // mistura com preto: o fundo nao rouba a atencao do jogo
-
 // bateria (barra superior)
 #define BATERIA_ALERTA 10      // abaixo disso: icone de alerta e cor de perigo
 #define BATERIA_RELEITURA 5000 // ms entre leituras de /tmp/percBat
