@@ -7,7 +7,7 @@ CFLAGS += -Wall -Wextra -I../insertLauncher -I../common -I$(CIVETWEB)
 # CivetWeb so com HTTP: sem SSL, CGI, Lua, Duktape, zlib e HTTP/2
 CIVETWEB = ../../third-party/civetweb
 CIVETWEB_FLAGS = -DNO_SSL -DNO_CGI -DNO_CACHING -w
-LDLIBS = -lpthread -ldl
+LDLIBS = -lpthread -ldl -lz
 
 TARGET = insertServidor
 BUILD_DIR ?= .
@@ -21,8 +21,10 @@ $(OBJ_DIR)/civetweb.o: $(CIVETWEB)/civetweb.c $(CIVETWEB)/civetweb.h
 	@mkdir -p $(OBJ_DIR)
 	$(CC) -O2 $(CIVETWEB_FLAGS) -I$(CIVETWEB) -c -o $@ $<
 
-# Fontes do servidor (insertServidor.c e o registro_servidor.c) e as comuns:
-# regras da biblioteca (do launcher) e registro de uso (docs/registro.md)
+# Fontes do servidor (insertServidor.c, rotas_*.c, registro_servidor.c) e as
+# comuns: regras da biblioteca (do launcher) e registro de uso (docs/registro.md).
+# rotas_sistema.c usa o zlib do sistema (a toolchain tem os cabecalhos e o
+# cartao tem a libz.so.1 em miyoo/lib).
 FONTES = $(wildcard *.c) ../insertLauncher/biblioteca.c ../common/registro/registro.c
 
 $(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h ../common/registro/registro.h $(OBJ_DIR)/civetweb.o
@@ -31,12 +33,15 @@ $(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h
 
 # Roda no PC na porta 8080, com estado e saves em /tmp. O relogio do PC
 # nunca muda: INSERT_RELOGIO_ARQ so anota o que o console faria.
+# Cartao falso em /tmp/insert_cartao (BIOS e atualizacao nunca saem dele).
 run: $(BUILD_DIR)/$(TARGET)
+	@mkdir -p /tmp/insert_cartao
 	INSERT_RELOGIO_ARQ=/tmp/insert_relogio.txt $(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar \
 		--fonte $(FONTE) --estado /tmp/insert_estado.txt \
 		--recentes /tmp/insert_recentes.json --chave /tmp/insert_sgdb.key \
 		--status /tmp/insert_servidor --porta 8080 --wifi /tmp/insert_wpa_supplicant.conf \
-		--fotos /tmp/insert_fotos --logs /tmp/insert_logs --fuso /tmp/insert_tz
+		--fotos /tmp/insert_fotos --logs /tmp/insert_logs --fuso /tmp/insert_tz \
+		--raiz /tmp/insert_cartao
 
 clean:
 	rm -rf $(BUILD_DIR)/$(TARGET) $(OBJ_DIR)

@@ -786,6 +786,28 @@ static void aplicar_tema(const tema_t *novo)
         }
 }
 
+// O celular (Conectar celular > Ajustes) muda o tema e as bordas direto no
+// estado: o launcher grava o seu ao abrir a tela e rele estas duas linhas ao
+// fechar, sem mexer no foco das pilhas.
+static void reler_aparencia(const char *arquivo)
+{
+    FILE *f = arquivo ? fopen(arquivo, "r") : NULL;
+    if (!f)
+        return;
+    const tema_t *novo = tema;
+    char linha[MAX_CAMINHO + 16];
+    while (fgets(linha, sizeof(linha), f)) {
+        linha[strcspn(linha, "\n")] = '\0';
+        if (strncmp(linha, "bordas\t", 7) == 0)
+            bordas_desfoque = strcmp(linha + 7, "pretas") != 0;
+        else if (strncmp(linha, "tema\t", 5) == 0)
+            novo = strcmp(linha + 5, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
+    }
+    fclose(f);
+    if (novo != tema)
+        aplicar_tema(novo);
+}
+
 // ------------------------------------------------------------------ render
 
 // -------------------------------------------------------------- componentes
@@ -2419,7 +2441,9 @@ int main(int argc, char **argv)
                         desenhar_topo("Conectar celular", NULL);
                         texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
                         apresentar();
-                        if (conectar_fechar()) {
+                        bool mudou = conectar_fechar();
+                        reler_aparencia(arq_estado);
+                        if (mudou) {
                             recarregar_biblioteca(argv[1], arq_capas);
                             vazio = num_jogos == 0;
                             if (!vazio && tam_pilha[sistema] == 0)
@@ -2466,6 +2490,7 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CAPAS)
                         sgdb_abrir_lote();
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }
@@ -2541,6 +2566,7 @@ int main(int argc, char **argv)
                 }
                 if (vazio) {
                     if (k == BTN_A) {
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }
@@ -2760,8 +2786,10 @@ int main(int argc, char **argv)
     }
 
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
-    if (em_conectar)
+    if (em_conectar) {
         conectar_fechar();
+        reler_aparencia(arq_estado);
+    }
     sgdb_fechar(); // curl em andamento
     menu_rapido_fechar();
 

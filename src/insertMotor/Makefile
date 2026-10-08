@@ -13,6 +13,13 @@ LIBRETRO = ../../include/libretro
 LAUNCHER = ../insertLauncher
 LDLIBS = -lSDL -ldl -lm
 
+# No aparelho (toolchain com CROSS_COMPILE) o som sai pelo OSS do Onion
+# (saida_oss.c), que precisa do MI_AO; no PC, pelo SDL (saida_sdl.c).
+ifneq ($(CROSS_COMPILE),)
+DEFINES = -DMOTOR_MIYOO
+LDLIBS += -lmi_ao -lmi_sys -lmi_common
+endif
+
 TARGET = insertMotor
 BUILD_DIR ?= .
 
@@ -22,7 +29,7 @@ FONTES = $(wildcard *.c)
 
 $(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h $(LAUNCHER)/simulador.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(AVISOS) $(INCLUDES) -o $@ $(FONTES) $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) $(AVISOS) $(DEFINES) $(INCLUDES) -o $@ $(FONTES) $(LDFLAGS) $(LDLIBS)
 
 # Roda no PC: make run CORE=/tmp/gambatte_libretro.so ROM=/tmp/jogo.gb
 run: $(BUILD_DIR)/$(TARGET)

@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>insertOS</title>
+<!-- sistema: pagina instalavel (tela inicial do iPhone e do Android) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="insertOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icone-192.png">
+<!-- /sistema -->
 <style>
 /* Mesmos tokens do launcher (docs/ui/tokens.md): zinc, escuro por padrao,
    claro espelhado. Departure Mono servida pelo proprio console. */
@@ -112,6 +123,28 @@ dialog { width: calc(100% - 16px); max-width: 560px; max-height: calc(100% - 16p
 dialog::backdrop { background: rgba(9, 9, 11, .85); }
 dialog img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--destaque); }
 dialog h3 { font-size: 16px; font-weight: normal; margin: 12px 0 0; overflow-wrap: anywhere; }
+
+/* sistema: estado do console, ajustes espelhados, BIOS e atualizacao */
+/* Aberta da tela inicial (iPhone), a pagina vai ate o topo: desce da barra de status */
+body { padding-top: env(safe-area-inset-top); }
+.console { background: var(--superficie); padding: 12px 16px 16px; margin: 8px 0 0; }
+.console h2 { margin-top: 4px; }
+.console dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+.console dt { color: var(--texto-2); }
+.console dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.console .barra { margin-top: 12px; }
+.console .pouco > div { background: var(--perigo); }
+.seg { display: flex; gap: 8px; }
+.seg > button { flex: 1; min-width: 0; padding: 8px 4px; }
+.seg > button[aria-pressed=true] { background: var(--acao); color: var(--acao-texto); }
+.atu { background: var(--superficie); padding: 12px 16px 16px; margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
+.atu p:first-child { margin-top: 0; }
+.versoes { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#bios-enviar { margin: 0; color: inherit; } /* o label global tem margem e cor de rotulo */
+.estado-bios { display: flex; align-items: center; gap: 8px; }
+.ponto { width: 8px; height: 8px; flex: none; background: var(--texto-2); }
+.ponto.ligado { background: var(--sucesso); }
+/* /sistema */
 </style>
 </head>
 <body>
@@ -164,6 +197,55 @@ dialog h3 { font-size: 16px; font-weight: normal; margin: 12px 0 0; overflow-wra
     </section>
 
     <section data-painel="ajustes" hidden>
+      <!-- sistema: estado do console, ajustes espelhados, atualizacao e BIOS -->
+      <section class="console cortado" aria-labelledby="console-titulo">
+        <h2 id="console-titulo">Console</h2>
+        <dl>
+          <dt>Versão</dt><dd id="sis-versao">…</dd>
+          <dt>Bateria</dt><dd id="sis-bateria">…</dd>
+          <dt>Livre</dt><dd id="sis-cartao">…</dd>
+        </dl>
+        <div class="barra" role="progressbar" aria-label="Espaço usado no cartão" aria-valuemin="0" aria-valuemax="100" id="sis-cartao-caixa"><div id="sis-cartao-barra"></div></div>
+        <p class="erro" id="sis-pouco" hidden></p>
+      </section>
+
+      <h2>Aparência</h2>
+      <p class="sec">Vale no console ao fechar Conectar celular.</p>
+      <label id="rot-tema">Tema</label>
+      <div class="seg" role="group" aria-labelledby="rot-tema" data-ajuste="tema">
+        <button type="button" class="cortado" data-valor="escuro">Escuro</button>
+        <button type="button" class="cortado" data-valor="claro">Claro</button>
+      </div>
+      <label id="rot-bordas">Bordas do jogo</label>
+      <div class="seg" role="group" aria-labelledby="rot-bordas" data-ajuste="bordas">
+        <button type="button" class="cortado" data-valor="desfoque">Desfoque</button>
+        <button type="button" class="cortado" data-valor="pretas">Pretas</button>
+      </div>
+      <p class="sec" id="dica-bordas"></p>
+
+      <h2>Desempenho</h2>
+      <div class="seg" role="group" aria-label="Desempenho" data-ajuste="desempenho">
+        <button type="button" class="cortado" data-valor="economia">Economia</button>
+        <button type="button" class="cortado" data-valor="equilibrado">Equilibrado</button>
+        <button type="button" class="cortado" data-valor="maximo">Máximo</button>
+      </div>
+      <p class="sec" id="dica-desempenho"></p>
+      <p class="sec">Vale para todos os jogos. Um jogo pode ter o seu: toque nele na aba Jogos.</p>
+
+      <h2>Atualizar o insertOS</h2>
+      <div id="atu"></div>
+      <input type="file" id="arq-atu" accept=".zip,application/zip">
+
+      <h2>BIOS do GBA</h2>
+      <p class="estado-bios"><span class="ponto" id="bios-ponto"></span><span id="bios-estado">…</span></p>
+      <p class="sec">Opcional. Os jogos de GBA rodam com a BIOS embutida do emulador; a original da Nintendo deixa alguns mais fiéis. O insertOS não vem com ela: envie a do seu Game Boy Advance (gba_bios.bin, 16 KB).</p>
+      <p class="sec" id="bios-opcao" hidden>O gpSP está ajustado para usar sempre a embutida. Para usar a original, mude BIOS para Automática nas opções do core, no menu do RetroArch.</p>
+      <div class="linha">
+        <label class="botao cortado" id="bios-enviar"><span>Enviar BIOS</span><input type="file" id="arq-bios"></label>
+        <button type="button" class="cortado" id="bios-remover" hidden>Remover</button>
+      </div>
+      <!-- /sistema -->
+
       <h2><span class="inteiro">Redes Wi-Fi</span> do console</h2>
       <p>O console entra nestas redes sozinho quando o <span class="inteiro">Wi-Fi</span> dele está ligado (Ajustes › <span class="inteiro">Wi-Fi</span>, no console).</p>
       <p class="sec">O Conectar celular sempre usa a rede do console; estas redes são para a internet do console (capas).</p>
@@ -517,6 +599,7 @@ function detalhe(sis, j) {
       await carregar();
     } catch (err) { avisoErro(err.message); }
   };
+  desempenhoDoJogo(d, j); // sistema
   return d;
 }
 
@@ -633,9 +716,10 @@ function reduzir(arquivo) {
 // arquivo interrompido. Escolher mais jogos no meio entra na mesma fila.
 const fila = { itens: [], atual: 0, bytes: 0, prontos: 0, enviados: 0, xhr: null, rodando: false, cancelar: false };
 
-$("#arquivos").addEventListener("change", e => {
+$("#arquivos").addEventListener("change", async e => {
   const arquivos = [...e.target.files];
   e.target.value = "";
+  if (!(await cabeNoCartao(arquivos))) return; // sistema
   for (const a of arquivos) {
     const li = document.createElement("li");
     li.className = "envio cortado";
@@ -857,6 +941,7 @@ $("#form-rede").addEventListener("submit", async e => {
 });
 
 async function carregarAjustes() {
+  carregarSistema(); // sistema
   carregarRedes();
   let a;
   try { a = await api("/api/sgdb"); } catch (e) { return; }
@@ -880,6 +965,301 @@ $("#sgdb-remover").addEventListener("click", async () => {
   try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
   catch (err) { avisoErro(err.message); }
 });
+
+/* sistema: estado do console, ajustes espelhados, BIOS e atualizacao
+ *
+ * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS,
+ * atualizacao e os ajustes que o launcher le (tema, bordas, desempenho geral
+ * e por jogo). Os ajustes gravam nos mesmos arquivos do console. */
+
+let sis = null;
+const PERFIS = { economia: "Economia", equilibrado: "Equilibrado", maximo: "Máximo" };
+const DICA_PERFIL = {
+  economia: "Gasta menos bateria. Sobra para GB, GBC, PICO-8 e quase todo GBA.",
+  equilibrado: "O padrão: acelera só quando o jogo pede.",
+  maximo: "Processador no máximo o tempo todo, para um GBA pesado que engasga. Gasta mais bateria.",
+};
+const DICA_BORDAS = { desfoque: "Pinta as laterais do jogo com as cores da capa.", pretas: "Deixa as laterais do jogo pretas." };
+const POUCO_ESPACO = 512 << 20; // abaixo disso, o estado do console avisa
+const RESERVA = 32 << 20;       // sobra no cartao para saves e capturas
+
+function tamanhoCartao(n) {
+  if (n >= 1 << 30) return (n / (1 << 30)).toFixed(1).replace(".", ",") + " GB";
+  return tamanho(n);
+}
+
+async function carregarSistema() {
+  try { sis = await api("/api/sistema"); } catch (e) { return null; }
+  desenharSistema();
+  return sis;
+}
+
+function desenharSistema() {
+  $("#sis-versao").textContent = sis.versao ? "insertOS " + sis.versao : "—";
+  $("#sis-bateria").textContent = sis.bateria < 0 ? (sis.carregando ? "carregando" : "—")
+    : `${sis.bateria}%${sis.carregando ? " · carregando" : ""}`;
+  const caixa = $("#sis-cartao-caixa"), pouco = $("#sis-pouco");
+  if (sis.livre >= 0 && sis.total > 0) {
+    const usado = Math.round(100 * (1 - sis.livre / sis.total));
+    $("#sis-cartao").textContent = `${tamanhoCartao(sis.livre)} de ${tamanhoCartao(sis.total)}`;
+    $("#sis-cartao-barra").style.width = usado + "%";
+    caixa.setAttribute("aria-valuenow", usado);
+    caixa.classList.toggle("pouco", sis.livre < POUCO_ESPACO);
+    caixa.hidden = false;
+    pouco.hidden = sis.livre >= POUCO_ESPACO;
+    pouco.textContent = `Pouco espaço no cartão. Apague jogos que não usa para caber outros e as atualizações.`;
+  } else {
+    $("#sis-cartao").textContent = "—";
+    caixa.hidden = pouco.hidden = true;
+  }
+
+  const a = sis.ajustes;
+  for (const grupo of $$("[data-ajuste]"))
+    for (const b of $$("button", grupo)) b.setAttribute("aria-pressed", b.dataset.valor === a[grupo.dataset.ajuste]);
+  $("#dica-bordas").textContent = DICA_BORDAS[a.bordas];
+  $("#dica-desempenho").textContent = DICA_PERFIL[a.desempenho];
+
+  if (sis.bios) {
+    const b = sis.bios;
+    $("#bios-estado").textContent = {
+      original: "Usando a BIOS original.",
+      embutida: "Usando a embutida do emulador.",
+      diferente: "O cartão tem um gba_bios.bin que não é o original. Envie o original ou remova.",
+    }[b.estado];
+    $("#bios-ponto").classList.toggle("ligado", b.estado === "original");
+    $("#bios-remover").hidden = b.estado === "embutida";
+    $("#bios-enviar span").textContent = b.estado === "original" ? "Trocar BIOS" : "Enviar BIOS";
+    $("#bios-opcao").hidden = !(b.opcao === "builtin" && b.estado === "original");
+  }
+  desenharAtualizacao(sis.atualizacao);
+}
+
+// Tema, bordas e desempenho geral: o toque grava na hora (o launcher le ao fechar)
+for (const grupo of $$("[data-ajuste]")) {
+  for (const b of $$("button", grupo)) b.addEventListener("click", async () => {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    const chave = grupo.dataset.ajuste;
+    try {
+      const r = await api("/api/sistema/ajustes", { [chave]: b.dataset.valor });
+      if (sis) { sis.ajustes = r.ajustes; desenharSistema(); }
+      if (chave !== "desempenho") mudou();
+      aviso(chave === "desempenho" ? `Desempenho: ${PERFIS[b.dataset.valor]}.` : "Ajuste salvo.");
+    } catch (err) { avisoErro(err.message); }
+  });
+}
+
+// Perfil proprio do jogo, no painel dele (o "Perfil por jogo" do menu rapido)
+async function desempenhoDoJogo(d, j) {
+  const bloco = document.createElement("div");
+  bloco.innerHTML = '<h2>Desempenho</h2><select class="cortado" aria-label="Desempenho deste jogo"></select><p class="sec"></p>';
+  const sel = $("select", bloco), dica = $("p", bloco);
+  const capa = $(".capa", d);
+  if (capa) capa.after(bloco); else d.prepend(bloco);
+  if (!sis && !(await carregarSistema())) { bloco.hidden = true; return; }
+  const preencher = () => {
+    const geral = sis.ajustes.desempenho, proprio = sis.ajustes.jogos[j.id] || "";
+    sel.replaceChildren(new Option(`Igual ao geral (${PERFIS[geral]})`, "", false, !proprio),
+      ...Object.entries(PERFIS).map(([k, r]) => new Option(r, k, false, k === proprio)));
+    dica.textContent = proprio ? `${DICA_PERFIL[proprio]} Só neste jogo.` : "Segue o desempenho dos Ajustes.";
+  };
+  preencher();
+  sel.onchange = async () => {
+    try {
+      const r = await api("/api/sistema/desempenho", { jogo: j.id, perfil: sel.value });
+      sis.ajustes = r.ajustes;
+      aviso(sel.value ? `${j.nome}: ${PERFIS[sel.value]}.` : `${j.nome} segue o geral.`);
+    } catch (err) { avisoErro(err.message); }
+    preencher();
+  };
+}
+
+// Aba Enviar: a fila cabe no cartao? Sem resposta, segue (o servidor recusa
+// o que nao couber).
+async function cabeNoCartao(arquivos) {
+  const s = await carregarSistema();
+  if (!s || s.livre < 0) return true;
+  const jogos = arquivos.filter(a => ehJogo(a.name));
+  const novos = jogos.reduce((n, a) => n + a.size, 0), pendentes = fila.bytes - fila.prontos;
+  if (novos + pendentes + RESERVA <= s.livre) return true;
+  const quais = jogos.length === 1 ? "Este jogo tem" : `Estes ${jogos.length} jogos somam`;
+  const livre = Math.max(0, s.livre - pendentes - RESERVA);
+  avisoErro(`Não cabe no cartão. ${quais} ${tamanhoCartao(novos)} e há ${tamanhoCartao(livre)} livres. Apague jogos que não usa ou escolha menos.`);
+  return false;
+}
+
+// ------------------------------------------------------------- BIOS
+
+$("#arq-bios").addEventListener("change", async e => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  if (arq.size !== 16384) return avisoErro(`Este arquivo não é a BIOS do GBA: ela tem 16 KB e ele tem ${tamanho(arq.size)}.`);
+  const fd = new FormData();
+  fd.append("bios", arq, arq.name);
+  try { await api("/api/sistema/bios", fd); aviso("BIOS original instalada. Vale no próximo jogo de GBA."); }
+  catch (err) { avisoErro(err.message); }
+  carregarSistema();
+});
+
+$("#bios-remover").addEventListener("click", async () => {
+  if (!confirm("Remover a BIOS do cartão? Os jogos de GBA voltam a usar a embutida do emulador.")) return;
+  try { await api("/api/sistema/bios/remover", {}); aviso("BIOS removida."); }
+  catch (err) { avisoErro(err.message); }
+  carregarSistema();
+});
+
+// ------------------------------------------------------ atualizacao
+//
+// Enviar (barra do envio) → o console confere e prepara (barra da
+// preparacao, consultada a cada segundo) → versao atual e nova com
+// "Instalar ao reiniciar" → pronta: reinicie o console. Nada muda no sistema
+// ate o "Instalar ao reiniciar", e a troca so acontece no boot.
+
+const atu = { xhr: null, enviado: 0, total: 0, pct: -1, timer: null };
+
+function botao(texto, classe, acao) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cortado " + (classe || "");
+  b.textContent = texto;
+  b.onclick = acao;
+  return b;
+}
+
+function desenharAtualizacao(a) {
+  const c = $("#atu");
+  clearTimeout(atu.timer);
+  if (!a) { c.innerHTML = '<p class="sec">Indisponível neste console.</p>'; return; }
+  const caixa = document.createElement("div");
+  caixa.className = "atu cortado";
+  const p = (texto, classe) => {
+    const e = document.createElement("p");
+    e.textContent = texto;
+    if (classe) e.className = classe;
+    caixa.append(e);
+    return e;
+  };
+  const barra = pct => {
+    const b = document.createElement("div");
+    b.className = "barra";
+    b.setAttribute("role", "progressbar");
+    b.setAttribute("aria-label", "Progresso da atualização");
+    b.setAttribute("aria-valuemin", "0");
+    b.setAttribute("aria-valuemax", "100");
+    b.setAttribute("aria-valuenow", Math.round(pct));
+    b.innerHTML = "<div></div>";
+    b.firstChild.style.width = pct + "%";
+    caixa.append(b);
+  };
+  const linha = (...botoes) => {
+    const l = document.createElement("div");
+    l.className = "linha";
+    l.append(...botoes);
+    caixa.append(l);
+  };
+  if (atu.xhr) {
+    const pct = atu.total ? (100 * atu.enviado) / atu.total : 0;
+    p(`Enviando o zip… ${Math.floor(pct)}% de ${tamanhoCartao(atu.total)}`);
+    barra(pct);
+    p("Deixe esta página e o Conectar celular abertos até terminar.", "sec");
+    linha(botao("Cancelar", "", () => atu.xhr && atu.xhr.abort()));
+  } else if (a.etapa === "recebendo" || a.etapa === "preparando") {
+    const pct = a.total ? (100 * a.feito) / a.total : 0;
+    p(a.etapa === "recebendo" ? "Recebendo o zip…" : `Conferindo e preparando… ${Math.floor(pct)}%`);
+    barra(pct);
+    p("O console confere cada arquivo antes de mudar qualquer coisa. Nada muda até você confirmar.", "sec");
+    if (a.etapa === "preparando") linha(botao("Cancelar", "", cancelarAtualizacao));
+    atu.timer = setTimeout(atualizarAtualizacao, 1000);
+  } else if (a.etapa === "confirmar") {
+    p(`Agora: ${a.atual || "—"}`, "versoes");
+    p(`Nova:  ${a.nova}`, "versoes");
+    p(a.atual === a.nova ? "É a mesma versão do console. Instalar de novo repara o sistema."
+      : "Ao reiniciar, o console instala a versão nova. Jogos, saves e ajustes continuam.");
+    p("A instalação leva alguns minutos: deixe o console ligado, de preferência na tomada.", "sec");
+    linha(botao("Instalar ao reiniciar", "primario", instalarAtualizacao));
+    linha(botao("Cancelar", "", cancelarAtualizacao));
+  } else if (a.etapa === "pronta") {
+    p(a.nova ? `insertOS ${a.nova} pronto para instalar.` : "Atualização pronta para instalar.");
+    p("Feche o Conectar celular e reinicie o console: segure POWER para desligar e ligue de novo. A instalação começa sozinha e leva alguns minutos.");
+    linha(botao("Desfazer", "", cancelarAtualizacao));
+  } else {
+    if (a.etapa === "erro") p(a.erro, "erro").setAttribute("role", "alert");
+    p("Baixe no celular o zip da versão nova (insertOS-v….zip) e envie aqui. O console confere o arquivo e instala ao reiniciar; jogos, saves e ajustes continuam.",
+      a.etapa === "erro" ? "sec" : "");
+    linha(botao(a.etapa === "erro" ? "Escolher outro zip" : "Escolher zip", "primario", () => $("#arq-atu").click()));
+  }
+  c.replaceChildren(caixa);
+}
+
+async function atualizarAtualizacao() {
+  try {
+    const r = await api("/api/sistema/atualizacao");
+    if (sis) sis.atualizacao = r.atualizacao;
+    desenharAtualizacao(r.atualizacao);
+  } catch (e) { /* sessao caiu: api() ja levou ao PIN */ }
+}
+
+$("#arq-atu").addEventListener("change", async e => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  if (!/\.zip$/i.test(arq.name)) return avisoErro("Escolha o arquivo .zip da versão nova (insertOS-v….zip).");
+  const s = await carregarSistema();
+  // O zip e o que sai dele ficam no cartao ao mesmo tempo
+  const precisa = 2 * arq.size + (64 << 20);
+  if (s && s.livre >= 0 && s.livre < precisa)
+    return avisoErro(`Falta espaço no cartão: a atualização precisa de cerca de ${tamanhoCartao(precisa)} livres e há ${tamanhoCartao(s.livre)}. Apague alguns jogos e tente de novo.`);
+  enviarAtualizacao(arq);
+});
+
+function enviarAtualizacao(arq) {
+  const fd = new FormData();
+  fd.append("zip", arq, arq.name);
+  const x = new XMLHttpRequest();
+  Object.assign(atu, { xhr: x, enviado: 0, total: arq.size, pct: -1 });
+  x.open("POST", "/api/sistema/atualizacao");
+  x.upload.onprogress = ev => {
+    if (!ev.lengthComputable) return;
+    atu.enviado = (ev.loaded * arq.size) / ev.total;
+    // Redesenha a cada 1%, nao a cada pedaco
+    const pct = Math.floor((100 * atu.enviado) / arq.size);
+    if (pct !== atu.pct) { atu.pct = pct; desenharAtualizacao(sis && sis.atualizacao); }
+  };
+  const fim = () => { atu.xhr = null; };
+  x.onload = () => {
+    fim();
+    if (x.status === 401) { if (entrou) sessaoCaiu(); return; }
+    if (x.status !== 200) { avisoErro(x.responseText); atualizarAtualizacao(); return; }
+    const r = JSON.parse(x.responseText);
+    if (sis) sis.atualizacao = r.atualizacao;
+    desenharAtualizacao(r.atualizacao);
+  };
+  x.onabort = () => { fim(); aviso("Envio cancelado."); atualizarAtualizacao(); };
+  x.onerror = () => { fim(); avisoErro("A conexão com o console caiu no meio do envio."); if (entrou) sessaoCaiu(); };
+  desenharAtualizacao(sis && sis.atualizacao);
+  x.send(fd);
+}
+
+async function instalarAtualizacao() {
+  try {
+    const r = await api("/api/sistema/atualizacao/instalar", {});
+    if (sis) sis.atualizacao = r.atualizacao;
+    desenharAtualizacao(r.atualizacao);
+    aviso("Pronto. Reinicie o console para instalar.");
+  } catch (err) { avisoErro(err.message); atualizarAtualizacao(); }
+}
+
+async function cancelarAtualizacao() {
+  const pronta = sis && sis.atualizacao && sis.atualizacao.etapa === "pronta";
+  if (pronta && !confirm("Desfazer a atualização? O console continua na versão atual.")) return;
+  try {
+    const r = await api("/api/sistema/atualizacao/cancelar", {});
+    if (sis) sis.atualizacao = r.atualizacao;
+    desenharAtualizacao(r.atualizacao);
+    aviso(pronta ? "Atualização desfeita." : "Atualização cancelada.");
+  } catch (err) { avisoErro(err.message); atualizarAtualizacao(); }
+}
+/* /sistema */
 
 // ------------------------------------------------------------ inicio
 

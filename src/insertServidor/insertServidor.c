@@ -21,7 +21,10 @@
 // Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
 //        [--res <res do launcher>] [--wifi <wpa_supplicant.conf>] [--fotos <pasta>]
-//        [--logs <pasta>] [--log <arq>] [--fuso <arq .tz>] [--relogio]
+//        [--logs <pasta>] [--log <arq>] [--fuso <arq .tz>] [--relogio] [--raiz <cartao>]
+//
+// --raiz liga as rotas do sistema (rotas_sistema.c): BIOS do GBA e atualizar
+// o insertOS por um zip, que escrevem so dentro dela.
 //
 // --relogio deixa o servidor mudar o relogio do sistema (so no aparelho).
 // Com INSERT_RELOGIO_ARQ=<arq> ele nunca mexe no relogio: so anota no
@@ -49,6 +52,7 @@
 #include "biblioteca.h"
 #include "civetweb.h"
 #include "registro_servidor.h"
+#include "rotas_sistema.h"
 
 #define MAX_SESSOES 8
 #define TAM_TOKEN 32             // hex de 16 bytes aleatorios
@@ -74,7 +78,7 @@ static struct {
 
 // Tudo que le ou muda a biblioteca, o PIN ou o status passa por esta trava:
 // o CivetWeb atende cada pedido numa thread.
-static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER; // tambem em rotas_sistema.c
 static char pin[7];
 static int erros_pin;
 static char sessoes[MAX_SESSOES][TAM_TOKEN + 1];
@@ -145,7 +149,7 @@ static void escrever_status(void)
 }
 
 // `muda`: a biblioteca mudou (jogos, capas ou saves) e o launcher reescaneia ao fechar.
-static void registrar_evento(bool muda, const char *fmt, ...)
+void registrar_evento(bool muda, const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -1935,6 +1939,9 @@ static int rotear(struct mg_connection *conn, void *dados)
     }
     if (post && strcmp(uri, "/api/entrar") == 0)
         return api_entrar(conn);
+    int sistema = rotas_sistema(conn, autenticado(conn)); // estado, BIOS, atualizacao, ajustes, PWA
+    if (sistema)
+        return sistema;
     if (strncmp(uri, "/api/", 5) != 0)
         return erro(conn, 404, "Página não encontrada.");
     if (!autenticado(conn))
@@ -2070,11 +2077,12 @@ int main(int argc, char **argv)
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
                         "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>] [--wifi <conf>] "
-                        "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio]\n",
+                        "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>]\n",
                 argv[0]);
         return 2;
     }
     snprintf(cfg.capas, sizeof(cfg.capas), "%s.capas", cfg.estado);
+    rotas_sistema_iniciar(argc, argv);
     // INSERT_RELOGIO_ARQ: o relogio do sistema nunca muda, so se anota o que
     // mudaria (vale mais que --relogio)
     cfg.relogio_arq = getenv("INSERT_RELOGIO_ARQ");
