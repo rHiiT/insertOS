@@ -2,7 +2,7 @@
 
 > Status: **ideação com decisões de produto fechadas** (2026-10-07). Itens marcados com **[SUPOSIÇÃO]** precisam ser validados com usuários.
 
-Launcher próprio que substitui o `MainUI` do Miyoo Mini Plus. A biblioteca é um carrossel horizontal de cartuchos, inspirado no frontend Socket, para GB, GBC, GBA e PICO-8. Norte: **zero-config**.
+Launcher próprio que substitui o `MainUI` do Miyoo Mini Plus. A biblioteca é um carrossel horizontal de cartuchos, inspirado no frontend Socket, para GB, GBC, GBA e PICO-8. Norte: **simples e amigável**, como a Apple faz: bons padrões e cada escolha clara (antes chamado de "zero-config").
 
 ---
 
