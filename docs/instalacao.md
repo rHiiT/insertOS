@@ -1,13 +1,13 @@
 # Instalar o OrangeOS no Miyoo Mini Plus
 
-> Versão de teste: **0.1.0-alpha.1**. É a primeira vez no aparelho: espere problemas e anote tudo (ver "O que testar").
+> Versão de teste: **0.1.0-alpha.2**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem a alpha.1? Veja "Atualizar".
 
 ## Você vai precisar
 
 - Miyoo Mini Plus com bateria carregada.
 - Um cartão microSD de **8 GB ou mais** (de marca; cartões genéricos que vêm com o console costumam falhar). O zip ocupa ~430 MB; o resto fica para os jogos.
 - Um computador com leitor de cartão.
-- O arquivo **`OrangeOS-v0.1.0-alpha.1.zip`**, na página do release no GitHub (Assets).
+- O arquivo **`OrangeOS-v0.1.0-alpha.2.zip`**, na página do release no GitHub (Assets).
 
 ## 1. Guarde o que já está no cartão
 
@@ -23,7 +23,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 
 ## 3. Copie o OrangeOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `OrangeOS-v0.1.0-alpha.1`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `OrangeOS-v0.1.0-alpha.2`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
@@ -41,7 +41,19 @@ Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.
 - **Pelo celular**: na biblioteca vazia, aperte **A** (Conectar celular). O console cria a própria rede: escaneie o primeiro QR code para entrar nela e o segundo para abrir a página. Em **Enviar**, escolha os jogos.
 - **Pelo computador**: copie os arquivos para `Roms/GB`, `Roms/GBC`, `Roms/GBA` e `Roms/PICO` no cartão (`.gb`, `.gbc`, `.gba`, `.p8`, `.p8.png`). Jogos compactados (`.zip`) ainda não são reconhecidos.
 
-A chave do SteamGridDB (para capas) se salva na aba **Ajustes** da página do celular; as capas o console busca com o Wi-Fi de casa ligado (Ajustes › Wi-Fi, no console) em Ajustes › Buscar capas.
+## 6. Wi-Fi e capas (opcional)
+
+1. No console, Ajustes (X) › **Wi-Fi**: ligue, escolha a rede e digite a senha no teclado da tela (L1/R1 trocam abc, ABC e símbolos; START conecta).
+2. A chave do SteamGridDB se salva na aba **Ajustes** da página do celular (Conectar celular).
+3. Com o Wi-Fi ligado: Ajustes › **Buscar capas** preenche todos os jogos sem capa; Opções do jogo (Y) › **Buscar capa** escolhe a capa de um jogo.
+
+O Wi-Fi vem desligado (poupa bateria) e não é usado pelo Conectar celular, que sempre cria a rede do próprio console.
+
+## Atualizar (de uma versão anterior)
+
+1. Desligue o console e coloque o cartão no computador.
+2. Extraia o zip novo na raiz do cartão, **substituindo** os arquivos existentes. Jogos, capas e saves não são tocados.
+3. Ligue o console: o instalador pergunta o que fazer; escolha **Atualizar (mantém ajustes e saves)**.
 
 ## Controles
 
@@ -62,7 +74,7 @@ Ajustes (X) › **Controles** mostra a tabela no console. O essencial:
 
 Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Screenshots/`):
 
-1. Instalação: terminou sozinha? Quanto tempo levou?
+1. Instalação: terminou sozinha? Quanto tempo levou? As telas de boot, instalador, carregamento (console desligado na tomada) e desligar mostram a marca OrangeOS? Os ícones aparecem (na alpha.1 eram quadrados)?
 2. Biblioteca: abre rápido? Carrossel, troca de sistema e salto de letra fluidos?
 3. Conectar celular: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre? Na segunda vez, o celular entra sozinho na rede?
 4. Envio de um jogo de cada sistema pelo celular; ao fechar Conectar, os jogos aparecem.
@@ -70,9 +82,10 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 6. MENU no jogo volta à biblioteca; inserir o cartucho de novo continua de onde parou.
 7. POWER: toque suspende e acorda; segurar desliga salvando.
 8. Brilho (MENU + ↑/↓), volume e screenshot.
-9. Com o Wi-Fi de casa ligado, abra e feche Conectar celular: o Wi-Fi de casa volta sozinho?
-10. Capas do SteamGridDB (chave salva pela página, busca pelo console no Wi-Fi de casa).
-11. Bateria: quanto tempo dura jogando? E parada na biblioteca?
+9. Ajustes › Wi-Fi: a lista de redes aparece? Conecta com a senha certa? Com a senha errada, avisa? Depois de desligar e ligar o console, o interruptor fica como estava?
+10. Com o Wi-Fi ligado, abra e feche Conectar celular: o Wi-Fi volta sozinho?
+11. Capas: Ajustes › Buscar capas e Opções do jogo › Buscar capa (chave salva pela página). Quanto tempo leva cada capa?
+12. Bateria: quanto tempo dura jogando? E parada na biblioteca?
 
 Se algo der errado, os registros ficam em `.tmp_update/logs/` no cartão: copie a pasta junto com o relato.
 
