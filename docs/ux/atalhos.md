@@ -48,10 +48,10 @@ Com o MENU apertado, o launcher ignora os outros botões: MENU + R1 tira screens
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
 | ← / → ou A | Altera o valor do item (ex.: Tema Escuro ↔ Claro, aplicado na hora) |
-| A ou → em Conectar celular, Controles ou Sobre | Abre a tela do item |
+| A ou → em Wi-Fi, Conectar celular, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Conectar celular**, **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Preenche as laterais do jogo com as cores da capa.").
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"), **Conectar celular**, **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Preenche as laterais do jogo com as cores da capa.").
 
 ### Controles
 
@@ -60,6 +60,30 @@ Tabela de atalhos em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra
 ### Sobre
 
 Versão do sistema (`.tmp_update/onionVersion/version.txt`; no simulador, `ORANGE_VERSAO`, ou "dev") e espaço livre no cartão ("7,7 GB de 8,2 GB", unidades decimais como na etiqueta do cartão, lido da pasta de ROMs ao abrir a tela). **B** volta aos Ajustes.
+
+### Wi-Fi
+
+| Atalho | Ação |
+|---|---|
+| ↑ / ↓ | Interruptor / redes (a lista rola) |
+| ← / → ou A no interruptor | Liga / desliga o Wi-Fi |
+| A numa rede | Conecta (aberta ou salva) ou abre o teclado para a senha |
+| X | Procura as redes de novo |
+| Y numa rede salva | Esquecer (pede confirmação: **A** esquece, **B** cancela) |
+| B | Volta aos Ajustes (uma conexão em andamento continua sozinha) |
+
+Ver [wifi.md](wifi.md).
+
+### Teclado na tela (senha do Wi-Fi)
+
+| Atalho | Ação |
+|---|---|
+| Direcional | Escolhe a tecla |
+| A | Digita |
+| B | Apaga; com o campo vazio, volta (segurar só apaga) |
+| Y | Espaço |
+| L1 / R1 | Camada: minúsculas, maiúsculas, símbolos |
+| START | Confirma (Conectar) |
 
 ## Em Conectar celular
 

@@ -103,6 +103,9 @@ O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio
 | `folder-open` (48 px) | biblioteca vazia | `COR_TEXTO_SECUNDARIO` |
 | `gamepad-2` | Ajustes › Controles | `COR_TEXTO` |
 | `info` | Ajustes › Sobre | `COR_TEXTO` |
+| `wifi` / `wifi-off` | Ajustes › Wi-Fi e o interruptor da tela Wi-Fi (ligado / desligado) | `COR_TEXTO` |
+| `wifi-zero` / `-low` / `-high` / `wifi` | sinal de cada rede na lista do Wi-Fi (nível 0 a 3) | `COR_TEXTO` |
+| `lock` | rede com senha, na lista do Wi-Fi | `COR_TEXTO_SECUNDARIO` |
 
 Os botões da legenda (A, B, X) continuam como letras: são os nomes dos botões físicos.
 
