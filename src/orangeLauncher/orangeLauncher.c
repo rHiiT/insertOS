@@ -1111,7 +1111,7 @@ typedef struct {
     const atalho_t *at;
     int n;
 } secao_t;
-#define SECAO(a) {a, sizeof(a) / sizeof(a[0])}
+#define NUM_ATALHOS(a) ((int)(sizeof(a) / sizeof(a[0])))
 
 // Desenha (ou so mede, com `desenhar` falso) as teclas de um atalho a partir de `x`.
 int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
@@ -1191,12 +1191,12 @@ void coluna_atalhos(const atalho_t *at, int n, int x)
 void desenhar_tabela_atalhos(bool no_jogo)
 {
     if (no_jogo) {
-        const secao_t col[] = {SECAO(ATALHOS_JOGO), SECAO(ATALHOS_SISTEMA)};
+        const secao_t col[] = {{ATALHOS_JOGO, NUM_ATALHOS(ATALHOS_JOGO)}, {ATALHOS_SISTEMA, NUM_ATALHOS(ATALHOS_SISTEMA)}};
         coluna_secoes(col, 2, -1);
         return;
     }
-    const secao_t col1[] = {SECAO(ATALHOS_BIBLIOTECA)};
-    const secao_t col2[] = {SECAO(ATALHOS_SISTEMA), SECAO(ATALHOS_JOGO)};
+    const secao_t col1[] = {{ATALHOS_BIBLIOTECA, NUM_ATALHOS(ATALHOS_BIBLIOTECA)}};
+    const secao_t col2[] = {{ATALHOS_SISTEMA, NUM_ATALHOS(ATALHOS_SISTEMA)}, {ATALHOS_JOGO, NUM_ATALHOS(ATALHOS_JOGO)}};
     coluna_secoes(col1, 1, CONTROLES_COL1_X);
     coluna_secoes(col2, 2, CONTROLES_COL2_X);
 }
