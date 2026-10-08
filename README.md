@@ -10,9 +10,16 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 
 ## Desacelerar
 
-O insertOS joga como o console original jogava. Sem turbo, sem acelerar, sem voltar no tempo, sem save state a qualquer momento. O jogo anda na velocidade em que foi feito, e os botões fazem só o que faziam no aparelho de verdade.
+Antes de tudo ser instantâneo, havia o cartucho.
+Você o encaixava, ligava o console e esperava a tela acender.
 
-É uma escolha, não uma limitação. A proposta é desacelerar: voltar a um tempo antes da ansiedade e da chuva de dopamina fácil, em que passar de fase pedia paciência, um trecho difícil se vencia tentando de novo e a recompensa vinha do próprio jogo. Inserir o cartucho, jogar, desligar, e continuar de onde parou na próxima vez.
+O insertOS devolve esse tempo. Aqui não há turbo, nem avanço rápido, nem como voltar atrás. O jogo corre no ritmo em que foi feito, e cada botão faz apenas o que fazia no aparelho que cabia nas suas mãos.
+
+Uma fase difícil não se pula: se aprende. A vitória não cai numa chuva de recompensas fáceis; chega devagar, tentativa após tentativa, e por isso fica.
+
+Desacelerar não é perder nada. É reencontrar a paciência, o silêncio entre uma partida e outra, e a calma de desligar o console sabendo que ele vai esperar por você exatamente onde você parou.
+
+*Inserir. Jogar. Desligar. Voltar.*
 
 ## Como é
 
