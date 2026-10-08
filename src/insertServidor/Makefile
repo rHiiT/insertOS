@@ -7,7 +7,8 @@ CFLAGS += -Wall -Wextra -I../insertLauncher -I$(CIVETWEB)
 # CivetWeb so com HTTP: sem SSL, CGI, Lua, Duktape, zlib e HTTP/2
 CIVETWEB = ../../third-party/civetweb
 CIVETWEB_FLAGS = -DNO_SSL -DNO_CGI -DNO_CACHING -w
-LDLIBS = -lpthread -ldl
+# zlib: ler o zip do backup dos saves (deflate). No cartao ela vem em miyoo/lib.
+LDLIBS = -lpthread -ldl -lz
 
 TARGET = insertServidor
 BUILD_DIR ?= .
@@ -21,9 +22,12 @@ $(OBJ_DIR)/civetweb.o: $(CIVETWEB)/civetweb.c $(CIVETWEB)/civetweb.h
 	@mkdir -p $(OBJ_DIR)
 	$(CC) -O2 $(CIVETWEB_FLAGS) -I$(CIVETWEB) -c -o $@ $<
 
-$(BUILD_DIR)/$(TARGET): insertServidor.c ../insertLauncher/biblioteca.c ../insertLauncher/biblioteca.h $(OBJ_DIR)/civetweb.o
+# Regras da biblioteca e horas jogadas: as mesmas do launcher
+FONTES = insertServidor.c rotas_biblioteca.c ../insertLauncher/biblioteca.c ../insertLauncher/atividade.c
+
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h ../insertLauncher/atividade.h $(OBJ_DIR)/civetweb.o
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ insertServidor.c ../insertLauncher/biblioteca.c $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
 
 # Roda no PC na porta 8080, com estado e saves em /tmp. O relogio do PC
 # nunca muda: INSERT_RELOGIO_ARQ so anota o que o console faria.

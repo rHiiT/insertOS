@@ -7,7 +7,8 @@
 // SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
 // rede do console nao ha internet), guardar redes Wi-Fi para a internet do
 // console, ver e apagar as capturas de tela, baixar os registros num zip e
-// acertar o relogio pela hora do celular.
+// acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota e
+// manual, versoes do save e backup de todos os saves: rotas_biblioteca.c.
 //
 // Acesso: PIN de 6 digitos mostrado no console (o QR code ja o leva na URL).
 // O PIN vale uma vez; a cada uso ou 5 erros vira outro. Quem acerta recebe
@@ -48,12 +49,13 @@
 
 #include "biblioteca.h"
 #include "civetweb.h"
+#include "rotas_biblioteca.h"
+#include "servidor.h"
 
 #define MAX_SESSOES 8
 #define TAM_TOKEN 32             // hex de 16 bytes aleatorios
 #define TENTATIVAS_PIN 5         // erros antes de trocar o PIN
 #define MAX_ENVIO_ARQS 64        // arquivos por envio
-#define MAX_SAVE_BYTES (1 << 20) // saves de GB/GBA tem ate 128 KiB; 1 MiB de folga
 #define MAX_ENVIOS 8             // envios ao mesmo tempo (o CivetWeb roda 4 threads)
 #define MAX_REDES 32             // redes Wi-Fi listadas na pagina
 #define MAX_CONF_WIFI (64 << 10) // wpa_supplicant.conf maior que isso: algo errado
@@ -63,27 +65,16 @@
 #define MAX_ZIP_ARQ (4 << 20)       // por arquivo; maior que isso, so o final
 #define DIFERENCA_RELOGIO_MS 120000 // so acerta o relogio com mais de 2 min de diferenca
 
-static struct {
-    const char *roms, *web, *fonte, *estado, *recentes, *chave, *status, *res;
-    const char *wifi, *fotos, *logs, *log, *fuso, *relogio_arq;
-    bool relogio;
-    char capas[MAX_CAMINHO + 8];
-    const char *porta;
-} cfg = {.porta = "80"};
+servidor_cfg_t cfg = {.porta = "80"};
 
-// Tudo que le ou muda a biblioteca, o PIN ou o status passa por esta trava:
-// o CivetWeb atende cada pedido numa thread.
-static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static char pin[7];
 static int erros_pin;
 static char sessoes[MAX_SESSOES][TAM_TOKEN + 1];
 static int num_sessoes;
 static char evento[256];
 static int seq; // muda a cada alteracao na biblioteca: o launcher reescaneia ao fechar
-// Contadores da sessao, para o console mostrar quanto mudou
-static struct {
-    int jogos, capas, saves, apagados;
-} feitos;
+feitos_t feitos;
 // Envios em andamento: o status mostra o arquivo do mais recente (o launcher
 // pede confirmacao para fechar a tela no meio de um envio)
 static struct {
@@ -92,13 +83,13 @@ static struct {
     char nome[MAX_NOME];
 } envios[MAX_ENVIOS];
 static unsigned long ordem_envio;
-static jogo_t jogos[MAX_JOGOS];
-static int num_jogos;
+jogo_t jogos[MAX_JOGOS];
+int num_jogos;
 static volatile sig_atomic_t parar;
 
 // --------------------------------------------------------------- utilidades
 
-static void aleatorio(unsigned char *buf, size_t n)
+void aleatorio(unsigned char *buf, size_t n)
 {
     int fd = open("/dev/urandom", O_RDONLY);
     if (fd < 0 || read(fd, buf, n) != (ssize_t)n) {
@@ -119,7 +110,7 @@ static void novo_pin(void)
 
 // Arquivo de status para o launcher. Temporario + rename: o launcher nunca
 // le um arquivo pela metade.
-static void escrever_status(void)
+void escrever_status(void)
 {
     if (!cfg.status)
         return;
@@ -144,7 +135,7 @@ static void escrever_status(void)
 }
 
 // `muda`: a biblioteca mudou (jogos, capas ou saves) e o launcher reescaneia ao fechar.
-static void registrar_evento(bool muda, const char *fmt, ...)
+void registrar_evento(bool muda, const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -158,19 +149,13 @@ static void registrar_evento(bool muda, const char *fmt, ...)
     escrever_status();
 }
 
-static void reescanear(void)
+void reescanear(void)
 {
-    num_jogos = escanear(cfg.roms, 2, jogos, 0, MAX_JOGOS);
+    num_jogos = escanear_biblioteca(cfg.roms, jogos, MAX_JOGOS);
     carregar_capas(cfg.capas, jogos, num_jogos);
 }
 
-// Texto JSON numa memoria que cresce.
-typedef struct {
-    char *p;
-    size_t n, cap;
-} buf_t;
-
-static void bput(buf_t *b, const char *fmt, ...)
+void bput(buf_t *b, const char *fmt, ...)
 {
     for (;;) {
         va_list ap;
@@ -186,7 +171,7 @@ static void bput(buf_t *b, const char *fmt, ...)
     }
 }
 
-static void bstr(buf_t *b, const char *s)
+void bstr(buf_t *b, const char *s)
 {
     bput(b, "\"");
     for (; *s; s++) {
@@ -203,8 +188,8 @@ static void bstr(buf_t *b, const char *s)
 
 // ----------------------------------------------------------------- respostas
 
-static void responder(struct mg_connection *conn, int status, const char *tipo, const char *corpo, size_t n,
-                      const char *cookie)
+void responder(struct mg_connection *conn, int status, const char *tipo, const char *corpo, size_t n,
+               const char *cookie)
 {
     char tam[24];
     snprintf(tam, sizeof(tam), "%zu", n);
@@ -218,17 +203,17 @@ static void responder(struct mg_connection *conn, int status, const char *tipo, 
     mg_write(conn, corpo, n);
 }
 
-static int json(struct mg_connection *conn, buf_t *b)
+int json(struct mg_connection *conn, buf_t *b)
 {
     responder(conn, 200, "application/json; charset=utf-8", b->p ? b->p : "{}", b->p ? b->n : 2, NULL);
     free(b->p);
     return 200;
 }
 
-static int ok(struct mg_connection *conn) { return responder(conn, 200, "application/json", "{}", 2, NULL), 200; }
+int ok(struct mg_connection *conn) { return responder(conn, 200, "application/json", "{}", 2, NULL), 200; }
 
 // Erros vao como texto curto, em portugues: a pagina mostra como esta.
-static int erro(struct mg_connection *conn, int status, const char *msg)
+int erro(struct mg_connection *conn, int status, const char *msg)
 {
     responder(conn, status, "text/plain; charset=utf-8", msg, strlen(msg), NULL);
     return status;
@@ -236,20 +221,20 @@ static int erro(struct mg_connection *conn, int status, const char *msg)
 
 // Valor de um campo do corpo (form-urlencoded) ou da query string.
 // Ausente ou maior que `saida`: false (e `saida` vazio).
-static bool campo(const char *dados, const char *nome, char *saida, size_t n)
+bool campo(const char *dados, const char *nome, char *saida, size_t n)
 {
     *saida = '\0';
     return dados && mg_get_var(dados, strlen(dados), nome, saida, n) >= 0;
 }
 
 // Como campo(), mas distingue ausente (true, vazio) de grande demais (false).
-static bool campo_opcional(const char *dados, const char *nome, char *saida, size_t n)
+bool campo_opcional(const char *dados, const char *nome, char *saida, size_t n)
 {
     *saida = '\0';
     return !dados || mg_get_var(dados, strlen(dados), nome, saida, n) != -2;
 }
 
-static bool ler_corpo(struct mg_connection *conn, char *buf, size_t n)
+bool ler_corpo(struct mg_connection *conn, char *buf, size_t n)
 {
     size_t k = 0;
     int r;
@@ -313,7 +298,7 @@ static int api_entrar(struct mg_connection *conn)
 
 // Caminho relativo a pasta de ROMs ("GB/Tetris.gb"), como a pagina identifica
 // um jogo. Recusa ".." e partes ocultas, e so aceita jogos que existem.
-static int jogo_por_id(const char *id)
+int jogo_por_id(const char *id)
 {
     if (!*id || id[0] == '/' || strstr(id, "/.") || id[0] == '.' || strstr(id, ".."))
         return -1;
@@ -325,9 +310,9 @@ static int jogo_por_id(const char *id)
     return -1;
 }
 
-static const char *id_do_jogo(const jogo_t *j) { return j->caminho + strlen(cfg.roms) + 1; }
+const char *id_do_jogo(const jogo_t *j) { return j->caminho + strlen(cfg.roms) + 1; }
 
-static long long tamanho(const char *caminho)
+long long tamanho(const char *caminho)
 {
     struct stat st;
     return stat(caminho, &st) == 0 ? (long long)st.st_size : 0;
@@ -352,6 +337,7 @@ static int api_biblioteca(struct mg_connection *conn)
     buf_t b = {0};
     pthread_mutex_lock(&trava);
     reescanear();
+    extras_iniciar(); // horas jogadas de todos, numa consulta so
     bput(&b, "{\"sistemas\":[");
     for (int s = 0; s < NUM_SISTEMAS; s++) {
         bput(&b, "%s{\"chave\":", s ? "," : "");
@@ -375,7 +361,9 @@ static int api_biblioteca(struct mg_connection *conn)
             bput(&b, ",\"tamanho\":%lld,\"capa\":\"%s\",\"imagem\":%s,\"saves\":[", tamanho(j->caminho),
                  CAPA_CHAVE[j->capa], existe(img) ? "true" : "false");
             listar_saves(j->caminho, save_json, &b);
-            bput(&b, "]}");
+            bput(&b, "]");
+            extras_json(&b, j); // nome, oculto, horas, nota e manual
+            bput(&b, "}");
             primeiro = false;
         }
         bput(&b, "]}");
@@ -529,7 +517,7 @@ typedef struct {
     int vaga; // posicao em `envios` (-1: sem vaga, nao aparece no status)
 } envio_t;
 
-static bool nome_seguro(const char *nome)
+bool nome_seguro(const char *nome)
 {
     if (!*nome || nome[0] == '.' || strchr(nome, '/') || strchr(nome, '\\') || strlen(nome) >= MAX_NOME)
         return false;
@@ -543,6 +531,39 @@ static void parcial_de(const char *final, char *saida, size_t n)
 {
     const char *barra = strrchr(final, '/');
     snprintf(saida, n, "%.*s/.%s.parcial", (int)(barra - final), final, barra + 1);
+}
+
+// Vagas do status de envios para os modulos de rotas (receber() faz o mesmo
+// por dentro). Com a trava.
+int envio_ocupar(void)
+{
+    for (int v = 0; v < MAX_ENVIOS; v++)
+        if (!envios[v].ocupado) {
+            envios[v].ocupado = true;
+            envios[v].nome[0] = '\0';
+            return v;
+        }
+    return -1;
+}
+
+void envio_arquivo(int vaga, const char *nome)
+{
+    if (vaga < 0)
+        return;
+    envios[vaga].ordem = ++ordem_envio;
+    snprintf(envios[vaga].nome, sizeof(envios[vaga].nome), "%s", nome);
+    for (char *c = envios[vaga].nome; *c; c++)
+        if (*c == '\n' || *c == '\r')
+            *c = ' ';
+    escrever_status();
+}
+
+void envio_liberar(int vaga)
+{
+    if (vaga < 0)
+        return;
+    envios[vaga].ocupado = false;
+    escrever_status();
 }
 
 // Pasta de core de um save existente do jogo ("<prefixo>srm").
@@ -575,7 +596,7 @@ static const char *tamanho_legivel(long long n, char *saida, size_t m)
 //   tambem vale.
 // ROM curta demais para ter cabecalho (arquivo de teste): sem conferencia.
 // Devolve NULL se ok ou a mensagem de recusa.
-static const char *validar_save(const jogo_t *j, const char *save, long long tam, char *msg, size_t n)
+const char *validar_save(const jogo_t *j, const char *save, long long tam, char *msg, size_t n)
 {
     FILE *f = fopen(j->caminho, "rb");
     if (!f)
@@ -737,7 +758,9 @@ static int envio_guardado(const char *path, long long tam, void *dados)
             remove(path);
             return MG_FORM_FIELD_HANDLE_NEXT;
         }
-        // O save atual vira a copia anterior (".bak"): da para desfazer
+        // O save atual vira a copia anterior (".bak"): da para desfazer. E
+        // entra no historico de versoes, se ainda nao estava.
+        historico_registrar(e->alvo.caminho);
         char bak[MAX_CAMINHO * 2 + 24];
         snprintf(bak, sizeof(bak), "%s.bak", e->final[k]);
         if (existe(e->final[k]))
@@ -838,18 +861,8 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
     else if (e->recebidos > 0) {
         // Com savestate_auto_load o estado automatico entraria por cima do
         // save novo: sem ele, o jogo abre do save, como num console.
-        char prefixo[MAX_CAMINHO], estado[MAX_CAMINHO * 2];
-        prefixo_saves(e->alvo.caminho, prefixo, sizeof(prefixo));
-        // O estado vira copia anterior junto com o save (restaurar devolve os dois).
-        char bak[MAX_CAMINHO * 2 + 8];
-        snprintf(estado, sizeof(estado), "%s/states/%s/%sstate.auto", pasta_saves(), e->core, prefixo);
-        snprintf(bak, sizeof(bak), "%s.bak", estado);
-        if (existe(estado))
-            rename(estado, bak);
-        else
-            remove(bak); // a copia de estado antiga nao combina com o save anterior novo
-        snprintf(estado, sizeof(estado), "%s/states/%s/%sstate.auto.png", pasta_saves(), e->core, prefixo);
-        remove(estado);
+        afastar_estado_auto(e->alvo.caminho, e->core);
+        historico_registrar(e->alvo.caminho);
         feitos.saves++;
         registrar_evento(true, "Save: %s", e->alvo.nome);
     }
@@ -918,6 +931,7 @@ static int api_save_restaurar(struct mg_connection *conn)
     if (i >= 0)
         listar_saves(jogos[i].caminho, restaurar_um, &restaurados);
     if (restaurados > 0) {
+        historico_registrar(jogos[i].caminho);
         feitos.saves++;
         registrar_evento(true, "Save restaurado: %s", jogos[i].nome);
     }
@@ -995,13 +1009,13 @@ static int api_sgdb(struct mg_connection *conn)
 static pthread_mutex_t trava_log = PTHREAD_MUTEX_INITIALIZER;
 static int fuso_seg; // segundos a leste do UTC (do .tz), para a hora local
 
-static void hora_local(time_t t, struct tm *tm)
+void hora_local(time_t t, struct tm *tm)
 {
     time_t local = t + fuso_seg;
     gmtime_r(&local, tm);
 }
 
-static void anotar(const char *fmt, ...)
+void anotar(const char *fmt, ...)
 {
     char msg[512];
     va_list ap;
@@ -1030,7 +1044,7 @@ static void anotar(const char *fmt, ...)
 
 // Grava `texto` em `caminho` por um temporario: quem le nunca ve o arquivo
 // pela metade, e um corte de energia deixa o antigo inteiro.
-static bool gravar_arquivo(const char *caminho, const char *texto, size_t n, mode_t modo)
+bool gravar_arquivo(const char *caminho, const char *texto, size_t n, mode_t modo)
 {
     char tmp[MAX_CAMINHO + 8];
     snprintf(tmp, sizeof(tmp), "%s.tmp", caminho);
@@ -1049,7 +1063,7 @@ static bool gravar_arquivo(const char *caminho, const char *texto, size_t n, mod
 
 // Arquivo inteiro numa memoria nova (terminada em '\0'). Ausente: texto
 // vazio. Maior que `max`: NULL.
-static char *ler_arquivo_todo(const char *caminho, size_t max)
+char *ler_arquivo_todo(const char *caminho, size_t max)
 {
     FILE *f = fopen(caminho, "rb");
     char *p = malloc(max + 2);
@@ -1610,16 +1624,8 @@ static int api_foto_apagar(struct mg_connection *conn)
 // uma passada calcula o CRC32 de cada arquivo, outra envia. Limites: 4 MB por
 // arquivo (maior que isso vai so o final, a parte mais recente) e 20 MB no
 // total (os mais recentes primeiro). O LEIAME.txt do zip conta o que foi
-// cortado ou ficou de fora.
-
-typedef struct {
-    char caminho[MAX_CAMINHO * 2];
-    char nome[MAX_CAMINHO];
-    long long inicio, tam, inteiro, mtime;
-    long long deslocamento; // do cabecalho local no zip
-    uint32_t crc;
-    uint16_t hora, data;
-} zip_item_t;
+// cortado ou ficou de fora. O backup dos saves (rotas_biblioteca.c) usa o
+// mesmo zip_transmitir.
 
 static uint32_t crc_tabela[256];
 static pthread_once_t crc_uma_vez = PTHREAD_ONCE_INIT;
@@ -1634,8 +1640,9 @@ static void crc_iniciar(void)
     }
 }
 
-static uint32_t crc_somar(uint32_t crc, const unsigned char *p, size_t n)
+uint32_t crc_somar(uint32_t crc, const unsigned char *p, size_t n)
 {
+    pthread_once(&crc_uma_vez, crc_iniciar);
     crc = ~crc;
     while (n--)
         crc = crc_tabela[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
@@ -1679,7 +1686,7 @@ static int mais_recente(const void *a, const void *b)
     return strcmp(x->nome, y->nome);
 }
 
-static void dos_hora(long long t, uint16_t *hora, uint16_t *data)
+void dos_hora(long long t, uint16_t *hora, uint16_t *data)
 {
     struct tm tm;
     hora_local((time_t)t, &tm);
@@ -1735,7 +1742,7 @@ static bool zip_enviar(struct mg_connection *conn, const void *p, size_t n)
 }
 
 // CRC32 de `tam` bytes a partir de `inicio`; devolve quantos deu para ler
-static long long crc_do_arquivo(zip_item_t *z)
+long long crc_do_arquivo(zip_item_t *z)
 {
     FILE *f = fopen(z->caminho, "rb");
     unsigned char buf[16384];
@@ -1815,9 +1822,23 @@ static int api_diagnostico(struct mg_connection *conn)
     zip_item_t *leiame = &itens[n++];
     snprintf(leiame->nome, sizeof(leiame->nome), "LEIAME.txt");
     leiame->tam = leia.n;
+    leiame->memoria = leia.p;
     leiame->crc = crc_somar(0, (const unsigned char *)leia.p, leia.n);
     dos_hora(time(NULL), &leiame->hora, &leiame->data);
 
+    char nome_zip[64];
+    strftime(nome_zip, sizeof(nome_zip), "insertOS-diagnostico-%Y-%m-%d-%H%M.zip", &agora);
+    zip_transmitir(conn, itens, n, nome_zip);
+    free(leia.p);
+    free(itens);
+    return 200;
+}
+
+// Manda o zip inteiro: cabecalhos locais com os dados, lista central e fim.
+// Cada item vai com exatamente z->tam bytes (o Content-Length ja foi): se o
+// arquivo encolheu, o resto vai com zeros.
+void zip_transmitir(struct mg_connection *conn, zip_item_t *itens, int n, const char *nome_zip)
+{
     long long total = 0, central = 0;
     for (int i = 0; i < n; i++) {
         itens[i].deslocamento = total;
@@ -1827,8 +1848,7 @@ static int api_diagnostico(struct mg_connection *conn)
     long long inicio_central = total;
     total += central + 22;
 
-    char tam[24], disp[128], nome_zip[64];
-    strftime(nome_zip, sizeof(nome_zip), "insertOS-diagnostico-%Y-%m-%d-%H%M.zip", &agora);
+    char tam[24], disp[MAX_NOME + 32];
     snprintf(tam, sizeof(tam), "%lld", total);
     snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", nome_zip);
     mg_response_header_start(conn, 200);
@@ -1843,8 +1863,8 @@ static int api_diagnostico(struct mg_connection *conn)
     for (int i = 0; i < n && ok; i++) {
         zip_item_t *z = &itens[i];
         ok = zip_enviar(conn, cab, zip_cabecalho(cab, z, false));
-        if (z == leiame) {
-            ok = ok && zip_enviar(conn, leia.p, leia.n);
+        if (z->memoria) {
+            ok = ok && zip_enviar(conn, z->memoria, z->tam);
             continue;
         }
         FILE *f = fopen(z->caminho, "rb");
@@ -1852,7 +1872,6 @@ static int api_diagnostico(struct mg_connection *conn)
             fclose(f);
             f = NULL;
         }
-        // Sempre z->tam bytes: o Content-Length ja foi
         for (long long enviado = 0; ok && enviado < z->tam;) {
             long long falta = z->tam - enviado;
             size_t k = falta < (long long)sizeof(buf) ? (size_t)falta : sizeof(buf);
@@ -1877,9 +1896,6 @@ static int api_diagnostico(struct mg_connection *conn)
         q = le16(q, 0); // comentario
         zip_enviar(conn, cab, q - cab);
     }
-    free(leia.p);
-    free(itens);
-    return 200;
 }
 
 // -------------------------------------------------------------------- rotas
@@ -1907,6 +1923,9 @@ static int rotear(struct mg_connection *conn, void *dados)
         return erro(conn, 404, "Página não encontrada.");
     if (!autenticado(conn))
         return erro(conn, 401, "Digite o PIN que aparece no console.");
+    int r = rotas_biblioteca(conn, ri->request_method, uri, query); // nome, nota, manual, versoes, backup
+    if (r)
+        return r;
 
     if (get && strcmp(uri, "/api/biblioteca") == 0)
         return api_biblioteca(conn);
@@ -2033,6 +2052,8 @@ int main(int argc, char **argv)
         return 2;
     }
     snprintf(cfg.capas, sizeof(cfg.capas), "%s.capas", cfg.estado);
+    definir_raiz_roms(cfg.roms);
+    rotas_biblioteca_iniciar();
     // INSERT_RELOGIO_ARQ: o relogio do sistema nunca muda, so se anota o que
     // mudaria (vale mais que --relogio)
     cfg.relogio_arq = getenv("INSERT_RELOGIO_ARQ");
