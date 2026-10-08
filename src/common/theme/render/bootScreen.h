@@ -6,6 +6,8 @@
 #include "battery.h"
 #include "header.h"
 
+#define BOOTSCREEN_FONT "/mnt/SDCARD/.tmp_update/res/fonts/DepartureMono-Regular.otf"
+
 void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const char *version_str, const char *message_str, int battery_percentage)
 {
     SDL_Surface *bg = resource_getSurface(background);
@@ -13,8 +15,11 @@ void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const c
         SDL_BlitSurface(bg, NULL, screen, NULL);
     }
 
-    TTF_Font *font = theme_loadFont(theme()->path, theme()->hint.font, 18 * g_scale);
-    SDL_Color color = theme()->total.color;
+    // OrangeOS: versao e mensagem na fonte e na cor do sistema (Departure
+    // Mono 22 px, ZINC_400), nao nas do tema. Sem a fonte, cai na do tema.
+    TTF_Font *font = exists(BOOTSCREEN_FONT) ? theme_loadFont(theme()->path, BOOTSCREEN_FONT, 22)
+                                             : theme_loadFont(theme()->path, theme()->hint.font, 18 * g_scale);
+    SDL_Color color = {0xA1, 0xA1, 0xAA};
 
     if (strlen(version_str) > 0) {
         SDL_Surface *version = TTF_RenderUTF8_Blended(font, version_str, color);

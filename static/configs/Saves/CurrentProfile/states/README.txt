@@ -1,4 +1,4 @@
-Onion help file
+OrangeOS: pasta de cada console (tabela herdada do Onion)
 Console     <>  Save folder
 
 ARCADE          FB Alpha

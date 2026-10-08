@@ -174,7 +174,7 @@ get_install_stats() {
 
     echo "STATS"
     echo "Install RA check:" $install_ra
-    echo "Onion total:" $total_core
+    echo "OrangeOS total:" $total_core
     echo "RetroArch total:" $total_ra
 }
 
@@ -232,12 +232,12 @@ run_installation() {
     sleep 1
 
     verb="Atualizando"
-    verb2="Update"
+    verb2="Atualização concluída"
 
     if [ $reset_configs -eq 1 ]; then
         verb="Instalando"
-        verb2="Installation"
-        echo "Preparing installation..." >> /tmp/.update_msg
+        verb2="Instalação concluída"
+        echo "Preparando a instalação…" >> /tmp/.update_msg
 
         # Backup important stock files
         backup_system
@@ -253,7 +253,7 @@ run_installation() {
         rm -rf App Emu RApp miyoo
 
     elif [ $system_only -ne 1 ]; then
-        echo "Preparing update..." >> /tmp/.update_msg
+        echo "Preparando a atualização…" >> /tmp/.update_msg
 
         # Ensure packages are fresh !
         rm -rf /mnt/SDCARD/App/PackageManager 2> /dev/null
@@ -263,11 +263,11 @@ run_installation() {
 
     if [ $install_ra -eq 1 ]; then
         verify_file
-        install_core "1/2: $verb OrangeOS..."
-        install_retroarch "2/2: $verb RetroArch..."
+        install_core "1/2: $verb OrangeOS…"
+        install_retroarch "2/2: $verb RetroArch…"
     else
         verify_file
-        install_core "1/1: $verb OrangeOS..."
+        install_core "1/1: $verb OrangeOS…"
         echo "Skipped installing RetroArch"
         rm -f $RA_PACKAGE_FILE
         rm -f $RA_PACKAGE_VERSION_FILE
@@ -287,7 +287,7 @@ run_installation() {
         ./drastic_migration.sh
     fi
 
-    echo "Finishing up - Get ready!" >> /tmp/.update_msg
+    echo "Terminando…" >> /tmp/.update_msg
 
     if [ $reset_configs -eq 1 ]; then
         refresh_roms
@@ -338,12 +338,12 @@ run_installation() {
     #########################################################################################
 
     if [ $DEVICE_ID -eq MODEL_MM ]; then
-        echo "$verb2 complete!" >> /tmp/.update_msg
+        echo "$verb2!" >> /tmp/.update_msg
         touch $sysdir/.waitConfirm
         touch $sysdir/.installed
         sync
     else
-        echo "$verb2 complete - Rebooting..." >> /tmp/.update_msg
+        echo "$verb2. Reiniciando…" >> /tmp/.update_msg
     fi
 
     installUI &
@@ -353,7 +353,7 @@ run_installation() {
         counter=10
 
         while [ -f $sysdir/.waitConfirm ] && [ $counter -ge 0 ]; do
-            echo "Press A to turn off (""$counter""s)" >> /tmp/.update_msg
+            echo "Aperte A para desligar (""$counter""s)" >> /tmp/.update_msg
             counter=$((counter - 1))
             sleep 1
         done
@@ -369,7 +369,7 @@ run_installation() {
 }
 
 install_core() {
-    echo ":: Install Onion"
+    echo ":: Install OrangeOS"
     msg="$1"
 
     if [ ! -f "$CORE_PACKAGE_FILE" ]; then
@@ -386,7 +386,7 @@ install_core() {
     # Remove old lang files
     rm -rf /mnt/SDCARD/miyoo/app/lang_backup 2> /dev/null
 
-    # Onion core installation / update.
+    # OrangeOS core installation / update.
     cd /
     unzip_progress "$CORE_PACKAGE_FILE" "$msg" /mnt/SDCARD
 
@@ -571,7 +571,7 @@ run_migration_scripts() {
         rm -f "$MIGRATION_LIST_FILE"
         mv temp "$MIGRATION_LIST_FILE"
 
-        echo "0/$count: Running migrations... 0%" >> /tmp/.update_msg
+        echo "0/$count: Ajustando o sistema… 0%" >> /tmp/.update_msg
         local n=0
         local max_id=0
 
@@ -585,7 +585,7 @@ run_migration_scripts() {
             eval "$entry"
 
             local percent=$((n * 100 / count))
-            echo "$n/$count: Running migrations... $percent%" >> /tmp/.update_msg
+            echo "$n/$count: Ajustando o sistema… $percent%" >> /tmp/.update_msg
 
             if [ $migration_id -gt $max_id ]; then
                 max_id=$migration_id
@@ -632,7 +632,7 @@ unzip_progress() {
 
     verify_file
 
-    echo "Verifying package..." > /tmp/.update_msg
+    echo "Conferindo o pacote…" > /tmp/.update_msg
     sleep 3
 
     if [ -f "/mnt/SDCARD/.tmp_update/onion.pak" ]; then
@@ -678,7 +678,7 @@ unzip_progress() {
         value=$(echo "$last_line" | sed 's/.* \([0-9]\+\)%.*/\1/')
         if [ "$value" -eq "$value" ] 2> /dev/null; then # check if the value is numeric
             if [ $value -eq 0 ]; then
-                echo "Preparing file system..." > /tmp/.update_msg # It gets stuck a bit at 0%, so don't show percentage yet
+                echo "Preparando o cartão…" > /tmp/.update_msg # It gets stuck a bit at 0%, so don't show percentage yet
             else
                 echo "$msg $value%" > /tmp/.update_msg # Now we can show completion percentage
             fi
