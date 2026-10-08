@@ -67,7 +67,6 @@ ul.lista > li { background: var(--superficie); margin: 8px 0; }
 .detalhe { padding: 0 16px 16px; border-top: 2px solid var(--destaque); }
 .capa { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
 .capa canvas { width: 112px; height: auto; image-rendering: pixelated; flex: none; }
-.progresso { margin-top: 12px; }
 .capa > div { flex: 1; }
 .linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .linha > * { flex: 1; }
@@ -91,15 +90,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 #caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
 .fila { background: var(--superficie); margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
 .fechar { margin-top: 24px; } /* longe do Apagar jogo */
-.campo-senha { display: flex; gap: 8px; }
-.campo-senha input { flex: 1; }
-.campo-senha button { flex: none; }
-.sgdb { margin-top: 12px; }
-.grades { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.grades button { padding: 0; min-height: 0; background: var(--destaque); aspect-ratio: 1; overflow: hidden; }
-.grades.largas button { aspect-ratio: 460 / 215; }
-.grades img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.resultados button { width: 100%; justify-content: space-between; margin-top: 8px; text-align: left; }
+.inteiro { white-space: nowrap; } /* "Wi-Fi" nao quebra no hifen */
 #pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
 </style>
 </head>
@@ -146,35 +137,16 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
     </section>
 
     <section data-painel="ajustes" hidden>
-      <h2>Wi-Fi de casa</h2>
-      <p class="sec" id="wifi-atual"></p>
-      <form id="form-wifi">
-        <label for="ssid">Nome da rede</label>
-        <input id="ssid" autocomplete="off" autocapitalize="off" maxlength="32" required class="cortado">
-        <label for="senha">Senha</label>
-        <div class="campo-senha">
-          <input id="senha" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63" class="cortado">
-          <button type="button" class="cortado" id="ver-senha" aria-controls="senha" aria-pressed="false">Mostrar</button>
-        </div>
-        <p class="sec">Na próxima vez que você abrir "Conectar celular", o console entra nesta rede. Se ela não estiver ao alcance, ele cria a própria rede de novo.</p>
-        <button class="primario cortado">Salvar rede</button>
-      </form>
-
       <h2>SteamGridDB</h2>
+      <p>Com a chave salva, o console busca capas sozinho quando está no <span class="inteiro">Wi-Fi</span>: ligue em Ajustes › <span class="inteiro">Wi-Fi</span> no console e escolha em Opções do jogo › Capa. Pela rede do console não há internet.</p>
       <p class="sec" id="sgdb-atual"></p>
       <form id="form-sgdb">
         <label for="chave">Chave da API</label>
-        <input id="chave" autocomplete="off" autocapitalize="off" spellcheck="false" class="cortado">
-        <p class="sec">Crie a sua em <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (Preferences, API). Ela serve para buscar capas.</p>
+        <input id="chave" autocomplete="off" autocapitalize="off" spellcheck="false" required class="cortado">
+        <p class="sec">Crie a sua em <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (Preferences, API).</p>
         <div class="linha">
-          <button class="primario cortado">Salvar chave</button>
+          <button class="primario cortado" id="sgdb-salvar">Salvar chave</button>
           <button type="button" class="cortado" id="sgdb-remover">Remover</button>
-        </div>
-        <div class="linha"><button type="button" class="cortado" id="sgdb-todos" hidden>Buscar capas para todos os jogos</button></div>
-        <div class="progresso" id="sgdb-progresso" hidden>
-          <p class="sec" id="sgdb-progresso-msg" aria-live="polite"></p>
-          <div class="barra"><div id="sgdb-progresso-barra"></div></div>
-          <div class="linha"><button type="button" class="cortado" id="sgdb-parar" hidden>Parar</button></div>
         </div>
       </form>
     </section>
@@ -195,13 +167,6 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
         <div class="linha"><button class="cortado btn-remover-img" hidden>Remover imagem</button></div>
       </div>
     </div>
-    <div class="linha"><button class="cortado btn-sgdb" hidden>Buscar no SteamGridDB</button></div>
-    <div class="sgdb" hidden>
-      <form class="linha form-sgdb"><input class="cortado termo" autocomplete="off" required><button class="primario cortado" style="flex:none">Buscar</button></form>
-      <p class="sec msg-sgdb"></p>
-      <div class="resultados"></div>
-      <div class="grades"></div>
-    </div>
     <h2>Saves</h2>
     <p class="sec">Um save novo só entra se tiver o tamanho que este jogo usa; o anterior fica guardado como "Save anterior".</p>
     <div class="saves"></div>
@@ -220,7 +185,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const CAPAS = { auto: "Automática", gerada: "Gerada", jogo: "Do jogo", cartao: "Do cartão" };
-let biblioteca = null, sistemaAtual = null, aberto = null, temChave = false;
+let biblioteca = null, sistemaAtual = null, aberto = null;
 let entrou = false; // ja passou do PIN: perder a sessao depois disso e a tela ter fechado
 
 // Aviso no pe da tela. Sucesso some em 3 s; erro fica ate ser tocado, para
@@ -272,7 +237,6 @@ function mostrarEntrada() {
 function sessaoCaiu() {
   entrou = false;
   cancelarEnvios();
-  pararCapas();
   $("#aviso").hidden = true;
   $("#erro-pin").textContent = "";
   $("#caiu").hidden = false;
@@ -313,7 +277,6 @@ $$("nav button").forEach(b => b.addEventListener("click", () => {
 
 async function carregar() {
   try { biblioteca = await api("/api/biblioteca"); } catch (e) { return; }
-  try { temChave = !!(await api("/api/ajustes")).sgdb; } catch (e) { temChave = false; }
   const total = biblioteca.sistemas.reduce((n, s) => n + s.jogos.length, 0);
   $("#estado").textContent = total + (total === 1 ? " jogo" : " jogos");
   if (!sistemaAtual || !biblioteca.sistemas.some(s => s.chave === sistemaAtual && s.jogos.length))
@@ -419,8 +382,6 @@ function detalhe(sis, j) {
     } catch (err) { avisoErro(err.message || "Não deu para ler a imagem."); }
   };
 
-  buscaCapa(d, sis, j);
-
   const saves = $(".saves", d);
   // Copias anteriores (".bak", feitas ao enviar um save) aparecem como "Save anterior";
   // a do estado automatico volta junto ao restaurar e nao precisa de linha propria.
@@ -480,72 +441,6 @@ function detalhe(sis, j) {
     } catch (err) { avisoErro(err.message); }
   };
   return d;
-}
-
-// Capas do SteamGridDB: busca pelo nome, escolhe o jogo, toca na capa.
-// Tudo passa pelo console (a chave fica nele); a imagem escolhida vem pelo
-// console tambem e segue o mesmo caminho de "Enviar imagem".
-function buscaCapa(d, sis, j) {
-  const botao = $(".btn-sgdb", d), painel = $(".sgdb", d), msg = $(".msg-sgdb", d);
-  const resultados = $(".resultados", d), grades = $(".grades", d);
-  botao.hidden = !temChave;
-  grades.classList.toggle("largas", sis.chave === "gba");
-  $(".termo", d).value = j.nome;
-  botao.onclick = () => { painel.hidden = !painel.hidden; if (!painel.hidden) $(".form-sgdb", d).requestSubmit(); };
-
-  $(".form-sgdb", d).onsubmit = async e => {
-    e.preventDefault();
-    resultados.replaceChildren(); grades.replaceChildren();
-    msg.textContent = "Buscando...";
-    try {
-      const r = await api("/api/sgdb/buscar?termo=" + encodeURIComponent($(".termo", d).value));
-      const jogos = (r.data || []).slice(0, 8);
-      msg.textContent = jogos.length ? "Qual destes é o jogo?" : "Nada encontrado. Tente outro nome.";
-      for (const g of jogos) {
-        const b = document.createElement("button");
-        b.className = "cortado";
-        b.innerHTML = "<span></span><small></small>";
-        b.firstChild.textContent = g.name;
-        b.lastChild.textContent = g.release_date ? new Date(g.release_date * 1000).getFullYear() : "";
-        b.onclick = () => grades_(g);
-        resultados.append(b);
-      }
-      if (jogos.length === 1) grades_(jogos[0]);
-    } catch (err) { msg.textContent = err.message; }
-  };
-
-  async function grades_(g) {
-    resultados.replaceChildren();
-    msg.textContent = `Capas de ${g.name}...`;
-    try {
-      const r = await api(`/api/sgdb/grades?id=${g.id}&sistema=${sis.chave}`);
-      const capas = (r.data || []).slice(0, 24);
-      msg.textContent = capas.length ? "Toque na capa para usar." : "Este jogo ainda não tem capas neste formato.";
-      grades.replaceChildren(...capas.map(c => {
-        const b = document.createElement("button");
-        b.className = "cortado";
-        const img = document.createElement("img");
-        img.src = c.thumb; img.alt = ""; img.loading = "lazy";
-        b.append(img);
-        b.onclick = () => aplicar(c.url);
-        return b;
-      }));
-    } catch (err) { msg.textContent = err.message; }
-  }
-
-  async function aplicar(url) {
-    msg.textContent = "Baixando a capa...";
-    try {
-      const r = await fetch("/api/sgdb/imagem?url=" + encodeURIComponent(url));
-      if (!r.ok) throw new Error(await r.text());
-      const fd = new FormData();
-      fd.append("imagem", await reduzir(await r.blob()), "capa.png");
-      await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
-      mudou();
-      aviso("Capa aplicada.");
-      await carregar();
-    } catch (err) { msg.textContent = err.message || "Não deu para usar esta capa."; }
-  }
 }
 
 // ------------------------------------------------- previa do cartucho
@@ -632,66 +527,6 @@ async function desenharCartucho(tela, sis, j, capa) {
   }
   const y0 = y + (h - linhas.length * 22) / 2 + 11;
   linhas.forEach((l, i) => g.fillText(l, x + w / 2, y0 + i * 22));
-}
-
-// --------------------------------------------- capas automaticas (SGDB)
-//
-// Com a chave salva, busca capa para cada jogo sem capa: primeiro resultado
-// da busca pelo nome e a capa mais votada. PICO-8 fica de fora (cartuchos
-// tem o proprio label, e nomes como "celeste" trariam o jogo de PC). Jogos
-// com imagem ou com capa escolhida a mao sao pulados; pode rodar de novo.
-// "Parar" vale entre um jogo e outro: o jogo em andamento termina.
-let pararCapasPedido = false;
-function pararCapas() { pararCapasPedido = true; }
-$("#sgdb-parar").addEventListener("click", () => { pararCapas(); $("#sgdb-parar").disabled = true; });
-
-function termoDeBusca(nome) {
-  return nome.replace(/^(.+), The\b/, "The $1").replace(/ - /g, ": ");
-}
-
-async function capasAutomaticas() {
-  const botao = $("#sgdb-todos"), caixa = $("#sgdb-progresso"), msg = $("#sgdb-progresso-msg"), barra = $("#sgdb-progresso-barra");
-  let bib;
-  try { bib = await api("/api/biblioteca"); } catch (e) { return; }
-  const alvos = bib.sistemas.filter(s => s.chave !== "pico8")
-    .flatMap(s => s.jogos.filter(j => !j.imagem && j.capa === "auto").map(j => ({ s, j })));
-  if (!alvos.length) { aviso("Todos os jogos já têm capa."); return; }
-  const parar = $("#sgdb-parar");
-  botao.disabled = true;
-  caixa.hidden = false;
-  parar.hidden = false;
-  parar.disabled = false;
-  pararCapasPedido = false;
-  let feitas = 0, parouEm = -1;
-  const semCapa = [];
-  const fim = () => { botao.disabled = false; parar.hidden = true; if (feitas) { mudou(); carregar(); } };
-  for (let i = 0; i < alvos.length; i++) {
-    if (pararCapasPedido) { parouEm = i; break; }
-    const { s, j } = alvos[i];
-    msg.textContent = `${i + 1} de ${alvos.length} · ${j.nome}`;
-    barra.style.width = (100 * i / alvos.length) + "%";
-    try {
-      const jogo = (await api("/api/sgdb/buscar?termo=" + encodeURIComponent(termoDeBusca(j.nome)))).data?.[0];
-      const grade = jogo && (await api(`/api/sgdb/grades?id=${jogo.id}&sistema=${s.chave}`)).data?.[0];
-      if (!grade) { semCapa.push(j.nome); continue; }
-      const r = await fetch("/api/sgdb/imagem?url=" + encodeURIComponent(grade.url));
-      if (!r.ok) throw new Error(await r.text());
-      const fd = new FormData();
-      fd.append("imagem", await reduzir(await r.blob()), "capa.png");
-      await api("/api/imagem?jogo=" + encodeURIComponent(j.id), fd);
-      feitas++;
-    } catch (err) {
-      // sem internet ou chave recusada: nao adianta seguir
-      if (/internet|chave|conexão/i.test(err.message)) { msg.textContent = err.message; fim(); return; }
-      semCapa.push(j.nome);
-    }
-  }
-  if (parouEm < 0) barra.style.width = "100%";
-  const aplicadas = `${feitas} ${feitas === 1 ? "capa aplicada" : "capas aplicadas"}.`;
-  msg.textContent = (parouEm >= 0 ? `Parado: ${parouEm} de ${alvos.length} jogos vistos, ${aplicadas}` : aplicadas) +
-    (semCapa.length ? ` Sem capa encontrada: ${semCapa.join(", ")}. Dá para buscar com outro nome no painel do jogo.` : "") +
-    (parouEm >= 0 ? " Toque em Buscar capas para todos os jogos para continuar." : "");
-  fim();
 }
 
 // A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG
@@ -823,48 +658,31 @@ function enviar(arquivo, li) {
 }
 
 // ----------------------------------------------------------- ajustes
+//
+// So a chave do SteamGridDB: o console a usa para buscar capas quando esta
+// no Wi-Fi (na rede propria dele nao ha internet). A chave nunca volta
+// inteira, so o final.
 
 async function carregarAjustes() {
   let a;
-  try { a = await api("/api/ajustes"); } catch (e) { return; }
-  $("#wifi-atual").textContent = a.wifi ? `Rede salva: ${a.wifi}` : "Nenhuma rede salva: o console cria a própria rede.";
-  $("#sgdb-atual").textContent = a.sgdb ? `Chave salva (termina em ${a.sgdb}).` : "Nenhuma chave salva.";
-  $("#sgdb-remover").hidden = !a.sgdb;
-  $("#sgdb-todos").hidden = !a.sgdb;
+  try { a = await api("/api/sgdb"); } catch (e) { return; }
+  $("#sgdb-atual").textContent = a.final ? `Chave salva (termina em ${a.final}).` : "Nenhuma chave salva.";
+  $("#sgdb-salvar").textContent = a.final ? "Trocar chave" : "Salvar chave";
+  $("#sgdb-remover").hidden = !a.final;
 }
-
-$("#form-wifi").addEventListener("submit", async e => {
-  e.preventDefault();
-  try {
-    await api("/api/wifi", { ssid: $("#ssid").value, senha: $("#senha").value });
-    $("#senha").value = "";
-    aviso("Rede salva.");
-    carregarAjustes();
-  } catch (err) { avisoErro(err.message); }
-});
-
-// Mostrar a senha: um erro de digitacao so apareceria no console, na proxima vez
-$("#ver-senha").addEventListener("click", () => {
-  const campo = $("#senha"), b = $("#ver-senha"), ver = campo.type === "password";
-  campo.type = ver ? "text" : "password";
-  b.textContent = ver ? "Ocultar" : "Mostrar";
-  b.setAttribute("aria-pressed", ver);
-});
 
 $("#form-sgdb").addEventListener("submit", async e => {
   e.preventDefault();
   try {
     await api("/api/sgdb", { chave: $("#chave").value.trim() });
     $("#chave").value = "";
-    aviso("Chave salva. Buscando capas para os jogos...");
-    await carregarAjustes();
-    capasAutomaticas();
+    aviso("Chave salva.");
+    carregarAjustes();
   } catch (err) { avisoErro(err.message); }
 });
 
-$("#sgdb-todos").addEventListener("click", capasAutomaticas);
-
 $("#sgdb-remover").addEventListener("click", async () => {
+  if (!confirm("Remover a chave do SteamGridDB? O console deixa de buscar capas até você salvar outra.")) return;
   try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
   catch (err) { avisoErro(err.message); }
 });
