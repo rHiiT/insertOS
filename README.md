@@ -10,7 +10,7 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 
 ## Desacelerar
 
-Antes de tudo ser instantâneo, havia o cartucho.
+Antes de tudo ser instantâneo, havia o cartucho.\
 Você o encaixava, ligava o console e esperava a tela acender.
 
 O insertOS devolve esse tempo. Aqui não há turbo, nem avanço rápido, nem como voltar atrás. O jogo corre no ritmo em que foi feito, e cada botão faz apenas o que fazia no aparelho que cabia nas suas mãos.
