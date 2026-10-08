@@ -13,9 +13,12 @@ FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 
 all: $(BUILD_DIR)/$(TARGET)
 
-$(BUILD_DIR)/$(TARGET): orangeLauncher.c biblioteca.c biblioteca.h tokens.h keymap.h simulador.h $(QRCODEGEN)/qrcodegen.c
+# Cada tela grande fica num modulo proprio (wifi.c, sgdb.c...); interface.h liga todos.
+FONTES = $(wildcard *.c)
+
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ orangeLauncher.c biblioteca.c $(QRCODEGEN)/qrcodegen.c $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(LDFLAGS) $(LDLIBS)
 
 # Gera os moldes de cartucho (res/) a partir do pixel art em Python.
 res:

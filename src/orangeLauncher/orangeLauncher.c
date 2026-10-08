@@ -31,6 +31,7 @@
 #include <SDL/SDL_ttf.h>
 
 #include "biblioteca.h"
+#include "interface.h"
 #include "keymap.h"
 #include "qrcodegen.h"
 #include "simulador.h"
@@ -53,8 +54,8 @@ typedef struct {
     SDL_Surface *foco, *vizinho[NUM_LADOS];
 } cache_t;
 
-static jogo_t jogos[MAX_JOGOS];
-static int num_jogos;
+jogo_t jogos[MAX_JOGOS];
+int num_jogos;
 // indices de `jogos` por sistema, em ordem alfabetica
 static int pilha[NUM_SISTEMAS][MAX_JOGOS];
 static int tam_pilha[NUM_SISTEMAS];
@@ -62,9 +63,11 @@ static int foco_pilha[NUM_SISTEMAS];
 
 static molde_t moldes[NUM_SISTEMAS];
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
-static TTF_Font *fonte_body, *fonte_display;
-static SDL_Surface *video, *screen;
-static SDL_Surface *fundo_grade; // fundo do tema com a grade de pontos, feito em aplicar_tema
+TTF_Font *fonte_body, *fonte_display;
+SDL_Surface *screen;
+static SDL_Surface *video;
+const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
+static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito em aplicar_tema
 // Bordas em volta do jogo: fundo desfocado da capa (padrao) ou pretas. Ver gerar_fundo_jogo.
 static bool bordas_desfoque = true;
 
@@ -82,13 +85,13 @@ static const Uint32 PALETA_LABEL[] = {
 
 // ---------------------------------------------------------------- utilidades
 
-static SDL_Color cor_sdl(Uint32 rgb)
+SDL_Color cor_sdl(Uint32 rgb)
 {
     SDL_Color c = {(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 0};
     return c;
 }
 
-static Uint32 mapear(SDL_Surface *s, Uint32 rgb)
+Uint32 mapear(SDL_Surface *s, Uint32 rgb)
 {
     return SDL_MapRGBA(s->format, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
 }
@@ -118,12 +121,12 @@ static bool label_claro(Uint32 rgb)
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
 }
 
-static double ease_out(double t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
+double ease_out(double t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
 static double ease_in(double t) { return t * t * t; }
 static double ease_in_out(double t) { return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2; }
 
 // Conteudo de um arquivo pequeno (status, versao); "" se nao abrir.
-static void ler_arquivo(const char *arquivo, char *saida, size_t n)
+void ler_arquivo(const char *arquivo, char *saida, size_t n)
 {
     FILE *f = fopen(arquivo, "r");
     size_t k = f ? fread(saida, 1, n - 1, f) : 0;
@@ -134,7 +137,7 @@ static void ler_arquivo(const char *arquivo, char *saida, size_t n)
 
 // ------------------------------------------------------------------- texto
 
-static void texto(TTF_Font *f, const char *s, Uint32 rgb, int x, int y, bool centralizado)
+void texto(TTF_Font *f, const char *s, Uint32 rgb, int x, int y, bool centralizado)
 {
     if (!*s)
         return;
@@ -147,7 +150,7 @@ static void texto(TTF_Font *f, const char *s, Uint32 rgb, int x, int y, bool cen
     SDL_FreeSurface(t);
 }
 
-static int largura_texto(TTF_Font *f, const char *s)
+int largura_texto(TTF_Font *f, const char *s)
 {
     int w = 0, h = 0;
     TTF_SizeUTF8(f, s, &w, &h);
@@ -155,7 +158,7 @@ static int largura_texto(TTF_Font *f, const char *s)
 }
 
 // Quebra `s` em ate `max` linhas de largura `w`; a ultima ganha reticencias.
-static int quebrar(TTF_Font *f, const char *s, int w, char linhas[][MAX_NOME], int max)
+int quebrar(TTF_Font *f, const char *s, int w, char linhas[][MAX_NOME], int max)
 {
     char copia[MAX_NOME];
     snprintf(copia, sizeof(copia), "%s", s);
@@ -265,7 +268,7 @@ static SDL_PixelFormat *formato_argb(void)
     return modelo->format;
 }
 
-static SDL_Surface *carregar_png(const char *res, const char *nome)
+SDL_Surface *carregar_png(const char *res, const char *nome)
 {
     char caminho[MAX_CAMINHO];
     snprintf(caminho, sizeof(caminho), "%s/%s", res, nome);
@@ -284,7 +287,7 @@ static SDL_Surface *carregar_png(const char *res, const char *nome)
     return s;
 }
 
-static SDL_Surface *copiar(SDL_Surface *s)
+SDL_Surface *copiar(SDL_Surface *s)
 {
     // Sempre em software (ver carregar_png); mantem o alfa por pixel.
     SDL_Surface *c = SDL_ConvertSurface(s, s->format, SDL_SWSURFACE | (s->flags & SDL_SRCALPHA));
@@ -374,13 +377,13 @@ static const Uint32 PALETA_PICO8[32] = {
     0xFF9D81,
 };
 
-static SDL_Surface *superficie_32(int w, int h)
+SDL_Surface *superficie_32(int w, int h)
 {
     return SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
 }
 
 // Formato 32 bits XRGB usado nas conversoes de capa (criado uma vez).
-static SDL_PixelFormat *formato_32(void)
+SDL_PixelFormat *formato_32(void)
 {
     static SDL_Surface *modelo;
     if (!modelo)
@@ -510,7 +513,7 @@ static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
 // Recorta pelo centro para preencher w x h (sem faixas) e reduz pela media
 // dos pixels de cada area; ampliar usa o vizinho mais proximo. Feito uma vez
 // por cartucho no cache, nunca por quadro.
-static SDL_Surface *escalar_preencher(SDL_Surface *orig, int w, int h)
+SDL_Surface *escalar_preencher(SDL_Surface *orig, int w, int h)
 {
     SDL_Surface *src = SDL_ConvertSurface(orig, formato_32(), SDL_SWSURFACE);
     double escala = fmax((double)w / src->w, (double)h / src->h);
@@ -657,22 +660,6 @@ static cache_t *obter(sistema_t s, int pos)
 // Icones do Lucide (res/icones, gerados por tools/gerar_icones.py): mascaras
 // brancas pintadas com a cor do token na hora. A versao pintada fica guardada
 // e so e refeita quando a cor muda (troca de tema).
-typedef enum {
-    IC_SOL,
-    IC_LUA,
-    IC_BATERIA_CHEIA,
-    IC_BATERIA_MEDIA,
-    IC_BATERIA_BAIXA,
-    IC_BATERIA_ALERTA,
-    IC_PASTA,
-    IC_CELULAR,
-    IC_WIFI,
-    IC_CONECTADO,
-    IC_BORDAS,
-    IC_CONTROLE,
-    IC_SOBRE,
-    NUM_ICONES
-} icone_t;
 
 static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/sun-24.png",
@@ -698,7 +685,7 @@ static void carregar_icones(const char *res)
         icone_mascara[i] = carregar_png(res, ICONE_ARQUIVO[i]);
 }
 
-static void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
+void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
 {
     if (!icone_pintado[i] || icone_cor[i] != cor) {
         if (icone_pintado[i])
@@ -775,7 +762,7 @@ static void aplicar_tema(const tema_t *novo)
 // canto cortado. Pilula de contorno para informacao, preenchida para a acao
 // principal. Botoes ABXY em circulo; gatilhos L/R em retangulo cortado.
 
-static void retangulo_cortado(int x, int y, int w, int h, Uint32 cor)
+void retangulo_cortado(int x, int y, int w, int h, Uint32 cor)
 {
     Uint32 c = mapear(screen, cor);
     SDL_Rect a = {x + CANTO, y, w - 2 * CANTO, h};
@@ -786,7 +773,7 @@ static void retangulo_cortado(int x, int y, int w, int h, Uint32 cor)
 
 // `cheia`: cor de preenchimento (COR_ACAO na acao principal, COR_PERIGO na
 // destrutiva) ou 0 para pilula de contorno.
-static void pilula(int x, int y, int w, int h, Uint32 cheia)
+void pilula(int x, int y, int w, int h, Uint32 cheia)
 {
     if (cheia) {
         retangulo_cortado(x, y, w, h, cheia);
@@ -799,14 +786,14 @@ static void pilula(int x, int y, int w, int h, Uint32 cheia)
 // Faixa do item selecionado em lista: miolo COR_DESTAQUE com contorno COR_FOCO.
 // So o miolo dava 1,1:1 (claro) e 1,3:1 (escuro) contra o fundo; o contorno
 // garante os 3:1 de indicador de foco (WCAG 1.4.11) nos dois temas.
-static void faixa_foco(int x, int y, int w, int h)
+void faixa_foco(int x, int y, int w, int h)
 {
     retangulo_cortado(x, y, w, h, COR_FOCO);
     retangulo_cortado(x + BORDA, y + BORDA, w - 2 * BORDA, h - 2 * BORDA, COR_DESTAQUE);
 }
 
 // Circulo de pixel (sem suavizacao) de diametro BOTAO_TAM, linha a linha.
-static void botao_redondo(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
+void botao_redondo(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
 {
     double r = BOTAO_TAM / 2.0;
     int y0 = cy - BOTAO_TAM / 2;
@@ -819,26 +806,11 @@ static void botao_redondo(int x, int cy, const char *letra, Uint32 fundo, Uint32
     texto(fonte_body, letra, frente, x + BOTAO_TAM / 2, cy, true);
 }
 
-static void gatilho(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
+void gatilho(int x, int cy, const char *letra, Uint32 fundo, Uint32 frente)
 {
     retangulo_cortado(x, cy - BOTAO_TAM / 2, BOTAO_TAM, BOTAO_TAM, fundo);
     texto(fonte_body, letra, frente, x + BOTAO_TAM / 2, cy, true);
 }
-
-typedef enum { IT_TEXTO,
-               IT_BOTAO,
-               IT_GATILHO,
-               IT_ICONE } item_tipo_t;
-typedef struct {
-    item_tipo_t tipo;
-    const char *texto;
-    icone_t icone;
-    Uint32 cor; // 0: cor padrao do tipo
-} item_t;
-
-typedef enum { ANCORA_ESQ,
-               ANCORA_CENTRO,
-               ANCORA_DIR } ancora_t;
 
 static int largura_item(const item_t *it)
 {
@@ -852,7 +824,7 @@ static int largura_item(const item_t *it)
 // Pilula com uma fileira de itens. `x` e a borda esquerda, o centro ou a
 // borda direita, conforme a ancora. Dentro da pilula preenchida, botoes e
 // texto invertem as cores (o fundo da pilula vira a letra).
-static void chip(int x, int cy, ancora_t ancora, Uint32 cheia, const item_t *itens, int n)
+void chip(int x, int cy, ancora_t ancora, Uint32 cheia, const item_t *itens, int n)
 {
     int w = 2 * PILULA_PADDING + (n - 1) * PILULA_ESPACO;
     for (int i = 0; i < n; i++)
@@ -888,7 +860,7 @@ static void chip(int x, int cy, ancora_t ancora, Uint32 cheia, const item_t *ite
 
 // ------------------------------------------------------------------- telas
 
-static void blit_centro(SDL_Surface *s, int cx, int cy)
+void blit_centro(SDL_Surface *s, int cx, int cy)
 {
     SDL_Rect r = {cx - s->w / 2, cy - s->h / 2, 0, 0};
     SDL_BlitSurface(s, NULL, screen, &r);
@@ -904,7 +876,7 @@ static int proximo_sistema(int atual, int dir)
     return atual;
 }
 
-static void desenhar_fundo(void) { SDL_BlitSurface(fundo_grade, NULL, screen, NULL); }
+void desenhar_fundo(void) { SDL_BlitSurface(fundo_grade, NULL, screen, NULL); }
 
 // Hora local "HH:MM". ORANGE_RELOGIO fixa um valor (capturas de teste).
 static void hora_atual(char *saida, size_t n)
@@ -920,7 +892,7 @@ static void hora_atual(char *saida, size_t n)
 
 // Topo: relogio | centro (sistema com L/R, ou titulo da tela) | bateria.
 // `posicao` ("3/12", so na biblioteca) vai na pilula do sistema, entre os gatilhos.
-static void desenhar_topo(const char *centro, const char *posicao)
+void desenhar_topo(const char *centro, const char *posicao)
 {
     char hora[8];
     hora_atual(hora, sizeof(hora));
@@ -954,8 +926,8 @@ static void desenhar_topo(const char *centro, const char *posicao)
 }
 
 // Acoes no canto inferior: primeira a esquerda, segunda a direita.
-static void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32 cheia_esq, const char *botao_dir,
-                           const char *rotulo_dir)
+void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32 cheia_esq, const char *botao_dir,
+                    const char *rotulo_dir)
 {
     item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
     chip(MARGEM, BASE_CY, ANCORA_ESQ, cheia_esq, esq, 2);
@@ -1243,7 +1215,7 @@ static void desenhar_sobre(void)
     desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
-static void apresentar(void)
+void apresentar(void)
 {
     if (sim_escala > 1)
         sim_ampliar(screen, video);
@@ -1270,7 +1242,7 @@ static Uint32 tique_do_relogio(Uint32 intervalo, void *param)
 
 // ------------------------------------------------------- opcoes do jogo (Y)
 
-static void esvaziar_cache(void)
+void esvaziar_cache(void)
 {
     for (int s = 0; s < NUM_SISTEMAS; s++)
         for (int i = 0; i < JANELA_CACHE; i++)
@@ -1411,7 +1383,7 @@ static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de ca
 static Uint32 conectar_casa_desde;
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
-static void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
+void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
 {
     size_t k = strlen(chave);
     *saida = '\0';
@@ -1500,7 +1472,7 @@ static bool conectar_fechar(void)
 
 // Codigo QR escuro sobre claro em qualquer tema (leitores de QR esperam
 // assim), num quadrado de ate `lado_max` px com `cx` no centro e topo em `y`.
-static void desenhar_qr(const char *conteudo, int cx, int y, int lado_max)
+void desenhar_qr(const char *conteudo, int cx, int y, int lado_max)
 {
     static uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(10)], tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(10)];
     if (!qrcodegen_encodeText(conteudo, tmp, qr, qrcodegen_Ecc_LOW, 1, 10, qrcodegen_Mask_AUTO, true))
@@ -1519,7 +1491,7 @@ static void desenhar_qr(const char *conteudo, int cx, int y, int lado_max)
 }
 
 // Texto numa linha so, cortado com "…" se passar de `w`.
-static void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, bool centralizado)
+void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, bool centralizado)
 {
     char linha[MAX_NOME * 2];
     snprintf(linha, sizeof(linha), "%s", s);
@@ -1539,7 +1511,7 @@ static void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, 
 
 // Texto com reticencias andando (a tela nao parece travada); a posicao vem
 // do texto completo, para ele nao pular a cada ponto.
-static void texto_andando(const char *s, Uint32 cor, int cy)
+void texto_andando(const char *s, Uint32 cor, int cy)
 {
     char msg[160], cheio[160];
     snprintf(cheio, sizeof(cheio), "%s...", s);
@@ -1801,7 +1773,7 @@ static void png_bloco(FILE *f, const char *tipo, const Uint8 *dados, Uint32 n)
 // PNG RGBA sem compressao (blocos "stored" do deflate): o SDL 1.2 so grava
 // BMP, e o overlay precisa de transparencia. 1,2 MB em /tmp (memoria), lido
 // uma vez pelo RetroArch.
-static bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
+bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
 {
     size_t linha = (size_t)w * 4 + 1, cru = linha * h;
     size_t blocos = (cru + 65534) / 65535;
@@ -1854,7 +1826,7 @@ static bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
 }
 
 // Canais em int: com Uint32, "destino - origem" negativo dava a volta.
-static Uint32 misturar(Uint32 a, Uint32 b, double t)
+Uint32 misturar(Uint32 a, Uint32 b, double t)
 {
     int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
     int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;

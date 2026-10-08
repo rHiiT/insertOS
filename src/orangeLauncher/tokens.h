@@ -86,7 +86,7 @@ static const tema_t TEMA_CLARO = {
     .perigo = VERMELHO_600,
 };
 
-static const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
+extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 
 // cor: semanticos. O codigo usa so estes; resolvem para o tema ativo.
 #define COR_FUNDO (tema->fundo)
