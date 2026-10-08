@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
-## [Não lançado] - 0.1.0-alpha.2
+## [0.1.0-alpha.2] - 2026-10-08
 
 Correções e mudanças a partir do primeiro teste no aparelho.
 
