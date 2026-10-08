@@ -8,10 +8,16 @@ A proposta é **zero-config**: copiar os jogos para o cartão SD e jogar. A bibl
 
 ![Biblioteca do insertOS: cartucho de GBA em foco no carrossel](docs/ui/telas/biblioteca-escuro.png)
 
+## Desacelerar
+
+O insertOS joga como o console original jogava. Sem turbo, sem acelerar, sem voltar no tempo, sem save state a qualquer momento. O jogo anda na velocidade em que foi feito, e os botões fazem só o que faziam no aparelho de verdade.
+
+É uma escolha, não uma limitação. A proposta é desacelerar: voltar a um tempo antes da ansiedade e da chuva de dopamina fácil, em que passar de fase pedia paciência, um trecho difícil se vencia tentando de novo e a recompensa vinha do próprio jogo. Inserir o cartucho, jogar, desligar, e continuar de onde parou na próxima vez.
+
 ## Como é
 
 - **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
-- **Jogar como no console original**: sem fast-forward, save state ou rewind. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
+- **Jogar como no console original**: sem turbo, fast-forward, rewind ou save state; só os botões que o console tinha. Ao inserir o cartucho, uma tela mostra o mapa dos controles enquanto o jogo carrega. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
 - **Pixels nítidos**: escala inteira, sem filtro (GB, GBC e PICO-8 em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
 - **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave. Sem capa, o label é gerado.
 - **Conectar celular**: o console cria a própria rede e mostra dois QR codes; o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves.
