@@ -1,4 +1,4 @@
-"""Gera as imagens com a marca do OrangeOS: boot, desligar, bateria,
+"""Gera as imagens com a marca do insertOS: boot, desligar, bateria,
 carregamento, instalador e icone do cartao.
 
 Substituem as imagens com a marca do Onion. Cada arquivo sai no mesmo
@@ -8,10 +8,10 @@ codigo C desenha alguns por cima de outros em posicoes fixas.
 Identidade (docs/ui/tokens.md, secao Marca): tema escuro, paleta zinc, grade
 de pontos do fundo do launcher, Departure Mono em multiplos de 11 px, icones
 Lucide em pixel, canto cortado. A marca e o cartucho de Game Boy do launcher
-com o label laranja: o unico laranja do sistema.
+(inserir o cartucho: "insert") com o label zinc, sem cor de fora da paleta.
 
 Entradas (versionadas): a fonte em static/build/.tmp_update/res/fonts, o molde
-do cartucho em src/orangeLauncher/res e as mascaras de icone em
+do cartucho em src/insertLauncher/res e as mascaras de icone em
 tools/marca/icones (geradas por gerar_icones_marca.py).
 
 Uso (na raiz do repositorio): python3 -I tools/marca/gerar_marca.py
@@ -25,21 +25,24 @@ from PIL import Image, ImageDraw, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf"
-MOLDE = RAIZ / "src/orangeLauncher/res/cartucho-gb.png"
+MOLDE = RAIZ / "src/insertLauncher/res/cartucho-gb.png"
 MOLDE_LABEL = (28, 44, 168, 160)  # cartuchos.json, gb/foco/label
 ICONES = Path(__file__).resolve().parent / "icones"
 
-# cor: os mesmos valores de src/orangeLauncher/tokens.h (tema escuro)
+# cor: os mesmos valores de src/insertLauncher/tokens.h (tema escuro)
 ZINC_50 = (0xFA, 0xFA, 0xFA)
 ZINC_400 = (0xA1, 0xA1, 0xAA)
 ZINC_700 = (0x3F, 0x3F, 0x46)
 ZINC_800 = (0x27, 0x27, 0x2A)
+ZINC_900 = (0x18, 0x18, 0x1B)
 ZINC_925 = (0x0F, 0x0F, 0x11)
 ZINC_950 = (0x09, 0x09, 0x0B)
 AMBAR_400 = (0xFB, 0xBF, 0x24)
 VERMELHO_400 = (0xF8, 0x71, 0x71)
-# cor: marca. Laranja do label do cartucho (orange-500 do Tailwind, MIT)
-LARANJA = (0xF9, 0x73, 0x16)
+# cor: marca. Label do cartucho escuro com o "OS" claro, como os botoes de
+# acao do launcher no tema escuro invertidos (COR_ACAO_TEXTO / COR_ACAO)
+COR_LABEL = ZINC_900
+COR_LABEL_TEXTO = ZINC_50
 
 COR_FUNDO = ZINC_950
 COR_SUPERFICIE = ZINC_925
@@ -135,12 +138,12 @@ def botao(im, centro, letra, fundo=COR_TEXTO, cor=COR_FUNDO):
 
 
 def cartucho(escala=4, label="OS"):
-    """Cartucho de GB do launcher com o label laranja (a marca)."""
+    """Cartucho de GB do launcher com o label zinc (a marca)."""
     molde = Image.open(MOLDE).convert("RGBA")
     x, y, w, h = MOLDE_LABEL
-    lab = Image.new("RGBA", (w, h), LARANJA + (255,))
+    lab = Image.new("RGBA", (w, h), COR_LABEL + (255,))
     if label:
-        texto(lab, (w // 2, h // 2), label, px=TIPO_DISPLAY, cor=ZINC_950)
+        texto(lab, (w // 2, h // 2), label, px=TIPO_DISPLAY, cor=COR_LABEL_TEXTO)
     molde.alpha_composite(lab, (x, y))
     if escala != 4:
         molde = molde.resize((molde.width * escala // 4, molde.height * escala // 4), Image.NEAREST)
@@ -158,14 +161,14 @@ def colar_cartucho(im, centro, escala=2, sombra=True):
 
 
 def palavra_marca(im, centro, px=TIPO_TITULO, ancora="mm"):
-    """'OrangeOS': 'Orange' no texto, 'OS' no secundario."""
-    total = largura("OrangeOS", px)
+    """'insertOS': 'insert' no texto, 'OS' no secundario."""
+    total = largura("insertOS", px)
     if ancora == "mm":
         x = centro[0] - total // 2
     else:  # "lm": alinhado a esquerda
         x = centro[0]
-    texto(im, (x, centro[1]), "Orange", px, COR_TEXTO, "lm")
-    texto(im, (x + largura("Orange", px), centro[1]), "OS", px, COR_TEXTO_SECUNDARIO, "lm")
+    texto(im, (x, centro[1]), "insert", px, COR_TEXTO, "lm")
+    texto(im, (x + largura("insert", px), centro[1]), "OS", px, COR_TEXTO_SECUNDARIO, "lm")
 
 
 def marca(im, cy):
@@ -296,7 +299,7 @@ def firmware():
     icone(im, "triangle-alert", (W // 2, 112), cor=AMBAR_400)
     texto(im, (W // 2, 176), "Firmware desatualizado")
     linhas = [
-        "O OrangeOS precisa do firmware",
+        "O insertOS precisa do firmware",
         "20220419 da Miyoo ou mais novo.",
         "A instalação não pode continuar.",
     ]

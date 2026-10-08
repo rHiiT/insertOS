@@ -1,9 +1,9 @@
 """Gera as mascaras de icone (Lucide) usadas pelas telas da marca.
 
-Reaproveita o gerador do launcher (`src/orangeLauncher/tools/gerar_icones.py`):
+Reaproveita o gerador do launcher (`src/insertLauncher/tools/gerar_icones.py`):
 mesma versao fixa do Lucide, mesmo limiar, mesmo estilo de pixel. So a lista
 de icones muda. A saida fica versionada em `tools/marca/icones/`, assim o
-`gerar_marca.py` roda sem rede e sem `rsvg-convert` (a imagem orangeos-dev
+`gerar_marca.py` roda sem rede e sem `rsvg-convert` (a imagem insertos-dev
 nao tem).
 
 Requer `rsvg-convert` (pacote librsvg2-bin) e rede.
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(RAIZ / "src/orangeLauncher/tools"))
+sys.path.insert(0, str(RAIZ / "src/insertLauncher/tools"))
 
 import gerar_icones  # noqa: E402
 
