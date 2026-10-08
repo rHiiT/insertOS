@@ -1,9 +1,10 @@
-// insertMotor: frontend libretro do insertOS (marco 1, esqueleto).
+// insertMotor: frontend libretro do insertOS (marcos 1 e 2: video, entrada e audio).
 //
 // Carrega um core libretro (gpSP, Gambatte, fake-08) e roda a ROM em tela
-// cheia, em escala inteira e sem filtro, no ritmo do core (timing.fps).
+// cheia, em escala inteira e sem filtro, com som. O ritmo vem do audio, como
+// o RetroArch do insertOS (audio.c); sem audio, do timing.fps do core.
 // Sem turbo, fast-forward, rewind, hotkeys ou menu: MENU (Esc no PC)
-// encerra. Audio, saves e estados chegam nos proximos marcos
+// encerra. Saves e estados chegam nos proximos marcos
 // (docs/motor/levantamento.md).
 //
 // Uso: insertMotor <core.so> <rom>
@@ -13,7 +14,10 @@
 //   INSERT_BIOS=<pasta>      pasta de sistema/BIOS do core (padrao /mnt/SDCARD/BIOS)
 //   INSERT_QUADROS=N         encerra depois de N quadros (testes e medicao)
 //   INSERT_CAPTURA=arq.bmp   salva a tela ao encerrar (com INSERT_QUADROS, padrao 300)
-//   INSERT_SEM_LIMITE=1      nao espera o tempo do quadro (mede o maximo do core)
+//   INSERT_SEM_LIMITE=1      nao espera o tempo do quadro (mede o maximo do core; sem som)
+//   INSERT_SEM_AUDIO=1       sem som: ritmo pelo timing.fps do core
+//   INSERT_AUDIO_WAV=arq.wav grava o que o dispositivo toca (s16 estereo, 48 kHz)
+//   INSERT_AUDIO_LATENCIA=ms tamanho do buffer de audio (padrao 64, como o RA)
 //   INSERT_ROTEIRO="R:30,_:10,a:5"  aperta botoes sem aparelho: <botao>:<quadros>
 //                            segura o botao por N quadros e solta (_ so espera). Botoes
 //                            como o roteiro do launcher: u d L R a b x y e t [ ] s (START), c (SELECT)
@@ -30,33 +34,26 @@
 #include <SDL/SDL.h>
 
 #include "ambiente.h"
+#include "audio.h"
 #include "core.h"
 #include "entrada.h"
 #include "simulador.h"
 #include "video.h"
 
 static core_t core;
-static unsigned long long amostras_audio; // so contadas no marco 1
-
-// Marco 1: o audio e descartado (o marco 2 traz o driver e o controle de taxa).
-static void audio_amostra(int16_t esq, int16_t dir)
-{
-    (void)esq;
-    (void)dir;
-    amostras_audio++;
-}
-
-static size_t audio_lote(const int16_t *dados, size_t quadros)
-{
-    (void)dados;
-    amostras_audio += quadros;
-    return quadros;
-}
 
 static long long agora_us(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+// CPU do processo todo (todas as threads, inclusive a do audio do SDL).
+static long long cpu_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
     return (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 
@@ -169,24 +166,34 @@ static void *ler_arquivo(const char *caminho, size_t *tam)
 }
 
 // Medicao por janela de 5 s: tempo do retro_run (com a conversao do video
-// dentro dele), so a conversao, e a apresentacao (flip).
+// e o audio dentro dele, menos a espera pelo dispositivo), so a conversao,
+// a apresentacao (flip), a espera pelo audio e a CPU do processo.
 typedef struct {
     unsigned quadros;
-    long long core_us, video_us, flip_us, pior_us, t0;
+    long long core_us, video_us, flip_us, espera_us, pior_us, t0, cpu0;
     unsigned long long audio0;
 } medicao_t;
+
+static void medicao_zerar(medicao_t *m)
+{
+    memset(m, 0, sizeof(*m));
+    m->t0 = agora_us();
+    m->cpu0 = cpu_us();
+    m->audio0 = audio_quadros_core();
+}
 
 static void relatar(medicao_t *m, bool final)
 {
     if (!m->quadros)
         return;
     double seg = (agora_us() - m->t0) / 1e6;
+    double q = m->quadros;
     fprintf(stderr,
-            "[perf]%s %u quadros em %.1f s (%.2f q/s): core+video %.3f ms, so video %.3f ms, flip %.3f ms, pior "
-            "quadro %.3f ms; audio %.1f amostras/quadro\n",
-            final ? " final:" : "", m->quadros, seg, m->quadros / seg, m->core_us / 1000.0 / m->quadros,
-            m->video_us / 1000.0 / m->quadros, m->flip_us / 1000.0 / m->quadros, m->pior_us / 1000.0,
-            (double)(amostras_audio - m->audio0) / m->quadros);
+            "[perf]%s %u quadros em %.1f s (%.3f q/s): core+video %.3f ms, so video %.3f ms, flip %.3f ms, pior "
+            "quadro %.3f ms, espera do audio %.3f ms, CPU %.3f ms por quadro; audio %.1f amostras/quadro\n",
+            final ? " final:" : "", m->quadros, seg, q / seg, m->core_us / 1000.0 / q, m->video_us / 1000.0 / q,
+            m->flip_us / 1000.0 / q, m->pior_us / 1000.0, m->espera_us / 1000.0 / q, (cpu_us() - m->cpu0) / 1000.0 / q,
+            (double)(audio_quadros_core() - m->audio0) / q);
 }
 
 int main(int argc, char **argv)
@@ -265,11 +272,21 @@ int main(int argc, char **argv)
     roteiro = getenv("INSERT_ROTEIRO");
     bool sem_limite = getenv("INSERT_SEM_LIMITE") != NULL;
 
+    // Som: abre depois do video (o SDL do PC precisa do SDL_Init) e antes do
+    // primeiro quadro. Sem som, o ritmo volta a ser o timing.fps.
+    if (sem_limite)
+        fprintf(stderr, "[motor] INSERT_SEM_LIMITE: sem som\n");
+    else if (getenv("INSERT_SEM_AUDIO"))
+        fprintf(stderr, "[motor] INSERT_SEM_AUDIO: sem som, ritmo pelo timing.fps\n");
+    else if (!audio_iniciar(amb.av.timing.sample_rate, fps))
+        fprintf(stderr, "[motor] sem dispositivo de audio: ritmo pelo timing.fps\n");
+
     long long periodo = (long long)(1000000.0 / fps + 0.5);
     long long proximo = agora_us();
     long total = 0;
-    medicao_t m = {0, 0, 0, 0, 0, agora_us(), 0};
-    medicao_t geral = m;
+    medicao_t m, geral;
+    medicao_zerar(&m);
+    geral = m;
     bool sair = false;
 
     while (!sair) {
@@ -289,13 +306,17 @@ int main(int argc, char **argv)
             break;
 
         long long t0 = agora_us();
-        core.run();
+        core.run(); // com som, bloqueia nas callbacks de audio: e o ritmo
         long long t1 = agora_us();
         long long v = video_tempo_us();
+        long long espera = audio_espera_us();
+        bool com_som = audio_teve_som();
         if (amb.av_mudou) { // o core trocou geometria/ritmo durante o jogo
             amb.av_mudou = false;
-            if (amb.av.timing.fps > 1)
+            if (amb.av.timing.fps > 1) {
                 periodo = (long long)(1000000.0 / amb.av.timing.fps + 0.5);
+                audio_ajustar(amb.av.timing.sample_rate, amb.av.timing.fps);
+            }
         }
         if (video_quadro_novo()) {
             if (sim_escala > 1)
@@ -307,23 +328,29 @@ int main(int argc, char **argv)
         medicao_t *ms[2] = {&m, &geral};
         for (int i = 0; i < 2; i++) {
             ms[i]->quadros++;
-            ms[i]->core_us += t1 - t0;
+            ms[i]->core_us += t1 - t0 - espera;
             ms[i]->video_us += v;
             ms[i]->flip_us += t2 - t1;
-            if (t2 - t0 > ms[i]->pior_us)
-                ms[i]->pior_us = t2 - t0;
+            ms[i]->espera_us += espera;
+            if (t2 - t0 - espera > ms[i]->pior_us)
+                ms[i]->pior_us = t2 - t0 - espera;
         }
         if (t2 - m.t0 >= 5000000) {
             relatar(&m, false);
-            m = (medicao_t){0, 0, 0, 0, 0, t2, amostras_audio};
+            audio_relatar(false);
+            medicao_zerar(&m);
         }
 
         if (limite_quadros && ++total >= limite_quadros)
             break;
-        // Ritmo do core: um quadro a cada 1/fps. Atrasado mais de 3 quadros
-        // (core lento, aparelho ocupado), recomeca a contagem em vez de
-        // correr para recuperar: sem "fast-forward" involuntario.
-        if (!sem_limite) {
+        // Com som, o quadro ja esperou o dispositivo dentro do retro_run.
+        // Sem som (ou num quadro em que o core nao mandou audio), um quadro a
+        // cada 1/fps. Atrasado mais de 3 quadros (core lento, aparelho
+        // ocupado, SIGSTOP), recomeca a contagem em vez de correr para
+        // recuperar: sem "fast-forward" involuntario.
+        if (audio_ativo() && com_som)
+            proximo = agora_us();
+        else if (!sem_limite) {
             proximo += periodo;
             if (agora_us() - proximo > 3 * periodo)
                 proximo = agora_us();
@@ -331,6 +358,8 @@ int main(int argc, char **argv)
         }
     }
     relatar(&geral, true);
+    audio_relatar(true);
+    audio_encerrar();
 
     if (captura) {
         if (SDL_SaveBMP(janela, captura) == 0)
