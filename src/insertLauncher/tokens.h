@@ -137,6 +137,13 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define GRADE_PASSO 16         // grade de pontos do fundo
 #define GRADE_PONTO 2
 
+// Nota do jogo (jogo_info.c): nome do jogo, texto e barra de rolagem
+#define NOTA_TITULO_CY 66 // nome do jogo, em cor secundaria
+#define NOTA_TOPO 88      // primeira linha do texto
+#define NOTA_LINHA 28     // 22 px + respiro
+#define NOTA_LINHAS 11    // linhas na tela, acima das acoes
+#define NOTA_BARRA 4      // largura da barra de rolagem
+
 // pilulas e botoes
 #define PILULA_ALTURA 34
 #define PILULA_PADDING 12 // entre a borda da pilula e o primeiro/ultimo item

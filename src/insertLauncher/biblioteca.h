@@ -41,9 +41,11 @@ extern const char *CAPA_ROTULO[NUM_CAPAS];
 
 typedef struct {
     char caminho[MAX_CAMINHO];
-    char nome[MAX_NOME];
+    char nome[MAX_NOME]; // de exibicao: o escolhido pela pessoa ou o limpo do arquivo
     sistema_t sistema;
-    capa_t capa; // escolha de quem usa; AUTO por padrao
+    capa_t capa;       // escolha de quem usa; AUTO por padrao
+    bool nome_proprio; // nome escolhido pela pessoa (Roms/.insertos/nomes)
+    bool oculto;       // fora do carrossel, mas no cartao (Roms/.insertos/ocultos)
 } jogo_t;
 
 // Sistema pela extensao do arquivo, ou -1 se nao for jogo.
@@ -91,8 +93,84 @@ void json_string(char *out, size_t n, const char *s);
 void registrar_recente(const char *arquivo, const char *nome, const char *rom, const char *launch);
 void remover_recente(const char *arquivo, const char *rom);
 
-// Apaga a ROM, a imagem da Imgs, a entrada nos recentes e, se pedido, os saves.
-// A escolha de capa sai junto quando quem chama regrava as capas sem o jogo.
+// Apaga a ROM, a imagem da Imgs, a entrada nos recentes, o nome escolhido, a
+// marca de oculto e, se pedido, os saves (com o historico de versoes), a nota
+// e o manual. A escolha de capa sai junto quando quem chama regrava as capas
+// sem o jogo.
 void apagar_arquivos_do_jogo(const char *rom, bool com_saves, const char *arq_recentes);
+
+// --------------------------------------------------------------- metadados
+//
+// O que a pessoa diz sobre cada jogo fica no cartao, em <roms>/.insertos:
+//   nomes                    "<id>\t<nome>" por linha: nome de exibicao escolhido
+//   ocultos                  "<id>" por linha: jogos fora do carrossel
+//   jogos/<id>/nota.txt      anotacao de texto (senhas, dicas)
+//   jogos/<id>/manual/       fotos e PDF do manual
+// <id> e o caminho relativo a pasta de ROMs ("GB/Tetris (World).gb"). Fica
+// na pasta Roms, e nao em .tmp_update, para sobreviver a atualizacoes do
+// sistema e ir junto quando os jogos mudam de cartao; o ponto inicial a deixa
+// de fora da biblioteca. Mudar o nome nao mexe no arquivo: saves e capas
+// continuam pelo nome do arquivo.
+
+#define MAX_NOTA (16 << 10) // bytes de uma nota
+
+// Pasta de ROMs de onde saem os ids (launcher e servidor definem ao iniciar).
+void definir_raiz_roms(const char *roms);
+
+// Id do jogo: caminho relativo a raiz ("GB/Tetris.gb"), ou o proprio caminho fora dela.
+const char *id_do_rom(const char *rom);
+
+// escanear() da raiz com os metadados (nome escolhido e oculto) aplicados.
+int escanear_biblioteca(const char *roms, jogo_t *jogos, int max);
+void carregar_metadados(jogo_t *jogos, int n);
+
+// Nome de exibicao: vazio (ou igual ao do arquivo) volta ao nome do arquivo.
+bool gravar_nome(const char *rom, const char *nome);
+bool gravar_oculto(const char *rom, bool oculto);
+
+// <roms>/.insertos/jogos/<id> e, dentro dela, nota.txt e manual/.
+void pasta_do_jogo(const char *rom, char *saida, size_t n);
+void caminho_nota(const char *rom, char *saida, size_t n);
+void pasta_manual(const char *rom, char *saida, size_t n);
+// Nota inteira em `saida` (ate n - 1 bytes); false se nao ha nota.
+bool ler_nota(const char *rom, char *saida, size_t n);
+// Texto vazio apaga a nota.
+bool gravar_nota(const char *rom, const char *texto);
+
+// mkdir -p
+bool criar_pastas(const char *caminho);
+
+// ------------------------------------------------------ historico de saves
+//
+// Alem da copia anterior (.bak), as ultimas versoes de cada .srm, com data:
+// <saves>/saves/.historico/<core>/<arquivo .srm>/<AAAAMMDD-HHMMSS>.srm, a
+// data da gravacao em UTC. Uma versao nova entra quando o save muda (envio
+// pela pagina e, no runtime.sh, antes e depois de cada jogo) e nao repete o
+// conteudo de uma versao guardada. Ficam HISTORICO_VERSOES por save e, no
+// total, ate HISTORICO_LIMITE: passou disso, saem as mais antigas.
+
+#define HISTORICO_VERSOES 5
+#define HISTORICO_LIMITE (16 << 20)
+
+// Guarda os .srm do jogo que mudaram. Devolve quantas versoes entraram.
+int historico_registrar(const char *rom);
+
+// Chama `cb` para cada versao guardada de cada .srm do jogo, em qualquer
+// ordem. `save` e o nome do .srm ("Tetris.srm"); `versao`, o da versao.
+typedef void (*cada_versao_fn)(const char *core, const char *save, const char *versao, const char *caminho,
+                               void *dados);
+void historico_listar(const char *rom, cada_versao_fn cb, void *dados);
+
+// <saves>/saves/.historico/<core>/<save>
+void pasta_historico(const char *core, const char *save, char *saida, size_t n);
+
+bool arquivos_iguais(const char *a, const char *b);
+// Copia por um temporario ao lado do destino (quem le nunca ve pela metade).
+bool copiar_arquivo(const char *de, const char *para);
+
+// O save do jogo mudou por fora (envio, versao, backup): com savestate_auto_load
+// o estado automatico entraria por cima dele. O estado vira copia anterior
+// (".bak", restaurar devolve os dois) e a miniatura dele sai.
+void afastar_estado_auto(const char *rom, const char *core);
 
 #endif

@@ -9,7 +9,8 @@ QRCODEGEN = ../../third-party/qrcodegen
 CJSON = ../../include/cjson
 # Rotinas do sistema que o keymon tambem usa (brilho, volume): sistema.c e comum.c
 COMUM = ../common
-LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
+# -ldl: a libsqlite3 das horas jogadas abre so quando preciso (atividade.c)
+LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl
 
 # Na toolchain do aparelho (CROSS_COMPILE definido) as rotinas do sistema
 # mexem no hardware; no PC ficam so na memoria (sistema.h).

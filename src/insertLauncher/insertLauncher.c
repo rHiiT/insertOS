@@ -37,6 +37,7 @@
 #include "entrada_hw.h"
 #include "fb.h"
 #include "interface.h"
+#include "jogo_info.h"
 #include "keymap.h"
 #include "menu_rapido.h"
 #include "qrcodegen.h"
@@ -196,14 +197,26 @@ static int comparar_nome(const void *a, const void *b)
     return strcasecmp(jogos[*(const int *)a].nome, jogos[*(const int *)b].nome);
 }
 
+// Pilhas so com os jogos visiveis: o oculto continua em `jogos` (capa,
+// nome e saves seguem valendo) mas sai do carrossel.
 static void montar_pilhas(void)
 {
     for (int i = 0; i < num_jogos; i++) {
         sistema_t s = jogos[i].sistema;
-        pilha[s][tam_pilha[s]++] = i;
+        if (!jogos[i].oculto)
+            pilha[s][tam_pilha[s]++] = i;
     }
     for (int s = 0; s < NUM_SISTEMAS; s++)
         qsort(pilha[s], tam_pilha[s], sizeof(int), comparar_nome);
+}
+
+// Jogos no carrossel (sem os ocultos)
+static int visiveis(void)
+{
+    int n = 0;
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        n += tam_pilha[s];
+    return n;
 }
 
 // ------------------------------------------------------------------ estado
@@ -1023,9 +1036,16 @@ static void desenhar_vazio(void)
     desenhar_fundo();
     desenhar_topo(NULL, NULL);
     desenhar_icone(IC_PASTA, 320, 170, COR_TEXTO_SECUNDARIO);
-    texto(fonte_body, "Nenhum jogo no cartão.", COR_TEXTO, 320, 230, true);
-    texto(fonte_body, "Envie pelo celular ou copie", COR_TEXTO_SECUNDARIO, 320, 270, true);
-    texto(fonte_body, "para a pasta Roms do cartão.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+    if (num_jogos > 0) { // ha jogos no cartao, todos ocultos
+        texto(fonte_body, "Todos os jogos estão ocultos.", COR_TEXTO, 320, 230, true);
+        texto(fonte_body, "Mostre de novo pelo celular,", COR_TEXTO_SECUNDARIO, 320, 270, true);
+        texto(fonte_body, "no painel de cada jogo.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+    }
+    else {
+        texto(fonte_body, "Nenhum jogo no cartão.", COR_TEXTO, 320, 230, true);
+        texto(fonte_body, "Envie pelo celular ou copie", COR_TEXTO_SECUNDARIO, 320, 270, true);
+        texto(fonte_body, "para a pasta Roms do cartão.", COR_TEXTO_SECUNDARIO, 320, 300, true);
+    }
     desenhar_acoes("X", "Ajustes", 0, "A", "Conectar celular");
 }
 
@@ -1377,6 +1397,21 @@ static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const
     salvar_capas(arq_capas, jogos, num_jogos);
 }
 
+// Tira o jogo do carrossel sem apagar nada (Roms/.insertos/ocultos). O foco
+// fica na mesma posicao, como ao apagar. Mostrar de novo: pelo celular.
+static void ocultar_jogo(int idx)
+{
+    gravar_oculto(jogos[idx].caminho, true);
+    jogos[idx].oculto = true;
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        tam_pilha[s] = 0;
+    montar_pilhas();
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        if (foco_pilha[s] >= tam_pilha[s])
+            foco_pilha[s] = tam_pilha[s] > 0 ? tam_pilha[s] - 1 : 0;
+    esvaziar_cache();
+}
+
 // Cartucho em foco com a capa atual do jogo, para a previa das Opcoes.
 SDL_Surface *montar_previa(int s, const jogo_t *j)
 {
@@ -1389,10 +1424,24 @@ SDL_Surface *montar_previa(int s, const jogo_t *j)
 
 typedef enum { OP_CAPA,
                OP_SGDB,
+               OP_NOTA, // so com nota (escrita pelo celular)
+               OP_OCULTAR,
                OP_APAGAR,
                NUM_OPCOES } opcao_t;
 
-// Opcoes: cartucho com a previa da capa a esquerda, lista a direita.
+static bool opcao_disponivel(opcao_t o) { return o != OP_NOTA || info_tem_nota(); }
+
+// Proxima opcao disponivel na direcao `dir`, ou a mesma no fim da lista.
+static opcao_t opcao_vizinha(opcao_t atual, int dir)
+{
+    for (int o = (int)atual + dir; o >= 0 && o < NUM_OPCOES; o += dir)
+        if (opcao_disponivel(o))
+            return o;
+    return atual;
+}
+
+// Opcoes: cartucho com a previa da capa a esquerda, lista a direita e,
+// embaixo dela, discretas, as horas jogadas.
 static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 {
     jogo_t *j = &jogos[pilha[s][foco_pilha[s]]];
@@ -1417,36 +1466,46 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     for (int i = 0; i < n; i++)
         texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 
-    const char *rotulos[NUM_OPCOES] = {"Capa", "Buscar capa", "Apagar jogo"};
+    const char *rotulos[NUM_OPCOES] = {"Capa", "Buscar capa", "Nota", "Ocultar jogo", "Apagar jogo"};
+    int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_OPCOES; i++) {
-        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2);
+        if (!opcao_disponivel(i))
+            continue;
         int cy = y + AJUSTES_LINHA / 2;
         if (i == (int)sel)
             faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA);
         Uint32 cor = i == OP_APAGAR ? COR_PERIGO : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
+        Uint32 cor_valor = i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO;
         if (i == OP_CAPA) {
             char valor[64];
             snprintf(valor, sizeof(valor), "< %s >", CAPA_ROTULO[j->capa]);
-            texto(fonte_body, valor, i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
-                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+            texto(fonte_body, valor, cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy,
+                  false);
         }
-        else if (i == OP_SGDB) // abre a busca no SteamGridDB
-            texto(fonte_body, ">", i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
-                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
+        else if (i == OP_SGDB || i == OP_NOTA) // abrem uma tela
+            texto(fonte_body, ">", cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
+        y += AJUSTES_LINHA + ESPACO_2;
     }
+    info_desenhar_atividade(OPCOES_LISTA_X + PILULA_PADDING, y + ESPACO_2 + TIPO_BODY / 2,
+                            640 - MARGEM - PILULA_PADDING - OPCOES_LISTA_X - PILULA_PADDING);
     // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
     else if (sel == OP_SGDB)
         desenhar_acoes("A", "Buscar", COR_ACAO, "B", "Voltar");
+    else if (sel == OP_NOTA)
+        desenhar_acoes("A", "Ler", COR_ACAO, "B", "Voltar");
+    else if (sel == OP_OCULTAR)
+        desenhar_acoes("A", "Ocultar", COR_ACAO, "B", "Voltar");
     else
         desenhar_acoes("A", "Alterar", COR_ACAO, "B", "Voltar");
 }
 
 // Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
 // cima das Opcoes ela cortava o cartucho e a lista, e numa acao destrutiva
-// nao pode haver duvida sobre o que se confirma.
+// nao pode haver duvida sobre o que se confirma. "Saves e nota" leva junto
+// o historico de versoes, a nota e o manual.
 static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 {
     desenhar_fundo();
@@ -1459,12 +1518,30 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
     texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
     int ly = y + 104;
     faixa_foco(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA);
-    texto(fonte_body, "Saves também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
+    texto(fonte_body, "Saves e nota também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
     const char *valor = com_saves ? "< Sim >" : "< Não >";
     texto(fonte_body, valor, COR_TEXTO, x + w - 2 * PILULA_PADDING - largura_texto(fonte_body, valor),
           ly + AJUSTES_LINHA / 2, false);
     texto(fonte_body, "Não dá para desfazer.", COR_PERIGO, 320, y + h - 22, true);
     desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Cancelar");
+}
+
+// Confirmacao de ocultar, sozinha na tela como a de apagar: o jogo some da
+// biblioteca e so volta pelo celular, entao a tela diz como.
+static void desenhar_confirmar_ocultar(const jogo_t *j)
+{
+    desenhar_fundo();
+    desenhar_topo("Ocultar", NULL);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    pilula(x, y, w, h, 0);
+    texto(fonte_body, "Ocultar este jogo?", COR_TEXTO, 320, y + 36, true);
+    char nome[1][MAX_NOME];
+    quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
+    texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
+    texto(fonte_body, "Ele sai da biblioteca, mas", COR_TEXTO, 320, y + 116, true);
+    texto(fonte_body, "fica no cartão com os saves.", COR_TEXTO, 320, y + 144, true);
+    texto(fonte_body, "Mostre de novo pelo celular.", COR_TEXTO_SECUNDARIO, 320, y + h - 22, true);
+    desenhar_acoes("A", "Ocultar", COR_ACAO, "B", "Cancelar");
 }
 
 // ------------------------------------------------- conectar celular
@@ -1754,7 +1831,7 @@ static void recarregar_biblioteca(const char *roms, const char *arq_capas)
     static char foco[NUM_SISTEMAS][MAX_CAMINHO];
     for (int s = 0; s < NUM_SISTEMAS; s++)
         snprintf(foco[s], MAX_CAMINHO, "%s", tam_pilha[s] ? jogos[pilha[s][foco_pilha[s]]].caminho : "");
-    num_jogos = escanear(roms, 2, jogos, 0, MAX_JOGOS);
+    num_jogos = escanear_biblioteca(roms, jogos, MAX_JOGOS); // nomes e ocultos que o celular mudou
     carregar_capas(arq_capas, jogos, num_jogos);
     for (int s = 0; s < NUM_SISTEMAS; s++)
         tam_pilha[s] = foco_pilha[s] = 0;
@@ -2218,6 +2295,12 @@ int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
+    // insertLauncher --historico <rom>: o runtime.sh guarda as versoes do
+    // save antes e depois de cada jogo (biblioteca.h). Sem SDL.
+    if (argc > 2 && strcmp(argv[1], "--historico") == 0) {
+        historico_registrar(argv[2]);
+        return 0;
+    }
     if (argc < 4) {
         fprintf(stderr, "uso: %s <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]\n",
                 argv[0]);
@@ -2258,7 +2341,8 @@ int main(int argc, char **argv)
         for (int i = 0; i < JANELA_CACHE; i++)
             cache[s][i].indice = -1;
 
-    num_jogos = escanear(argv[1], 2, jogos, 0, MAX_JOGOS);
+    definir_raiz_roms(argv[1]);
+    num_jogos = escanear_biblioteca(argv[1], jogos, MAX_JOGOS);
     montar_pilhas();
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
@@ -2271,7 +2355,7 @@ int main(int argc, char **argv)
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
         sistema = proximo_sistema(NUM_SISTEMAS - 1, 1);
-    bool vazio = num_jogos == 0;
+    bool vazio = visiveis() == 0; // sem jogos ou todos ocultos
 
     anim_t anim = ANIM_NENHUMA;
     Uint32 anim_t0 = 0, anim_dur = 0, letra_ate = 0;
@@ -2297,8 +2381,8 @@ int main(int argc, char **argv)
     // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
     bool confirmando_fechar = false;
     // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
-    // muda a previa e e gravada. Apagar passa por uma confirmacao.
-    bool em_opcoes = false, confirmando = false, com_saves = false;
+    // muda a previa e e gravada. Apagar e ocultar passam por uma confirmacao.
+    bool em_opcoes = false, confirmando = false, com_saves = false, confirmando_ocultar = false;
     opcao_t opcao_sel = OP_CAPA;
     SDL_Surface *previa = NULL;
 
@@ -2394,7 +2478,7 @@ int main(int argc, char **argv)
                         apresentar();
                         if (conectar_fechar()) {
                             recarregar_biblioteca(argv[1], arq_capas);
-                            vazio = num_jogos == 0;
+                            vazio = visiveis() == 0;
                             if (!vazio && tam_pilha[sistema] == 0)
                                 sistema = proximo_sistema(sistema, 1);
                             pos = foco_pilha[sistema];
@@ -2446,6 +2530,10 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (nota_aberta()) { // nota do jogo, por cima das Opcoes
+                    nota_tecla(k);
+                    continue;
+                }
                 if (em_opcoes) {
                     int idx = pilha[sistema][foco_pilha[sistema]];
                     jogo_t *j = &jogos[idx];
@@ -2459,18 +2547,21 @@ int main(int argc, char **argv)
                             apagar_jogo(idx, com_saves, arq_recentes, arq_capas);
                             confirmando = false;
                             fechar = true;
-                            vazio = num_jogos == 0;
-                            if (!vazio && tam_pilha[sistema] == 0)
-                                sistema = proximo_sistema(sistema, 1);
-                            pos = foco_pilha[sistema];
+                        }
+                    }
+                    else if (confirmando_ocultar) {
+                        if (k == BTN_B)
+                            confirmando_ocultar = false;
+                        else if (k == BTN_A) {
+                            ocultar_jogo(idx);
+                            confirmando_ocultar = false;
+                            fechar = true;
                         }
                     }
                     else if (k == BTN_B || k == BTN_Y)
                         fechar = true;
-                    else if (k == BTN_UP && opcao_sel > 0)
-                        opcao_sel--;
-                    else if (k == BTN_DOWN && opcao_sel < NUM_OPCOES - 1)
-                        opcao_sel++;
+                    else if (k == BTN_UP || k == BTN_DOWN)
+                        opcao_sel = opcao_vizinha(opcao_sel, k == BTN_UP ? -1 : 1);
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPA) {
                         capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
                         if (nova != j->capa) {
@@ -2483,6 +2574,10 @@ int main(int argc, char **argv)
                     }
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
                         sgdb_abrir_jogo(idx, arq_capas);
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_NOTA)
+                        nota_abrir();
+                    else if (k == BTN_A && opcao_sel == OP_OCULTAR)
+                        confirmando_ocultar = true;
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
                         com_saves = false;
@@ -2491,12 +2586,18 @@ int main(int argc, char **argv)
                         em_opcoes = false;
                         SDL_FreeSurface(previa);
                         previa = NULL;
+                        // Apagado ou oculto: o proximo jogo assume o lugar
+                        vazio = visiveis() == 0;
+                        if (!vazio && tam_pilha[sistema] == 0)
+                            sistema = proximo_sistema(sistema, 1);
+                        pos = foco_pilha[sistema];
                     }
                     continue;
                 }
                 if (k == BTN_Y && anim == ANIM_NENHUMA && !vazio) {
                     jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
                     opcao_sel = OP_CAPA;
+                    info_carregar(j); // horas jogadas e nota
                     previa = montar_previa(sistema, j);
                     em_opcoes = true;
                     continue;
@@ -2620,6 +2721,12 @@ int main(int argc, char **argv)
         }
         else if (em_opcoes && confirmando) {
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
+        }
+        else if (em_opcoes && confirmando_ocultar) {
+            desenhar_confirmar_ocultar(&jogos[pilha[sistema][foco_pilha[sistema]]]);
+        }
+        else if (nota_aberta()) {
+            nota_desenhar();
         }
         else if (em_opcoes) {
             if (sgdb_trocou_capa()) { // capa do SteamGridDB aplicada: previa nova
