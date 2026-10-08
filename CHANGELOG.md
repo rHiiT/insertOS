@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
+## [0.1.0-alpha.5] - 2026-10-08
+
+### Corrigido
+- Tela de cabeça para baixo na alpha.4 (efeito da correção dos ícones): a imagem volta a passar pelo caminho que gira a tela no Miyoo, com os ícones certos.
+- Rede do console (Conectar celular) não subia: o `hostapd` não achava uma biblioteca (`libatomic`) que o Onion deixa numa pasta à parte.
+- Wi-Fi sem redes: a busca achava as redes, mas a lista saía vazia no aparelho; agora o launcher monta a lista a partir do resultado da busca.
+
 ## [0.1.0-alpha.4] - 2026-10-08
 
 ### Corrigido
