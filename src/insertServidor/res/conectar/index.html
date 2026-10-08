@@ -124,6 +124,24 @@ dialog::backdrop { background: rgba(9, 9, 11, .85); }
 dialog img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--destaque); }
 dialog h3 { font-size: 16px; font-weight: normal; margin: 12px 0 0; overflow-wrap: anywhere; }
 
+/* biblioteca-saves: nome de exibicao, horas jogadas, oculto, manual e nota,
+   versoes do save e backup de todos os saves */
+.jogo .jogo-titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; color: var(--texto); }
+.jogo .jogo-titulo > span { color: var(--texto); flex: initial; overflow-wrap: anywhere; }
+.jogo .jogo-titulo > small { font-size: 14px; line-height: 1.4; }
+.jogo .jogo-titulo > small:empty { display: none; }
+.jogo .jogo-tags { color: var(--texto-2); flex: none; }
+.jogo.oculto .jogo-titulo > span { color: var(--texto-2); }
+.oculto-aviso { margin: 16px 0 0; padding: 8px 12px; background: var(--destaque); }
+textarea { display: block; width: 100%; min-height: 128px; resize: vertical; font: inherit; color: inherit; border: 0; border-radius: 0; padding: 8px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+textarea:focus { outline-color: var(--texto); }
+h3.sub { font-size: 14px; font-weight: normal; margin: 16px 0 4px; color: var(--texto-2); }
+/* nome em cima, botoes embaixo a direita: cabe no celular sem espremer o texto */
+.arquivo-linha { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; padding: 8px 0; border-top: 2px solid var(--destaque); }
+.arquivo-linha > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.arquivo-linha > .botao, .arquivo-linha > button { flex: none; padding: 8px 12px; }
+#manual-ver img { image-rendering: auto; }
+/* fim biblioteca-saves */
 /* sistema: estado do console, ajustes espelhados, BIOS e atualizacao */
 /* Aberta da tela inicial (iPhone), a pagina vai ate o topo: desce da barra de status */
 body { padding-top: env(safe-area-inset-top); }
@@ -276,6 +294,19 @@ body { padding-top: env(safe-area-inset-top); }
         </div>
       </form>
 
+      <!-- biblioteca-saves: backup de todos os saves -->
+      <h2>Saves</h2>
+      <p>Guarde no celular uma cópia dos saves de todos os jogos, ou devolva uma cópia ao console.</p>
+      <a class="botao primario cortado" id="backup-baixar" href="/api/saves/backup" download style="width:100%">Baixar todos os saves</a>
+      <p><label class="botao cortado" style="width:100%">Restaurar backup<input type="file" id="backup-arquivo"></label></p>
+      <p class="sec" id="backup-dica">Use um zip baixado aqui. Antes de restaurar, o console mostra o que vai mudar; os saves de agora ficam guardados como cópia anterior.</p>
+      <div class="envio fila cortado" id="backup-envio" hidden>
+        <div class="save"><span id="backup-msg" aria-live="polite"></span></div>
+        <div class="barra" role="progressbar" aria-label="Envio do backup" aria-valuemin="0" aria-valuemax="100" id="backup-barra-caixa"><div id="backup-barra"></div></div>
+      </div>
+      <div class="sec" id="backup-ignorados" hidden></div>
+      <!-- fim biblioteca-saves -->
+
       <h2>Diagnóstico</h2>
       <p>Se algo não funcionar, baixe os registros do console e mande para quem está ajudando você.</p>
       <a class="botao cortado" id="diagnostico" href="/api/diagnostico" download style="width:100%">Baixar diagnóstico</a>
@@ -293,10 +324,19 @@ body { padding-top: env(safe-area-inset-top); }
   </div>
   <div class="linha fechar"><button type="button" class="cortado" id="foto-fechar">Fechar</button></div>
 </dialog>
+<!-- biblioteca-saves: foto do manual aberta -->
+<dialog id="manual-ver" class="cortado" aria-labelledby="manual-titulo">
+  <img alt="">
+  <h3 id="manual-titulo"></h3>
+  <div class="linha"><a class="botao primario cortado" id="manual-baixar" download>Baixar</a></div>
+  <div class="linha fechar"><button type="button" class="cortado" id="manual-fechar">Fechar</button></div>
+</dialog>
+<!-- fim biblioteca-saves -->
 <div id="aviso" class="cortado" aria-live="polite" hidden><span></span><button type="button" aria-label="Fechar aviso">×</button></div>
 
 <template id="tpl-detalhe">
   <div class="detalhe">
+    <div class="bib-topo"></div>
     <div class="capa">
       <canvas class="previa" role="img" aria-label="Prévia do cartucho com a capa"></canvas>
       <div>
@@ -314,12 +354,56 @@ body { padding-top: env(safe-area-inset-top); }
     <div class="linha">
       <label class="botao cortado enviar-save">Enviar save<input type="file" class="arq-save"></label>
     </div>
+    <div class="bib-versoes"></div>
+    <div class="bib-manual"></div>
     <h2>Apagar</h2>
-    <label style="color:inherit"><input type="checkbox" class="com-saves" style="display:inline;width:auto;min-height:0"> Apagar os saves também</label>
+    <label style="color:inherit"><input type="checkbox" class="com-saves" style="display:inline;width:auto;min-height:0"> Apagar também os saves, a nota e o manual</label>
     <div class="linha"><button class="perigo cortado btn-apagar">Apagar jogo</button></div>
     <div class="linha fechar"><button class="cortado btn-fechar">Fechar</button></div>
   </div>
 </template>
+
+<!-- biblioteca-saves: partes do painel do jogo (entram nas marcas bib-* do tpl-detalhe) -->
+<template id="tpl-bib-topo">
+  <div>
+    <p class="oculto-aviso cortado" hidden>Oculto no console: não aparece no carrossel. Mostre de novo em “No console”, abaixo.</p>
+    <form class="form-nome">
+      <label>Nome no console</label>
+      <input class="cortado inp-nome" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <p class="sec arquivo-jogo"></p>
+      <div class="linha">
+        <button type="button" class="cortado btn-limpar">Limpar nome</button>
+        <button class="primario cortado btn-nome">Salvar nome</button>
+      </div>
+    </form>
+  </div>
+</template>
+<template id="tpl-bib-versoes">
+  <div hidden>
+    <h3 class="sub">Versões anteriores</h3>
+    <p class="sec">O console guarda as últimas versões de cada save, quando ele muda.</p>
+    <div class="versoes"></div>
+  </div>
+</template>
+<template id="tpl-bib-manual">
+  <div>
+    <h2>Manual e nota</h2>
+    <p class="sec">Fotos ou PDF do manual, para consultar aqui no celular.</p>
+    <div class="manual"></div>
+    <div class="linha"><label class="botao cortado">Adicionar fotos ou PDF<input type="file" class="arq-manual" multiple></label></div>
+    <p class="sec manual-envio" aria-live="polite"></p>
+    <form class="form-nota">
+      <label>Nota</label>
+      <textarea class="cortado inp-nota" maxlength="16000" placeholder="Senhas, dicas, onde você parou…"></textarea>
+      <p class="sec">Dá para ler no console em Opções do jogo (Y) › Nota.</p>
+      <div class="linha"><button class="primario cortado btn-nota">Salvar nota</button></div>
+    </form>
+    <h2>No console</h2>
+    <p class="sec">Oculto, o jogo sai do carrossel do console, mas continua no cartão com saves, capa e nota.</p>
+    <div class="linha"><button type="button" class="cortado btn-ocultar">Ocultar no console</button></div>
+  </div>
+</template>
+<!-- fim biblioteca-saves -->
 
 <script>
 "use strict";
@@ -467,7 +551,7 @@ function desenharJogos() {
   const digitado = $("#busca").value.trim(), termo = normalizar(digitado);
   const atual = biblioteca.sistemas.find(s => s.chave === sistemaAtual);
   const itens = termo
-    ? biblioteca.sistemas.flatMap(s => s.jogos.filter(j => normalizar(j.nome).includes(termo)).map(j => ({ s, j })))
+    ? biblioteca.sistemas.flatMap(s => s.jogos.filter(j => normalizar(j.nome + " " + (j.original || "")).includes(termo)).map(j => ({ s, j })))
     : atual.jogos.map(j => ({ s: atual, j }));
   itens.sort((a, b) => a.j.nome.localeCompare(b.j.nome, "pt-BR", { sensitivity: "base" }));
   const vazio = $("#vazio");
@@ -477,13 +561,15 @@ function desenharJogos() {
     const li = document.createElement("li");
     li.className = "cortado";
     const b = document.createElement("button");
-    b.className = "jogo";
+    b.className = "jogo" + (j.oculto ? " oculto" : "");
     b.dataset.id = j.id;
     b.setAttribute("aria-expanded", aberto === j.id);
-    b.innerHTML = "<span></span><span></span>";
-    b.firstChild.textContent = j.nome;
+    // Nome com as horas jogadas embaixo; a direita, sistema (na busca), save e oculto
+    b.innerHTML = '<span class="jogo-titulo"><span></span><small></small></span><span class="jogo-tags"></span>';
+    $(".jogo-titulo > span", b).textContent = j.nome;
+    $(".jogo-titulo > small", b).textContent = atividade(j);
     const save = j.saves.some(x => x.tipo === "saves") ? "save" : "";
-    b.lastChild.textContent = termo ? [sis.rotulo, save].filter(Boolean).join(" · ") : save;
+    b.lastChild.textContent = [termo ? sis.rotulo : "", save, j.oculto ? "oculto" : ""].filter(Boolean).join(" · ");
     b.onclick = () => { aberto = aberto === j.id ? null : j.id; desenharJogos(); };
     li.append(b);
     if (aberto === j.id) li.append(detalhe(sis, j));
@@ -590,7 +676,7 @@ function detalhe(sis, j) {
 
   $(".btn-apagar", d).onclick = async () => {
     const comSaves = $(".com-saves", d).checked;
-    if (!confirm(`Apagar ${j.nome} do cartão${comSaves ? ", com os saves" : ""}? Não dá para desfazer.`)) return;
+    if (!confirm(`Apagar ${j.nome} do cartão${comSaves ? ", com os saves, a nota e o manual" : ""}? Não dá para desfazer.`)) return;
     try {
       await api("/api/apagar", { jogo: j.id, saves: comSaves ? "1" : "0" });
       aberto = null;
@@ -599,6 +685,7 @@ function detalhe(sis, j) {
       await carregar();
     } catch (err) { avisoErro(err.message); }
   };
+  detalheBiblioteca(d, sis, j); // biblioteca-saves: nome, horas, versoes, manual, nota e ocultar
   desempenhoDoJogo(d, j); // sistema
   return d;
 }
@@ -966,6 +1053,289 @@ $("#sgdb-remover").addEventListener("click", async () => {
   catch (err) { avisoErro(err.message); }
 });
 
+/* biblioteca-saves ----------------------------------------------------
+   Nome de exibicao, horas jogadas, oculto, manual e nota do jogo, versoes
+   do save e backup de todos os saves (rotas em rotas_biblioteca.c). */
+
+// Mesmas regras do console (atividade.c): "45 min", "2 h 15 min", "12 h"
+function formatarHoras(s) {
+  const min = Math.floor(s / 60), h = Math.floor(min / 60);
+  if (min < 1) return "";
+  if (h < 1) return `${min} min`;
+  if (h < 10 && min % 60) return `${h} h ${min % 60} min`;
+  return `${h} h`;
+}
+
+// "jogado há 3 dias", pelos dias do calendário do celular
+function formatarUltima(t) {
+  const dia = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const d = Math.round((dia(new Date()) - dia(new Date(t * 1000))) / 864e5);
+  if (d <= 0) return "jogado hoje";
+  if (d === 1) return "jogado ontem";
+  if (d < 30) return `jogado há ${d} dias`;
+  if (d < 60) return "jogado há 1 mês";
+  if (d < 365) return `jogado há ${Math.floor(d / 30)} meses`;
+  if (d < 730) return "jogado há 1 ano";
+  return `jogado há ${Math.floor(d / 365)} anos`;
+}
+
+// "12 h · jogado há 3 dias"; nada se o jogo nunca foi jogado
+function atividade(j) {
+  const h = j.segundos ? formatarHoras(j.segundos) : "";
+  return h ? [h, j.ultima ? formatarUltima(j.ultima) : ""].filter(Boolean).join(" · ") : "";
+}
+
+// "Limpar nome": tira a extensão, a região e as etiquetas entre parênteses
+// ou colchetes e o ", The". A pessoa confere antes de salvar.
+function sugerirNome(arquivo) {
+  return arquivo.replace(/\.p8\.png$/i, "").replace(/\.[^.]+$/, "")
+    .replace(/[([][^)\]]*[)\]]/g, " ").replace(/_/g, " ")
+    .replace(/,\s*the\b/gi, "")
+    .replace(/\s+/g, " ").replace(/\s+-\s*$/, "").trim();
+}
+
+const bytes = t => new TextEncoder().encode(t).length;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const urlJogo = (caminho, j, extra = {}) => caminho + "?" + new URLSearchParams({ jogo: j.id, ...extra });
+
+// Envio de arquivos com progresso (o fetch não mostra o upload). Resolve com o JSON.
+function enviarArquivos(url, fd, progresso) {
+  return new Promise((ok, falha) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    x.upload.onprogress = e => { if (e.lengthComputable) progresso(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status === 401) { if (entrou) sessaoCaiu(); return falha(new Error("A conexão com o console terminou.")); }
+      if (x.status !== 200) return falha(new Error(x.responseText || "Não deu para enviar."));
+      try { ok(JSON.parse(x.responseText)); } catch (e) { falha(new Error("Resposta inválida do console.")); }
+    };
+    x.onerror = () => { if (entrou) sessaoCaiu(); falha(new Error("Sem conexão com o console.")); };
+    x.send(fd);
+  });
+}
+
+// Linha de arquivo: texto à esquerda, botões à direita
+function linhaArquivo(texto) {
+  const l = document.createElement("div");
+  l.className = "arquivo-linha";
+  const s = document.createElement("span");
+  s.textContent = texto;
+  l.append(s);
+  return l;
+}
+
+function botaoBib(texto, rotulo) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cortado";
+  b.textContent = texto;
+  if (rotulo) b.setAttribute("aria-label", rotulo);
+  return b;
+}
+
+function linkBib(texto, href, rotulo, baixar) {
+  const a = document.createElement("a");
+  a.className = "botao cortado";
+  a.textContent = texto;
+  a.href = href;
+  if (baixar !== undefined) a.download = baixar;
+  if (rotulo) a.setAttribute("aria-label", rotulo);
+  return a;
+}
+
+function detalheBiblioteca(d, sis, j) {
+  const parte = (marca, tpl) => {
+    const p = $(tpl).content.firstElementChild.cloneNode(true);
+    $(marca, d).replaceWith(p);
+    return p;
+  };
+  const topo = parte(".bib-topo", "#tpl-bib-topo");
+  parte(".bib-versoes", "#tpl-bib-versoes");
+  const manual = parte(".bib-manual", "#tpl-bib-manual");
+
+  $(".oculto-aviso", topo).hidden = !j.oculto;
+
+  // Nome no console: vazio volta ao nome do arquivo (o arquivo nunca muda)
+  const inp = $(".inp-nome", topo);
+  inp.value = j.nome;
+  $(".arquivo-jogo", topo).textContent = `Arquivo: ${j.arquivo}. Em branco, volta ao nome do arquivo.`;
+  $(".btn-limpar", topo).onclick = () => { inp.value = sugerirNome(j.arquivo); inp.focus(); };
+  $(".form-nome", topo).onsubmit = async e => {
+    e.preventDefault();
+    const nome = inp.value.trim();
+    if (bytes(nome) > 127) return avisoErro("O nome tem até 127 bytes (letras com acento contam como 2).");
+    try {
+      const r = await api("/api/jogo/nome", { jogo: j.id, nome });
+      mudou();
+      aviso(r.nome_proprio ? "Nome salvo." : "Voltou ao nome do arquivo.");
+      await carregar();
+    } catch (err) { avisoErro(err.message); }
+  };
+
+  // Ocultar: sai do carrossel do console, continua no cartão
+  const ocultar = $(".btn-ocultar", manual);
+  ocultar.textContent = j.oculto ? "Mostrar no console" : "Ocultar no console";
+  ocultar.onclick = async () => {
+    try {
+      await api("/api/jogo/ocultar", { jogo: j.id, oculto: j.oculto ? "0" : "1" });
+      mudou();
+      aviso(j.oculto ? "O jogo volta ao carrossel do console." : "Jogo oculto no console.");
+      await carregar();
+    } catch (err) { avisoErro(err.message); }
+  };
+
+  // Nota: texto livre, que o console mostra em Opções do jogo
+  const nota = $(".inp-nota", manual);
+  $(".form-nota", manual).onsubmit = async e => {
+    e.preventDefault();
+    if (bytes(nota.value) > 16384) return avisoErro("A nota passou do limite de 16 KB.");
+    try {
+      await api("/api/jogo/nota", { jogo: j.id, nota: nota.value });
+      j.nota = !!nota.value.trim();
+      aviso(j.nota ? "Nota salva." : "Nota apagada.");
+    } catch (err) { avisoErro(err.message); }
+  };
+
+  // Manual: várias fotos ou PDFs de uma vez
+  $(".arq-manual", manual).onchange = async e => {
+    const arquivos = [...e.target.files];
+    e.target.value = "";
+    if (!arquivos.length) return;
+    const fd = new FormData();
+    arquivos.forEach(a => fd.append("arquivo", a, a.name));
+    const estado = $(".manual-envio", manual);
+    try {
+      const r = await enviarArquivos(urlJogo("/api/jogo/manual", j), fd, p => (estado.textContent = `Enviando… ${Math.round(p * 100)}%`));
+      estado.textContent = "";
+      const recusados = r.arquivos.filter(f => f.erro);
+      if (recusados.length) avisoErro(recusados.map(f => `${f.nome}: ${f.erro}`).join("; "));
+      else aviso(r.recebidos === 1 ? "Arquivo adicionado ao manual." : `${r.recebidos} arquivos adicionados ao manual.`);
+      carregarExtras(d, j);
+    } catch (err) { estado.textContent = ""; avisoErro(err.message); }
+  };
+
+  carregarExtras(d, j);
+}
+
+// Nota, arquivos do manual e versões do save, quando o painel abre
+async function carregarExtras(d, j) {
+  let x;
+  try { x = await api(urlJogo("/api/jogo", j)); } catch (e) { return; }
+  if (!d.isConnected) return;
+  const nota = $(".inp-nota", d);
+  if (document.activeElement !== nota) nota.value = x.nota;
+
+  const lista = $(".manual", d);
+  lista.replaceChildren(...x.manual.map(m => {
+    const url = extra => urlJogo("/api/jogo/manual", j, { arquivo: m.arquivo, ...extra });
+    const l = linhaArquivo(`${m.arquivo} · ${tamanho(m.tamanho)}`);
+    let ver;
+    if (m.tipo === "pdf") {
+      ver = linkBib("Ver", url(), `Ver ${m.arquivo}`);
+      ver.target = "_blank";
+      ver.rel = "noopener";
+    } else {
+      ver = botaoBib("Ver", `Ver ${m.arquivo}`);
+      ver.onclick = () => verManual(m, url, ver);
+    }
+    const apagar = botaoBib("Apagar", `Apagar ${m.arquivo}`);
+    apagar.onclick = async () => {
+      if (!confirm(`Apagar ${m.arquivo} do manual de ${j.nome}? Não dá para desfazer.`)) return;
+      try { await api("/api/jogo/manual/apagar", { jogo: j.id, arquivo: m.arquivo }); aviso("Arquivo apagado."); carregarExtras(d, j); }
+      catch (err) { avisoErro(err.message); }
+    };
+    l.append(ver, linkBib("Baixar", url({ baixar: "1" }), `Baixar ${m.arquivo}`, m.arquivo), apagar);
+    return l;
+  }));
+  if (!x.manual.length) lista.innerHTML = '<p class="sec">Nenhum arquivo ainda.</p>';
+
+  // Versões: da mais nova para a mais antiga; a igual ao save de agora é a "atual"
+  const caixa = $(".versoes", d);
+  const vs = x.versoes.slice().sort((a, b) => b.data - a.data || b.versao.localeCompare(a.versao));
+  const cores = new Set(vs.map(v => v.core)).size > 1;
+  caixa.parentElement.hidden = !vs.some(v => !v.atual);
+  caixa.replaceChildren(...vs.map(v => {
+    const quando = v.data ? formatoData.format(new Date(v.data * 1000)) : v.versao;
+    const l = linhaArquivo([quando, tamanho(v.tamanho), cores ? v.core : "", v.atual ? "atual" : ""].filter(Boolean).join(" · "));
+    l.append(linkBib("Baixar", "/api/saves/versao?" + new URLSearchParams({ jogo: j.id, core: v.core, versao: v.versao }), `Baixar a versão de ${quando}`, ""));
+    if (!v.atual) {
+      const r = botaoBib("Restaurar", `Restaurar a versão de ${quando}`);
+      r.onclick = async () => {
+        if (!confirm(`Voltar o save de ${j.nome} para a versão de ${quando}? O save de agora fica guardado como "Save anterior".`)) return;
+        try {
+          await api("/api/saves/versao/restaurar", { jogo: j.id, core: v.core, versao: v.versao });
+          mudou();
+          aviso("Versão restaurada. O jogo abre deste save.");
+          await carregar();
+        } catch (err) { avisoErro(err.message); }
+      };
+      l.append(r);
+    }
+    return l;
+  }));
+}
+
+let manualOrigem = null;
+function verManual(m, url, origem) {
+  manualOrigem = origem;
+  const img = $("#manual-ver img");
+  img.src = url();
+  img.alt = `Manual: ${m.arquivo}`;
+  $("#manual-titulo").textContent = m.arquivo;
+  $("#manual-baixar").href = url({ baixar: "1" });
+  $("#manual-baixar").download = m.arquivo;
+  $("#manual-ver").showModal();
+  $("#manual-fechar").focus();
+}
+$("#manual-fechar").addEventListener("click", () => $("#manual-ver").close());
+$("#manual-ver").addEventListener("close", () => { if (manualOrigem && manualOrigem.isConnected) manualOrigem.focus(); });
+
+// Backup: baixar é um link; restaurar envia o zip, o console confere e
+// responde o que vai mudar, e só depois da confirmação aplica.
+function mostrarIgnorados(r) {
+  const caixa = $("#backup-ignorados");
+  caixa.hidden = !r.total_ignorados;
+  const linhas = [`Ficaram de fora (${r.total_ignorados}):`, ...r.ignorados.map(i => `${i.nome}: ${i.motivo}`)];
+  if (r.total_ignorados > r.ignorados.length) linhas.push(`e mais ${r.total_ignorados - r.ignorados.length}.`);
+  caixa.replaceChildren(...linhas.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
+}
+
+$("#backup-arquivo").addEventListener("change", async e => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  if (!/\.zip$/i.test(arq.name)) return avisoErro("Escolha o arquivo .zip do backup.");
+  const caixa = $("#backup-envio");
+  $("#backup-ignorados").hidden = true;
+  const progresso = p => {
+    $("#backup-msg").textContent = p < 1 ? `Enviando ${arq.name}…` : "Conferindo os saves…";
+    $("#backup-barra").style.width = p * 100 + "%";
+    $("#backup-barra-caixa").setAttribute("aria-valuenow", Math.round(p * 100));
+  };
+  progresso(0);
+  caixa.hidden = false;
+  const fd = new FormData();
+  fd.append("backup", arq, arq.name);
+  let r;
+  try { r = await enviarArquivos("/api/saves/backup/analisar", fd, progresso); }
+  catch (err) { caixa.hidden = true; return avisoErro(err.message); }
+  caixa.hidden = true;
+  mostrarIgnorados(r);
+  if (!r.arquivos) return avisoErro("Nenhum save de jogo do cartão neste arquivo.");
+  let msg = `Restaurar ${plural(r.arquivos, "arquivo", "arquivos")} de ${plural(r.jogos, "jogo", "jogos")}?`;
+  if (r.substitui) msg += ` ${r.substitui === 1 ? "O save de agora fica guardado" : "Os saves de agora ficam guardados"} como cópia anterior.`;
+  if (r.total_ignorados) msg += ` ${plural(r.total_ignorados, "arquivo fica", "arquivos ficam")} de fora (a lista está na página).`;
+  if (!confirm(msg)) return aviso("Nada foi restaurado.");
+  try {
+    const f = await api("/api/saves/backup/restaurar", { token: r.token });
+    mostrarIgnorados(f);
+    if (!f.restaurados) return avisoErro("Nada foi restaurado.");
+    mudou();
+    aviso(`${plural(f.restaurados, "arquivo restaurado", "arquivos restaurados")}.`);
+    carregar();
+  } catch (err) { avisoErro(err.message); }
+});
+/* fim biblioteca-saves */
 /* sistema: estado do console, ajustes espelhados, BIOS e atualizacao
  *
  * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS,

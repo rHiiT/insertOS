@@ -7,6 +7,7 @@ CFLAGS += -Wall -Wextra -I../insertLauncher -I../common -I$(CIVETWEB)
 # CivetWeb so com HTTP: sem SSL, CGI, Lua, Duktape, zlib e HTTP/2
 CIVETWEB = ../../third-party/civetweb
 CIVETWEB_FLAGS = -DNO_SSL -DNO_CGI -DNO_CACHING -w
+# zlib: zip do backup dos saves e da atualizacao. No cartao ela vem em miyoo/lib.
 LDLIBS = -lpthread -ldl -lz
 
 TARGET = insertServidor
@@ -22,12 +23,11 @@ $(OBJ_DIR)/civetweb.o: $(CIVETWEB)/civetweb.c $(CIVETWEB)/civetweb.h
 	$(CC) -O2 $(CIVETWEB_FLAGS) -I$(CIVETWEB) -c -o $@ $<
 
 # Fontes do servidor (insertServidor.c, rotas_*.c, registro_servidor.c) e as
-# comuns: regras da biblioteca (do launcher) e registro de uso (docs/registro.md).
-# rotas_sistema.c usa o zlib do sistema (a toolchain tem os cabecalhos e o
-# cartao tem a libz.so.1 em miyoo/lib).
-FONTES = $(wildcard *.c) ../insertLauncher/biblioteca.c ../common/registro/registro.c
+# comuns: regras da biblioteca e horas jogadas (do launcher) e registro de uso
+# (docs/registro.md).
+FONTES = $(wildcard *.c) ../insertLauncher/biblioteca.c ../insertLauncher/atividade.c ../common/registro/registro.c
 
-$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h ../common/registro/registro.h $(OBJ_DIR)/civetweb.o
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) ../insertLauncher/biblioteca.h ../insertLauncher/atividade.h ../common/registro/registro.h $(OBJ_DIR)/civetweb.o
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ $(FONTES) $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
 

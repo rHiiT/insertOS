@@ -175,7 +175,7 @@ static const char *legivel(long long n, char *saida, size_t m)
 
 // Pastas que faltam ate `caminho` (sem o ultimo nome). Recusa link
 // simbolico no meio: nada sai da pasta de destino.
-static bool criar_pastas(const char *caminho)
+static bool criar_pastas_seguras(const char *caminho)
 {
     char p[MAX_CAMINHO * 2];
     snprintf(p, sizeof(p), "%s", caminho);
@@ -1301,7 +1301,7 @@ static bool preparar_zip(FILE *f, long long tam_zip, const char *novo)
             continue;
         char destino[MAX_CAMINHO * 2 + 32];
         snprintf(destino, sizeof(destino), "%s/%s", novo, ents[i].nome);
-        if (!criar_pastas(destino))
+        if (!criar_pastas_seguras(destino))
             falha = "O zip tem um arquivo e uma pasta com o mesmo nome.";
         else if (ents[i].pasta) {
             destino[strlen(destino) - 1] = '\0';
@@ -1407,7 +1407,7 @@ static bool mover_arvore(const char *de, const char *rel)
         else if (S_ISDIR(st.st_mode))
             ok = mover_arvore(origem, r);
         else
-            ok = criar_pastas(destino) && rename(origem, destino) == 0;
+            ok = criar_pastas_seguras(destino) && rename(origem, destino) == 0;
     }
     closedir(d);
     return ok;
@@ -1437,7 +1437,7 @@ static int api_instalar(struct mg_connection *conn)
     snprintf(para, sizeof(para), "%s/miyoo/app/.tmp_update", sis.raiz);
     if (ok) {
         apagar_tudo(para);
-        ok = criar_pastas(para) && rename(de, para) == 0;
+        ok = criar_pastas_seguras(para) && rename(de, para) == 0;
     }
     sync();
     // 3. A marca: o MainUI instalador. rename() nunca escreve por cima de um

@@ -434,6 +434,9 @@ launch_game() {
         fi
 
         playActivity start "$rompath"
+        # Historico de versoes do save (docs/ux/conectar-celular.md): guarda o
+        # .srm de agora, se mudou desde a ultima versao (saves copiados por fora)
+        [ -x "$insert_launcher" ] && "$insert_launcher" --historico "$rompath"
 
         # O menu rapido no jogo sabe qual e o jogo (perfil por jogo) e o
         # processador vai para o perfil dele, ou para o geral
@@ -684,6 +687,8 @@ launch_game_postprocess() {
     if [ $is_game -eq 1 ]; then
         cd $sysdir
         playActivity stop "$rompath"
+        # O jogo gravou: a versao nova do save entra no historico
+        [ -x "$insert_launcher" ] && "$insert_launcher" --historico "$rompath"
 
         # Remove appended configs
         cleanup_appendconfig "$launch_path"

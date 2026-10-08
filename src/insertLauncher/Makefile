@@ -11,7 +11,8 @@ CJSON = ../../include/cjson
 COMUM = ../common
 # Registro de uso (docs/registro.md), o mesmo do keymon e do servidor
 REGISTRO = $(COMUM)/registro/registro.c
-LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
+# -ldl: a libsqlite3 das horas jogadas abre so quando preciso (atividade.c)
+LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl
 
 # Na toolchain do aparelho (CROSS_COMPILE definido) as rotinas do sistema
 # mexem no hardware; no PC ficam so na memoria (sistema.h).
