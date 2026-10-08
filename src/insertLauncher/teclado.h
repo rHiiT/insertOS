@@ -4,8 +4,8 @@
 //
 // Uma tela por vez: quem abre repassa as teclas para teclado_tecla() e
 // desenha com teclado_desenhar() ate ela devolver TECLADO_OK ou TECLADO_CANCELA.
-#ifndef ORANGE_TECLADO_H
-#define ORANGE_TECLADO_H
+#ifndef INSERT_TECLADO_H
+#define INSERT_TECLADO_H
 
 #include <SDL/SDL.h>
 

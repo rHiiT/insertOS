@@ -1,4 +1,4 @@
-# Ambiente de desenvolvimento do OrangeOS no PC.
+# Ambiente de desenvolvimento do insertOS no PC.
 #
 # Complementa a toolchain do Onion (aemiii91/miyoomini-toolchain), que compila
 # para o Miyoo. Esta imagem roda o launcher no PC, gera os moldes de cartucho

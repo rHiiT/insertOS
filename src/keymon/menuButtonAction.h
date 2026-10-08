@@ -225,7 +225,7 @@ void activate_MainUI_action(int action_id)
 void activate_RA_action(int action_id)
 {
     switch (action_id) {
-    case 1: // era o GameSwitcher, que saiu do OrangeOS: keymap.json antigo volta a biblioteca
+    case 1: // era o GameSwitcher, que saiu do insertOS: keymap.json antigo volta a biblioteca
     case 2:
         action_RA_exitToMenu();
         break;
@@ -243,7 +243,7 @@ void activate_RA_action(int action_id)
 void activate_drastic_action(int action_id)
 {
     switch (action_id) {
-    case 1: // era o GameSwitcher, que saiu do OrangeOS
+    case 1: // era o GameSwitcher, que saiu do insertOS
     case 2:
         action_drastic_exitToMenu();
         break;

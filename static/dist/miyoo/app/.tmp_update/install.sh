@@ -83,7 +83,7 @@ main() {
 
 prompt_update() {
     # Prompt for update or fresh install
-    prompt -r -m "Instalador do OrangeOS\nEscolha o que fazer:" \
+    prompt -r -m "Instalador do insertOS\nEscolha o que fazer:" \
         "Atualizar (mantém ajustes e saves)" \
         "Reinstalar (volta ao padrão)" \
         "Só sistema e RetroArch"
@@ -174,7 +174,7 @@ get_install_stats() {
 
     echo "STATS"
     echo "Install RA check:" $install_ra
-    echo "OrangeOS total:" $total_core
+    echo "insertOS total:" $total_core
     echo "RetroArch total:" $total_ra
 }
 
@@ -263,11 +263,11 @@ run_installation() {
 
     if [ $install_ra -eq 1 ]; then
         verify_file
-        install_core "1/2: $verb OrangeOS…"
+        install_core "1/2: $verb insertOS…"
         install_retroarch "2/2: $verb RetroArch…"
     else
         verify_file
-        install_core "1/1: $verb OrangeOS…"
+        install_core "1/1: $verb insertOS…"
         echo "Skipped installing RetroArch"
         rm -f $RA_PACKAGE_FILE
         rm -f $RA_PACKAGE_VERSION_FILE
@@ -320,7 +320,7 @@ run_installation() {
         touch $sysdir/.installed
         sync
 
-        # OrangeOS: zero-config. Sem o manual do Onion e sem o gerenciador de
+        # insertOS: zero-config. Sem o manual do Onion e sem o gerenciador de
         # pacotes ao fim da instalacao: os emuladores de GB, GBC, GBA e PICO-8
         # ja vem instalados na imagem (Makefile, "Preinstalled emulators").
         free_mma
@@ -369,7 +369,7 @@ run_installation() {
 }
 
 install_core() {
-    echo ":: Install OrangeOS"
+    echo ":: Install insertOS"
     msg="$1"
 
     if [ ! -f "$CORE_PACKAGE_FILE" ]; then
@@ -386,7 +386,7 @@ install_core() {
     # Remove old lang files
     rm -rf /mnt/SDCARD/miyoo/app/lang_backup 2> /dev/null
 
-    # OrangeOS core installation / update.
+    # insertOS core installation / update.
     cd /
     unzip_progress "$CORE_PACKAGE_FILE" "$msg" /mnt/SDCARD
 

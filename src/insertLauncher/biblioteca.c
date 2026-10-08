@@ -172,7 +172,7 @@ void salvar_capas(const char *arquivo, const jogo_t *jogos, int n)
 
 const char *pasta_saves(void)
 {
-    const char *p = getenv("ORANGE_SAVES");
+    const char *p = getenv("INSERT_SAVES");
     return p ? p : "/mnt/SDCARD/Saves/CurrentProfile";
 }
 

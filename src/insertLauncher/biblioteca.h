@@ -1,8 +1,8 @@
-// Regras da biblioteca do OrangeOS, comuns ao launcher e ao orangeServidor:
+// Regras da biblioteca do insertOS, comuns ao launcher e ao insertServidor:
 // sistemas e extensoes, nome limpo, capas, saves, recentes e apagar jogo.
 // Sem SDL: o servidor nao desenha nada.
-#ifndef ORANGE_BIBLIOTECA_H
-#define ORANGE_BIBLIOTECA_H
+#ifndef INSERT_BIBLIOTECA_H
+#define INSERT_BIBLIOTECA_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -69,7 +69,7 @@ bool existe(const char *caminho);
 void carregar_capas(const char *arquivo, jogo_t *jogos, int n);
 void salvar_capas(const char *arquivo, const jogo_t *jogos, int n);
 
-// Pasta de saves do RetroArch (ORANGE_SAVES ou a do aparelho).
+// Pasta de saves do RetroArch (INSERT_SAVES ou a do aparelho).
 const char *pasta_saves(void);
 
 // Prefixo dos saves e estados do jogo: "<arquivo sem extensao>." (com o ponto:

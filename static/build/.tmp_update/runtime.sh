@@ -69,9 +69,9 @@ main() {
     cd $sysdir
     bootScreen "Boot"
 
-    # Set filebrowser branding to "OrangeOS" and apply custom theme
+    # Set filebrowser branding to "insertOS" and apply custom theme
     if [ -f "$sysdir/config/filebrowser/first.run" ]; then
-        $sysdir/bin/filebrowser config set --branding.name "OrangeOS" -d $sysdir/config/filebrowser/filebrowser.db
+        $sysdir/bin/filebrowser config set --branding.name "insertOS" -d $sysdir/config/filebrowser/filebrowser.db
         $sysdir/bin/filebrowser config set --branding.files "$sysdir/config/filebrowser/theme" -d $sysdir/config/filebrowser/filebrowser.db
 
         rm "$sysdir/config/filebrowser/first.run"
@@ -130,7 +130,7 @@ main() {
     if [ ! -f /tmp/quick_switch ]; then
         startup_app=$(cat $sysdir/config/startup/app)
 
-        # O GameSwitcher saiu do OrangeOS: startup_app=1 nao abre mais nada
+        # O GameSwitcher saiu do insertOS: startup_app=1 nao abre mais nada
         if [ $startup_app -eq 2 ]; then
             log "\n\n:: STARTUP APP: RetroArch\n\n"
             echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" > $sysdir/cmd_to_run.sh
@@ -195,13 +195,13 @@ check_main_ui() {
     fi
 }
 
-orange_launcher=$sysdir/bin/orangeLauncher
+insert_launcher=$sysdir/bin/insertLauncher
 
-# O OrangeOS usa o proprio launcher no lugar do MainUI. Para voltar ao
+# O insertOS usa o proprio launcher no lugar do MainUI. Para voltar ao
 # MainUI (diagnostico): touch $sysdir/config/.useStockMainUI
 launch_main_ui() {
-    if [ -x "$orange_launcher" ] && [ ! -f $sysdir/config/.useStockMainUI ]; then
-        launch_orange_launcher
+    if [ -x "$insert_launcher" ] && [ ! -f $sysdir/config/.useStockMainUI ]; then
+        launch_insert_launcher
         return
     fi
 
@@ -248,8 +248,8 @@ launch_main_ui() {
     set_prev_state "mainui"
 }
 
-launch_orange_launcher() {
-    log "\n:: Launch OrangeLauncher"
+launch_insert_launcher() {
+    log "\n:: Launch insertLauncher"
 
     cd $sysdir
     rm -f /tmp/mapa_controles_na_tela
@@ -261,12 +261,12 @@ launch_orange_launcher() {
         recents=$recentlist_hidden
     fi
 
-    "$orange_launcher" \
+    "$insert_launcher" \
         /mnt/SDCARD/Roms \
         $sysdir/res \
         $sysdir/res/fonts/DepartureMono-Regular.otf \
         /tmp/cmd_to_run.sh \
-        $sysdir/config/orangeLauncher.state \
+        $sysdir/config/insertLauncher.state \
         "$recents" 2>&1 > /dev/null
 
     # Libera a memoria de video antes do jogo, como depois do MainUI
@@ -487,14 +487,14 @@ launch_game() {
 
 force_retroarch_cfg() {
     # Enable network commands in RetroArch
-    # OrangeOS: jogo como no console original, sem hotkeys do RetroArch.
+    # insertOS: jogo como no console original, sem hotkeys do RetroArch.
     # Reaplicado a cada jogo porque o MENU+A da biblioteca abre os ajustes do RA.
     # Imagem pixel perfect: escala inteira, sem filtro, proporcao do core
     # (GB/GBC/PICO-8 em 3x, GBA em 2x). As bordas recebem o fundo desfocado que
-    # o launcher gera ao inserir o cartucho (/tmp/orange_fundo.cfg, overlay);
+    # o launcher gera ao inserir o cartucho (/tmp/insert_fundo.cfg, overlay);
     # sem ele (bordas pretas nos Ajustes), nenhum overlay.
-    if [ -f /tmp/orange_fundo.cfg ]; then
-        overlay=/tmp/orange_fundo.cfg
+    if [ -f /tmp/insert_fundo.cfg ]; then
+        overlay=/tmp/insert_fundo.cfg
     else
         overlay=""
     fi

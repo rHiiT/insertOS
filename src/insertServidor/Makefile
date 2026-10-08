@@ -1,18 +1,18 @@
-# Servidor da tela "Conectar celular" do OrangeOS.
+# Servidor da tela "Conectar celular" do insertOS.
 # No build do SO, a raiz chama `BUILD_DIR=<bin> make` dentro da toolchain do Onion
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
-CFLAGS += -Wall -Wextra -I../orangeLauncher -I$(CIVETWEB)
+CFLAGS += -Wall -Wextra -I../insertLauncher -I$(CIVETWEB)
 # CivetWeb so com HTTP: sem SSL, CGI, Lua, Duktape, zlib e HTTP/2
 CIVETWEB = ../../third-party/civetweb
 CIVETWEB_FLAGS = -DNO_SSL -DNO_CGI -DNO_CACHING -w
 LDLIBS = -lpthread -ldl
 
-TARGET = orangeServidor
+TARGET = insertServidor
 BUILD_DIR ?= .
 # Objeto do CivetWeb fora do BUILD_DIR: no build do SO ele e a pasta bin do cartao
-OBJ_DIR ?= /tmp/orangeServidor-obj
+OBJ_DIR ?= /tmp/insertServidor-obj
 FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 
 all: $(BUILD_DIR)/$(TARGET)
@@ -21,15 +21,15 @@ $(OBJ_DIR)/civetweb.o: $(CIVETWEB)/civetweb.c $(CIVETWEB)/civetweb.h
 	@mkdir -p $(OBJ_DIR)
 	$(CC) -O2 $(CIVETWEB_FLAGS) -I$(CIVETWEB) -c -o $@ $<
 
-$(BUILD_DIR)/$(TARGET): orangeServidor.c ../orangeLauncher/biblioteca.c ../orangeLauncher/biblioteca.h $(OBJ_DIR)/civetweb.o
+$(BUILD_DIR)/$(TARGET): insertServidor.c ../insertLauncher/biblioteca.c ../insertLauncher/biblioteca.h $(OBJ_DIR)/civetweb.o
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ orangeServidor.c ../orangeLauncher/biblioteca.c $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ insertServidor.c ../insertLauncher/biblioteca.c $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
 
 # Roda no PC na porta 8080, com estado e saves em /tmp.
 run: $(BUILD_DIR)/$(TARGET)
-	$(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar --fonte $(FONTE) --estado /tmp/orange_estado.txt \
-		--recentes /tmp/orange_recentes.json --chave /tmp/orange_sgdb.key \
-		--status /tmp/orange_servidor --porta 8080
+	$(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar --fonte $(FONTE) --estado /tmp/insert_estado.txt \
+		--recentes /tmp/insert_recentes.json --chave /tmp/insert_sgdb.key \
+		--status /tmp/insert_servidor --porta 8080
 
 clean:
 	rm -rf $(BUILD_DIR)/$(TARGET) $(OBJ_DIR)

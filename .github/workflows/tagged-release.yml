@@ -38,6 +38,6 @@ jobs:
         # tags com "-" (v0.1.0-alpha.1) saem como pre-release
         prerelease: ${{ contains(github.ref_name, '-') }}
         draft: true
-        title: "OrangeOS v${{ env.BUILD_VERSION }}"
+        title: "insertOS v${{ env.BUILD_VERSION }}"
         files: |
-          release/OrangeOS-v${{ env.BUILD_VERSION }}.zip
+          release/insertOS-v${{ env.BUILD_VERSION }}.zip

@@ -15,7 +15,7 @@ void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const c
         SDL_BlitSurface(bg, NULL, screen, NULL);
     }
 
-    // OrangeOS: versao e mensagem na fonte e na cor do sistema (Departure
+    // insertOS: versao e mensagem na fonte e na cor do sistema (Departure
     // Mono 22 px, ZINC_400), nao nas do tema. Sem a fonte, cai na do tema.
     TTF_Font *font = exists(BOOTSCREEN_FONT) ? theme_loadFont(theme()->path, BOOTSCREEN_FONT, 22)
                                              : theme_loadFont(theme()->path, theme()->hint.font, 18 * g_scale);

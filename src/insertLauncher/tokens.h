@@ -1,6 +1,6 @@
 // Tokens do sistema visual (docs/ui/tokens.md). Nenhum valor visual solto no codigo.
-#ifndef ORANGE_TOKENS_H__
-#define ORANGE_TOKENS_H__
+#ifndef INSERT_TOKENS_H__
+#define INSERT_TOKENS_H__
 
 // cor: primitivos, escala zinc e status (shadcn/ui e Tailwind, MIT), 0xRRGGBB
 #define BRANCO 0xFFFFFF
@@ -86,7 +86,7 @@ static const tema_t TEMA_CLARO = {
     .perigo = VERMELHO_600,
 };
 
-extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
+extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 
 // cor: semanticos. O codigo usa so estes; resolvem para o tema ativo.
 #define COR_FUNDO (tema->fundo)
@@ -231,4 +231,4 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define BATERIA_ALERTA 10      // abaixo disso: icone de alerta e cor de perigo
 #define BATERIA_RELEITURA 5000 // ms entre leituras de /tmp/percBat
 
-#endif // ORANGE_TOKENS_H__
+#endif // INSERT_TOKENS_H__

@@ -1,8 +1,8 @@
 // Mapa dos controles de cada sistema: qual botao do Miyoo vira qual botao do
 // console original (docs/ux/atalhos.md#mapa-dos-controles-por-sistema).
 // Aparece ao inserir o cartucho, antes do jogo abrir, e em Ajustes > Controles.
-#ifndef ORANGE_CONTROLES_JOGO_H
-#define ORANGE_CONTROLES_JOGO_H
+#ifndef INSERT_CONTROLES_JOGO_H
+#define INSERT_CONTROLES_JOGO_H
 
 #include <stdbool.h>
 
@@ -15,7 +15,7 @@ typedef enum { CJ_NADA,
                CJ_VOLTAR } cj_resposta_t;
 
 // Tela antes do jogo. `contar` falso: sem contagem, so A ou B fecham (capturas
-// de teste com ORANGE_CAPTURA, que nao podem depender do relogio).
+// de teste com INSERT_CAPTURA, que nao podem depender do relogio).
 void controles_jogo_abrir(sistema_t s, bool contar);
 bool controles_jogo_aberto(void);
 // A contagem precisa de quadros: enquanto ela anda, o launcher nao dorme.

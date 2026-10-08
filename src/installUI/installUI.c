@@ -20,7 +20,7 @@
 #define ONION_VERSION "4.x.x-dev-test"
 #endif
 
-// Identidade do OrangeOS (src/orangeLauncher/tokens.h, tema escuro). O
+// Identidade do insertOS (src/insertLauncher/tokens.h, tema escuro). O
 // instalador roda antes do sistema existir no cartao: a fonte vem junto em res/.
 #define FONTE "res/fonts/DepartureMono-Regular.otf"
 #define FONTE_RESERVA "/customer/app/Exo-2-Bold-Italic.ttf"

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tela "Conectar celular" do OrangeOS: cria a rede do console (hotspot), sobe
-# o orangeServidor e espera o launcher fechar a tela (SIGTERM). Ao sair,
+# Tela "Conectar celular" do insertOS: cria a rede do console (hotspot), sobe
+# o insertServidor e espera o launcher fechar a tela (SIGTERM). Ao sair,
 # devolve o Wi-Fi como estava.
 #
 # Rede: sempre a propria do console, com nome e senha do aparelho (o celular
@@ -9,7 +9,7 @@
 # Wi-Fi de casa estava ligado, ele cai enquanto a tela esta aberta e volta ao
 # fechar.
 #
-# Uso: orange_conectar.sh <status-rede> <status-servidor> <estado-launcher> <recentes>
+# Uso: insert_conectar.sh <status-rede> <status-servidor> <estado-launcher> <recentes>
 #
 # <status-rede> e lido pelo launcher, chave=valor por linha:
 #   etapa=rede|pronto|erro, rede=<ssid>, senha=<hotspot>, url=http://<ip>,
@@ -29,7 +29,7 @@ status_servidor=$2
 estado=$3
 recentes=$4
 
-logfile=orange_conectar
+logfile=insert_conectar
 . $sysdir/script/log.sh
 
 escrever() {
@@ -37,7 +37,7 @@ escrever() {
     mv -f "$status.tmp" "$status"
 }
 
-# Interruptor de Ajustes > Wi-Fi (chave "wifi" do system.json, ver orange_wifi.sh):
+# Interruptor de Ajustes > Wi-Fi (chave "wifi" do system.json, ver insert_wifi.sh):
 # ligado, o cliente volta ao fechar a tela, mesmo que ainda nao tivesse rede.
 wifi_estava_ligado=0
 v=$(/customer/app/jsonval wifi 2> /dev/null)
@@ -92,12 +92,12 @@ ligar_radio() {
 # Nome e senha do hotspot ficam no cartao: o celular lembra da rede na
 # proxima vez. Senha sem caracteres ambiguos (l, 1, 0, o), para digitar.
 credenciais_hotspot() {
-    arq=$config/orange_hotspot
+    arq=$config/insert_hotspot
     if [ ! -s $arq ]; then
         sufixo=$(tr -d ':' < /sys/class/net/wlan0/address 2> /dev/null | tail -c 5 | tr 'a-f' 'A-F')
         [ -n "$sufixo" ] || sufixo=$(tr -dc 'A-F0-9' < /dev/urandom | head -c 4)
         senha=$(tr -dc 'a-km-np-z2-9' < /dev/urandom | head -c 10)
-        printf 'rede=OrangeOS-%s\nsenha=%s\n' "$sufixo" "$senha" > $arq
+        printf 'rede=insertOS-%s\nsenha=%s\n' "$sufixo" "$senha" > $arq
     fi
     rede=$(sed -n 's/^rede=//p' $arq)
     senha=$(sed -n 's/^senha=//p' $arq)
@@ -108,7 +108,7 @@ ligar_hotspot() {
     ligar_radio
     credenciais_hotspot
     sed -e "s/^ssid=.*/ssid=$rede/" -e "s/^wpa_passphrase=.*/wpa_passphrase=$senha/" \
-        $config/hostapd.conf > /tmp/orange_hostapd.conf
+        $config/hostapd.conf > /tmp/insert_hostapd.conf
 
     # Daqui em diante encerrar() desfaz o hotspot e devolve o cliente Wi-Fi
     hotspot=1
@@ -121,7 +121,7 @@ ligar_hotspot() {
     sleep 1
     ifconfig wlan1 $hotspot_ip netmask 255.255.255.0
     dnsmasq --conf-file=$config/dnsmasq.conf -u root &
-    hostapd -i wlan1 /tmp/orange_hostapd.conf > /dev/null 2>&1 &
+    hostapd -i wlan1 /tmp/insert_hostapd.conf > /dev/null 2>&1 &
     sleep 1
     if ! pgrep hostapd > /dev/null; then
         log "Conectar: hostapd nao subiu"
@@ -139,7 +139,7 @@ if ! ligar_hotspot; then
 fi
 log "Conectar: hotspot em $ip ($rede)"
 
-$sysdir/bin/orangeServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
+$sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
     --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res &
 servidor=$!

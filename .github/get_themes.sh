@@ -30,7 +30,7 @@ do
     if [ "$element" == "Silky by DiMo" ]; then
         echo "-- extracting theme: $element"
         unzip -oq "$zipfile" -d ../dist/Themes
-        # OrangeOS: troca o logo do Onion no tema padrao (static/tema-padrao,
+        # insertOS: troca o logo do Onion no tema padrao (static/tema-padrao,
         # gerado por tools/marca/gerar_marca.py)
         cp -r ../static/tema-padrao/. "../dist/Themes/$element/"
     else

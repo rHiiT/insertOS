@@ -6,8 +6,8 @@
 // Na biblioteca, o launcher desenha a tela. No jogo quem desenha e o keymon
 // (src/keymon/atalhos_jogo.h), com a imagem que o launcher grava ao inserir
 // o cartucho (atalhos_gerar_jogo): um desenho so para os dois lugares.
-#ifndef ORANGE_ATALHOS_H
-#define ORANGE_ATALHOS_H
+#ifndef INSERT_ATALHOS_H
+#define INSERT_ATALHOS_H
 
 #include <stdbool.h>
 
@@ -23,7 +23,7 @@ bool atalhos_abertos(void);
 void atalhos_desenhar(void);
 
 // Grava "<estado>.atalhos.png", a tela de atalhos do jogo no tema atual, que o
-// keymon le de /mnt/SDCARD/.tmp_update/config/orangeLauncher.state.atalhos.png.
+// keymon le de /mnt/SDCARD/.tmp_update/config/insertLauncher.state.atalhos.png.
 // Fica no cartao para valer tambem quando o jogo volta sozinho ao religar; so
 // e regravada quando o desenho muda (hash em "<estado>.atalhos").
 void atalhos_gerar_jogo(const char *arq_estado);
