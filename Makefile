@@ -1,7 +1,10 @@
 ###########################################################
 
-TARGET=Onion
-VERSION=4.4.0-beta-20260120
+TARGET=OrangeOS
+# SemVer (docs/versao.md): 0.x enquanto em desenvolvimento; pre-releases com -alpha.N / -beta.N
+VERSION=0.1.0-alpha.1
+# Versao do Onion de que o OrangeOS partiu (mostrada em Ajustes > Sobre)
+ONION_BASE=4.4.0-beta-20260120
 RA_SUBVERSION=1.22.2-1
 
 ###########################################################
@@ -61,7 +64,8 @@ all: dist
 version: # used by workflow
 	@echo $(VERSION)
 print-version:
-	@echo Onion v$(VERSION)
+	@echo OrangeOS v$(VERSION)
+	@echo Onion base v$(ONION_BASE)
 	@echo RetroArch sub-v$(RA_SUBVERSION)
 
 $(CACHE)/.setup:
@@ -74,6 +78,7 @@ $(CACHE)/.setup:
 # Set version number
 	@mkdir -p $(BUILD_DIR)/.tmp_update/onionVersion
 	@echo -n "v$(VERSION)" > $(BUILD_DIR)/.tmp_update/onionVersion/version.txt
+	@echo -n "Onion v$(ONION_BASE)" > $(BUILD_DIR)/.tmp_update/onionVersion/base.txt
 	@sed -i "s/{VERSION}/$(VERSION)/g" $(BUILD_DIR)/autorun.inf
 # Copy all resources from src folders
 	@find \
