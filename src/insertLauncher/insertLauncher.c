@@ -883,6 +883,33 @@ static int proximo_sistema(int atual, int dir)
 
 void desenhar_fundo(void) { SDL_BlitSurface(fundo_grade, NULL, screen, NULL); }
 
+// Fuso do console: o config/.tz do Onion, TZ POSIX ("UTC+03:00"), que o NTP
+// e a pagina do celular gravam (o runtime.sh o passa aos jogos, mas nao ao
+// launcher). Relido a cada 10 s: muda com o Conectar celular aberto. Sem o
+// arquivo (simulador), fica o TZ do ambiente.
+#define ARQ_FUSO "/mnt/SDCARD/.tmp_update/config/.tz"
+static void aplicar_fuso(void)
+{
+    static time_t lido;
+    static char atual[32];
+    time_t agora = time(NULL);
+    if (lido && agora >= lido && agora - lido < 10)
+        return;
+    lido = agora;
+    char tz[32] = "";
+    FILE *f = fopen(ARQ_FUSO, "r");
+    if (!f)
+        return;
+    if (fgets(tz, sizeof(tz), f))
+        tz[strcspn(tz, "\r\n")] = '\0';
+    fclose(f);
+    if (!*tz || strcmp(tz, atual) == 0)
+        return;
+    snprintf(atual, sizeof(atual), "%s", tz);
+    setenv("TZ", tz, 1);
+    tzset();
+}
+
 // Hora local "HH:MM". INSERT_RELOGIO fixa um valor (capturas de teste).
 static void hora_atual(char *saida, size_t n)
 {
@@ -891,6 +918,7 @@ static void hora_atual(char *saida, size_t n)
         snprintf(saida, n, "%s", fixo);
         return;
     }
+    aplicar_fuso();
     time_t agora = time(NULL);
     strftime(saida, n, "%H:%M", localtime(&agora));
 }
