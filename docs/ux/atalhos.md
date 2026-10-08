@@ -24,6 +24,45 @@ Valores em `config/keymap.json`: `ingame_single_press = 2`, `ingame_long_press =
 
 As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a cada jogo pelo `force_retroarch_cfg` do `runtime.sh`.
 
+### Mapa dos controles por sistema
+
+Botão do Miyoo → botão do console original. É o que a tela antes do jogo mostra (abaixo) e o que Ajustes › Controles mostra em uma página por sistema. Fonte no código: `src/orangeLauncher/controles_jogo.c`; ao mudar um remap ou core, mude lá.
+
+| Miyoo | GB / GBC (Gambatte) | GBA (gpSP) | PICO-8 (fake-08) |
+|---|---|---|---|
+| Direcional | Direcional | Direcional | Direcional |
+| A | A | A | X (❎) |
+| B | B | B | O (🅾️) |
+| START | Start | Start | Pausa (menu do PICO-8) |
+| SELECT | Select | Select | — |
+| L1 / R1 | — (o remap tira) | L / R | — |
+| X / Y, L2 / R2 | — (o remap tira) | — (o remap tira) | — |
+| L2 / R2 | Paleta anterior / próxima (só GB) | — / acelera enquanto segura | — |
+| MENU | Salva e volta | Salva e volta | Salva e volta |
+
+De onde vem cada linha:
+
+- **Botão físico → botão libretro**: o RetroArch do Onion (`sdl_miyoomini_joypad.c` em [OnionUI/RetroArch-patch](https://github.com/OnionUI/RetroArch-patch)) entrega cada botão como o de mesmo nome do controle libretro, e o `retroarch.cfg` não troca nenhum (`input_player1_a_btn = "8"`, `b = 0`, `l = 10`, `l2 = 12`...: o índice é o do próprio botão; B0 Y1 SELECT2 START3 ↑4 ↓5 ←6 →7 A8 X9 L10 R11 L2 12 R2 13).
+- **Gambatte**: `remaps/Gambatte/Gambatte.rmp` faz `btn_l`, `btn_r`, `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`: só ficam os botões do Game Boy. O core usava X/Y para turbo e L/R para trocar a paleta interna.
+- **gpSP**: `remaps/gpSP/gpSP.rmp` faz `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`. O core usava X/Y para turbo e o R2 para acelerar enquanto segurado (`SET_FASTFORWARDING_OVERRIDE`, que independe das hotkeys).
+- **fake-08**: sem remap. O core lê o B libretro como O e o A como X (`libretro.cpp`: `JOYPAD_B` "Button O", `JOYPAD_A` "Button X", `JOYPAD_START` "Button Pause"); os outros botões não fazem nada.
+- **Decidido em 2026-10-08**: turbo, troca de paleta e acelerar, herdados do Onion e dos cores, saíram (pedido do usuário: experiência nativa, sem atalhos que encurtam a paciência e o controle). Cartões já instalados recebem a mudança pela migração `00023_remove_turbo_e_acelerar.sh`.
+- Conferido também nas strings dos cores do build (`gpsp_libretro.so` e `gambatte_libretro.so` têm "Turbo A", "Fast Forward"; o Gambatte, "Prev./Next Internal Palette"; o fake-08, "Button O", "Button X", "Button Pause").
+
+### Ao inserir o cartucho
+
+Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o nome do console no topo. Ela some sozinha em 2 s (`CONTROLES_JOGO_TEMPO`; uma barra entre as ações encolhe até o jogo abrir).
+
+| Atalho | Ação |
+|---|---|
+| A | Joga na hora |
+| B | Volta à biblioteca (o jogo não abre) |
+| Outro botão | Para a contagem, para ler com calma; depois, A joga |
+
+O launcher só grava o comando do jogo e sai depois disso, e não desenha mais nada ao sair: o mapa fica na tela até o próximo programa desenhar. No `runtime.sh`, o próximo é o `infoPanel --message "CARREGANDO" --romscreen` (quando não há `/tmp/new_res_available`), que cobre o mapa enquanto o RetroArch carrega. Se o SDL ou o `freemma` limparem a tela ao sair, é o que só o aparelho mostra.
+
+Nas capturas de teste (`ORANGE_CAPTURA`) não há contagem: a tela espera A ou B do `ORANGE_ROTEIRO`, para não depender do relógio.
+
 ## Na biblioteca
 
 | Atalho | Ação |
@@ -31,7 +70,7 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 | ← / → | Cartucho anterior / próximo |
 | L1 / R1 | Sistema anterior / próximo |
 | L2 / R2 | Salta para a letra anterior / próxima |
-| A | Insere o cartucho (joga) |
+| A | Insere o cartucho; depois do mapa dos controles, joga |
 | B | Cancela a inserção |
 | X | Ajustes do OrangeOS |
 | Y | Opções do jogo em foco (capa, buscar capa, apagar) |
@@ -55,7 +94,7 @@ Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, 
 
 ### Controles
 
-Tabela de atalhos em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções, MENU + A RetroArch), **Sistema** (MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga) e **No jogo** (MENU salva e volta). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA` no launcher. **B** volta aos Ajustes.
+Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (GB, GBC, GBA, PICO-8), com o mesmo mapa da tela antes do jogo. A de Atalhos é uma tabela em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções, MENU + A RetroArch), **Sistema** (MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga) e **No jogo** (MENU salva e volta). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA` no launcher. **B** volta aos Ajustes.
 
 ### Sobre
 

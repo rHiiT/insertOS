@@ -191,6 +191,12 @@ extern const tema_t *tema; // definido em orangeLauncher.c (escuro e o padrao)
 #define CONTROLES_COL2_X 276
 #define TECLA_FOLGA 4 // entre o nome e a borda da tecla com nome (L1, MENU, POWER)
 
+// Mapa dos controles ao inserir o cartucho (controles_jogo.c): mesma tabela,
+// some sozinho depois da contagem ou com A
+#define CONTROLES_JOGO_TEMPO 2000 // ms ate o jogo abrir sozinho
+#define CONTROLES_JOGO_BARRA 160  // largura da barra da contagem, entre as acoes
+#define CONTROLES_JOGO_COL2_X 320 // a coluna da esquerda tem "SELECT → Select", mais larga que a dos atalhos
+
 // Wi-Fi: interruptor na linha de Ajustes (AJUSTES_TOPO), estado, e a lista de redes
 #define WIFI_LEITURA 250    // ms entre leituras do status do script
 #define WIFI_ESTADO 5000    // ms entre releituras do estado real com a tela parada
