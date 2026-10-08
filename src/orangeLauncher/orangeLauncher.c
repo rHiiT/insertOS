@@ -30,6 +30,7 @@
 #include <SDL/SDL_image.h>
 #include <SDL/SDL_ttf.h>
 
+#include "atalhos.h"
 #include "biblioteca.h"
 #include "controles_jogo.h"
 #include "interface.h"
@@ -1098,9 +1099,19 @@ static const atalho_t ATALHOS_SISTEMA[] = {
     {"VOL±", "Volume"},
     {"POWER", "Toque: suspende"},
     {"POWER", "Segure: desliga"},
+    {"MENU", "Segure: atalhos"},
+};
+static const atalho_t ATALHOS_JOGO[] = {
     {NULL, "No jogo"},
     {"MENU", "Salva e volta"},
 };
+
+// Varias tabelas empilhadas numa coluna, com as acoes alinhadas entre elas.
+typedef struct {
+    const atalho_t *at;
+    int n;
+} secao_t;
+#define NUM_ATALHOS(a) ((int)(sizeof(a) / sizeof(a[0])))
 
 // Desenha (ou so mede, com `desenhar` falso) as teclas de um atalho a partir de `x`.
 int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
@@ -1136,25 +1147,58 @@ int teclas_atalho(const char *teclas, int x, int cy, bool desenhar)
 }
 
 // Uma coluna da tabela: titulos em cor secundaria, acoes alinhadas depois
-// da maior fileira de teclas da coluna.
+// da maior fileira de teclas da coluna. `x` negativo centraliza a coluna.
+static void coluna_secoes(const secao_t *sec, int ns, int x)
+{
+    int x_acao = 0, w_acao = 0;
+    for (int s = 0; s < ns; s++)
+        for (int i = 0; i < sec[s].n; i++) {
+            const atalho_t *a = &sec[s].at[i];
+            if (a->teclas && teclas_atalho(a->teclas, 0, 0, false) > x_acao)
+                x_acao = teclas_atalho(a->teclas, 0, 0, false);
+            if (a->teclas && largura_texto(fonte_body, a->acao) > w_acao)
+                w_acao = largura_texto(fonte_body, a->acao);
+        }
+    x_acao += ESPACO_2;
+    if (x < 0)
+        x = (640 - x_acao - w_acao) / 2;
+    x_acao += x;
+    int cy = CONTROLES_TOPO + CONTROLES_LINHA / 2;
+    for (int s = 0; s < ns; s++)
+        for (int i = 0; i < sec[s].n; i++, cy += CONTROLES_LINHA) {
+            const atalho_t *a = &sec[s].at[i];
+            if (!a->teclas) {
+                if (s > 0 || i > 0)
+                    cy += ESPACO_2; // respiro antes de uma secao nova
+                texto(fonte_body, a->acao, COR_TEXTO_SECUNDARIO, x, cy, false);
+                continue;
+            }
+            teclas_atalho(a->teclas, x, cy, true);
+            texto(fonte_body, a->acao, COR_TEXTO, x_acao, cy, false);
+        }
+}
+
+// Uma lista so (mapa de cada sistema, controles_jogo.c)
 void coluna_atalhos(const atalho_t *at, int n, int x)
 {
-    int x_acao = 0;
-    for (int i = 0; i < n; i++)
-        if (at[i].teclas && teclas_atalho(at[i].teclas, 0, 0, false) > x_acao)
-            x_acao = teclas_atalho(at[i].teclas, 0, 0, false);
-    x_acao += x + ESPACO_2;
-    int cy = CONTROLES_TOPO + CONTROLES_LINHA / 2;
-    for (int i = 0; i < n; i++, cy += CONTROLES_LINHA) {
-        if (!at[i].teclas) {
-            if (i > 0)
-                cy += ESPACO_2; // respiro antes de uma secao nova
-            texto(fonte_body, at[i].acao, COR_TEXTO_SECUNDARIO, x, cy, false);
-            continue;
-        }
-        teclas_atalho(at[i].teclas, x, cy, true);
-        texto(fonte_body, at[i].acao, COR_TEXTO, x_acao, cy, false);
+    const secao_t sec = {at, n};
+    coluna_secoes(&sec, 1, x);
+}
+
+// Tabela de atalhos, entre o topo e as acoes. Completa (biblioteca, sistema e
+// jogo, em duas colunas) nos Controles e na tela do MENU segurado; so o que
+// vale no jogo, numa coluna central, na imagem que o keymon mostra no jogo.
+void desenhar_tabela_atalhos(bool no_jogo)
+{
+    if (no_jogo) {
+        const secao_t col[] = {{ATALHOS_JOGO, NUM_ATALHOS(ATALHOS_JOGO)}, {ATALHOS_SISTEMA, NUM_ATALHOS(ATALHOS_SISTEMA)}};
+        coluna_secoes(col, 2, -1);
+        return;
     }
+    const secao_t col1[] = {{ATALHOS_BIBLIOTECA, NUM_ATALHOS(ATALHOS_BIBLIOTECA)}};
+    const secao_t col2[] = {{ATALHOS_SISTEMA, NUM_ATALHOS(ATALHOS_SISTEMA)}, {ATALHOS_JOGO, NUM_ATALHOS(ATALHOS_JOGO)}};
+    coluna_secoes(col1, 1, CONTROLES_COL1_X);
+    coluna_secoes(col2, 2, CONTROLES_COL2_X);
 }
 
 // Paginas: 0 sao os atalhos; 1 em diante, o mapa de cada sistema (o mesmo
@@ -1167,11 +1211,8 @@ static void desenhar_controles(int pagina)
     desenhar_topo("Controles", pagina ? SISTEMAS[pagina - 1].rotulo : "Atalhos");
     if (pagina)
         desenhar_mapa_controles(pagina - 1);
-    else {
-        coluna_atalhos(ATALHOS_BIBLIOTECA, sizeof(ATALHOS_BIBLIOTECA) / sizeof(ATALHOS_BIBLIOTECA[0]),
-                       CONTROLES_COL1_X);
-        coluna_atalhos(ATALHOS_SISTEMA, sizeof(ATALHOS_SISTEMA) / sizeof(ATALHOS_SISTEMA[0]), CONTROLES_COL2_X);
-    }
+    else
+        desenhar_tabela_atalhos(false);
     desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
@@ -1891,7 +1932,8 @@ typedef enum { ANIM_NENHUMA,
 
 // Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
-// animacao terminar; 'w' espera 500 ms (tela Conectar celular); ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
+// animacao terminar; 'w' espera 500 ms (tela Conectar celular; "Mww" segura o MENU ate a tela de atalhos);
+// ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
     switch (c) {
@@ -2046,6 +2088,7 @@ int main(int argc, char **argv)
                     continue;
                 if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.sym == BTN_MENU) {
                     menu_apertado = ev.type == SDL_KEYDOWN;
+                    atalhos_menu(menu_apertado); // segurado sozinho: tela de atalhos
                     continue;
                 }
                 if (ev.type != SDL_KEYDOWN)
@@ -2057,6 +2100,7 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (menu_apertado) {
+                    atalhos_combo();
                     if (k == BTN_A && anim == ANIM_NENHUMA) {
                         abrir_retroarch = true;
                         sair = true;
@@ -2285,7 +2329,10 @@ int main(int argc, char **argv)
             inserido = sair = true;
         if (sair)
             continue;
-        if (controles_jogo_aberto()) {
+        if (atalhos_abertos()) {
+            atalhos_desenhar(); // por cima de qualquer tela, enquanto o MENU estiver segurado
+        }
+        else if (controles_jogo_aberto()) {
             controles_jogo_desenhar();
         }
         else if (sgdb_aberto()) {
@@ -2409,6 +2456,8 @@ int main(int argc, char **argv)
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);
+    if (inserido || abrir_retroarch)
+        atalhos_gerar_jogo(arq_estado); // o keymon mostra no jogo com o MENU segurado
 
     if (abrir_retroarch) {
         // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do

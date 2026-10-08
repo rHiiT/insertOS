@@ -104,5 +104,6 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h);
 Uint32 misturar(Uint32 a, Uint32 b, double t);
 SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa);
 SDL_Surface *montar_previa(int s, const jogo_t *j);
+void desenhar_tabela_atalhos(bool no_jogo); // Controles e tela do MENU segurado (atalhos.c)
 
 #endif

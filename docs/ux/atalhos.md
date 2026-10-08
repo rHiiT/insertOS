@@ -11,16 +11,32 @@
 | VOL+ / VOL− | Volume | `keymon.c`, `HW_BTN_VOLUME_*` |
 | MENU + ↑ / ↓ | Brilho + / − | `keymon.c`, `HW_BTN_UP` / `HW_BTN_DOWN` |
 | MENU + R1 | Screenshot | `keymon.c`, `HW_BTN_R1` |
+| MENU (segurar, sozinho) | Mostra a tela de atalhos; soltar fecha | biblioteca: `orangeLauncher/atalhos.c`; jogo: `keymon/atalhos_jogo.h` |
 
 No jogo, o `keymon` segura a entrada enquanto o MENU está apertado (`keyinput_disable`, em `menuButtonAction.h`): o botão do atalho não chega ao jogo.
+
+### MENU segurado: tela de atalhos
+
+Como o botão Steam segurado no Steam Deck: segurar o **MENU sozinho** por 0,6 s (`ATALHOS_SEGURAR` em `tokens.h`; `ATALHOS_SEGURAR_MS` no `keymon`) mostra uma tela com todos os atalhos; **soltar fecha**. Regra do combo:
+
+- outro botão apertado com o MENU **antes** dos 0,6 s é combo (MENU + ↑/↓, MENU + R1, MENU + A na biblioteca) e a tela não aparece;
+- outro botão apertado **com a tela aberta** fecha a tela e o combo funciona normalmente (o screenshot sai do jogo, não da tela de atalhos);
+- o toque curto do MENU continua igual (no jogo salva e volta; na biblioteca, nada).
+
+Na biblioteca (e em qualquer tela do launcher) a tela é a mesma tabela dos Controles, com o relógio e a bateria no topo. No jogo ela mostra só o que vale no jogo, numa coluna, sem relógio: é uma imagem que o launcher grava ao inserir o cartucho, no tema atual, em `config/orangeLauncher.state.atalhos.png` (regravada só quando o desenho muda), e o `keymon` desenha no `/dev/fb0` com o jogo pausado (PAUSE do RetroArch + SIGSTOP, som mudo). Ao soltar, a tela do jogo volta exatamente como estava e o jogo continua. Sem essa imagem (nenhum cartucho inserido pelo launcher ainda), segurar o MENU no jogo não faz nada.
+
+| Biblioteca | Jogo |
+|---|---|
+| ![Atalhos na biblioteca](../ui/telas/atalhos-biblioteca.png) | ![Atalhos no jogo](../ui/telas/atalhos-jogo.png) |
 
 ## No jogo
 
 | Atalho | Ação |
 |---|---|
 | MENU (toque) | Salva e volta à biblioteca. Reinserir o cartucho retoma de onde parou (`savestate_auto_save`/`_load` do RetroArch) |
+| MENU (segurar) | Tela de atalhos com o jogo pausado; soltar volta ao jogo (ver acima) |
 
-Valores em `config/keymap.json`: `ingame_single_press = 2`, `ingame_long_press = 0`, `ingame_double_press = 0`. Sem duplo toque, o MENU responde sem esperar 300 ms. Um `keymap.json` antigo do Onion com `1` (GameSwitcher) também volta à biblioteca.
+Valores em `config/keymap.json`: `ingame_single_press = 2`, `ingame_long_press = 0` (o segurar fica com a tela de atalhos; outro valor devolve o segurar à ação antiga do Onion), `ingame_double_press = 0`. Sem duplo toque, o MENU responde sem esperar 300 ms. Um `keymap.json` antigo do Onion com `1` (GameSwitcher) também volta à biblioteca.
 
 As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a cada jogo pelo `force_retroarch_cfg` do `runtime.sh`.
 
@@ -76,6 +92,7 @@ Nas capturas de teste (`ORANGE_CAPTURA`) não há contagem: a tela espera A ou B
 | Y | Opções do jogo em foco (capa, buscar capa, apagar) |
 | MENU + A | Ajustes do RetroArch (RetroArch sem jogo) |
 | MENU (toque) | Sem função |
+| MENU (segurar) | Tela de atalhos (ver acima) |
 
 Com a biblioteca vazia, **A** abre Conectar celular e **X** os Ajustes.
 
@@ -94,7 +111,7 @@ Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, 
 
 ### Controles
 
-Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (GB, GBC, GBA, PICO-8), com o mesmo mapa da tela antes do jogo. A de Atalhos é uma tabela em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções, MENU + A RetroArch), **Sistema** (MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga) e **No jogo** (MENU salva e volta). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA` no launcher. **B** volta aos Ajustes.
+Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (GB, GBC, GBA, PICO-8), com o mesmo mapa da tela antes do jogo. A de Atalhos é uma tabela em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções, MENU + A RetroArch), **Sistema** (MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga, MENU segurar atalhos) e **No jogo** (MENU salva e volta). A tela do MENU segurado usa o mesmo desenho (`desenhar_tabela_atalhos`). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA`/`ATALHOS_JOGO` no launcher (a imagem do jogo se atualiza sozinha no próximo cartucho). **B** volta aos Ajustes.
 
 ### Sobre
 
@@ -170,7 +187,7 @@ Fluxo e textos em [imagem-do-jogo.md](imagem-do-jogo.md#capas-do-steamgriddb-pel
 | MENU + VOL± | Brilho (agora MENU + ↑/↓) |
 | MENU + POWER | Screenshot (agora MENU + R1) |
 | VOL+ e VOL− juntos | Mudo |
-| MENU 2 toques / segurar | Troca rápida / sair para o menu |
+| MENU 2 toques / segurar | Troca rápida / sair para o menu (segurar agora mostra os atalhos) |
 | GameSwitcher | Menu de jogos recentes (binário fora do build) |
 | START + L2/R2 | Reforço de áudio |
 | MENU + B segurado | Filtro de luz azul |

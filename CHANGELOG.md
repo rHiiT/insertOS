@@ -7,6 +7,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ### Jogo
 - Ao inserir o cartucho, uma tela mostra os botões do Miyoo → os do console original (GB, GBC, GBA, PICO-8); some em 2 s ou com A, B volta. Ajustes › Controles ganhou uma página por sistema.
 - Sem turbo (X/Y), troca de paleta (L2/R2 no GB) e acelerar (R2 no GBA), herdados do Onion: só os botões do console original. Cartões já instalados mudam pela migração.
+- Segurar o MENU sozinho (~0,6 s) mostra todos os atalhos, na biblioteca e no jogo (o jogo pausa); soltar fecha. Com outro botão junto, vale o combo de sempre.
 
 ## [0.1.0-alpha.2] - 2026-10-08
 
