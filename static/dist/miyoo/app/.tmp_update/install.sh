@@ -119,7 +119,8 @@ cleanup() {
     rm -f \
         /tmp/.update_msg \
         .installed \
-        install.sh
+        install.sh \
+        version.txt
 
     # Remove dirs if empty
     rmdir /mnt/SDCARD/Backup/saves
