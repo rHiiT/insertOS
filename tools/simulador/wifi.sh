@@ -1,21 +1,21 @@
 #!/bin/sh
-# Faz o papel do orange_wifi.sh no simulador, sem mexer no Wi-Fi do PC: redes
+# Faz o papel do insert_wifi.sh no simulador, sem mexer no Wi-Fi do PC: redes
 # ficticias, com os mesmos arquivos de status e atrasos parecidos com os do
-# aparelho. O launcher chama este script quando ORANGE_WIFI aponta para ele.
+# aparelho. O launcher chama este script quando INSERT_WIFI aponta para ele.
 #
-# Senha certa de todas as redes com senha: laranja123
+# Senha certa de todas as redes com senha: cartucho123
 # "Sinal Fraco" nunca responde (testa o "nao respondeu", depois de
-# ORANGE_WIFI_ESPERA segundos, 8 por padrao; no aparelho sao ate 20).
+# INSERT_WIFI_ESPERA segundos, 8 por padrao; no aparelho sao ate 20).
 #
 # Estado (interruptor, redes salvas, rede conectada) fica em
-# $ORANGE_DADOS/wifi/, como o system.json e o wpa_supplicant.conf no cartao.
+# $INSERT_DADOS/wifi/, como o system.json e o wpa_supplicant.conf no cartao.
 set -u
 
-status=/tmp/orange_wifi
-redes=/tmp/orange_wifi_redes
-dados=${ORANGE_DADOS:-/tmp/orangeos-simulador}/wifi
-espera=${ORANGE_WIFI_ESPERA:-8}
-senha_certa=laranja123
+status=/tmp/insert_wifi
+redes=/tmp/insert_wifi_redes
+dados=${INSERT_DADOS:-/tmp/insertos-simulador}/wifi
+espera=${INSERT_WIFI_ESPERA:-8}
+senha_certa=cartucho123
 mkdir -p "$dados"
 
 # nome|seguranca|nivel do sinal (0 a 3). POSIX sh: o launcher roda "sh <script>".

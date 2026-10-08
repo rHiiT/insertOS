@@ -1,8 +1,8 @@
 // Primitivas de desenho e estado do launcher compartilhados entre os modulos
-// (orangeLauncher.c define; wifi.c, sgdb.c e teclado.c usam). Tokens visuais
+// (insertLauncher.c define; wifi.c, sgdb.c e teclado.c usam). Tokens visuais
 // ficam em tokens.h.
-#ifndef ORANGE_INTERFACE_H
-#define ORANGE_INTERFACE_H
+#ifndef INSERT_INTERFACE_H
+#define INSERT_INTERFACE_H
 
 #include <stdbool.h>
 #include <stddef.h>

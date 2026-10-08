@@ -1,5 +1,5 @@
 // Capas do SteamGridDB pelo console (sgdb.h). Mesmos pedidos que a pagina do
-// celular fazia pelo orangeServidor, agora direto do launcher:
+// celular fazia pelo insertServidor, agora direto do launcher:
 //
 //   busca   <base>/search/autocomplete/<nome>
 //   grades  <base>/grids/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
@@ -13,7 +13,7 @@
 // O curl do Onion roda num processo filho, com o pacote de CAs do cartao. A
 // chave vai pela entrada padrao (-K -), nunca na linha de comando, que
 // aparece no `ps`. A saida chega por um pipe sem bloqueio, lido a cada quadro;
-// B mata o curl. ORANGE_SGDB_BASE e ORANGE_SGDB_CDN apontam para um servidor
+// B mata o curl. INSERT_SGDB_BASE e INSERT_SGDB_CDN apontam para um servidor
 // falso nos testes (tools/simulador/sgdb_falso.py).
 //
 // A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), ja no
@@ -51,21 +51,21 @@
 
 static const char *sgdb_base(void)
 {
-    const char *b = getenv("ORANGE_SGDB_BASE"); // so para teste com servidor falso
+    const char *b = getenv("INSERT_SGDB_BASE"); // so para teste com servidor falso
     return b ? b : "https://www.steamgriddb.com/api/v2";
 }
 
 static const char *sgdb_cdn(void)
 {
-    const char *c = getenv("ORANGE_SGDB_CDN");
+    const char *c = getenv("INSERT_SGDB_CDN");
     return c ? c : "https://cdn2.steamgriddb.com/";
 }
 
 // A pagina do celular grava a chave em config/steamgriddb.key; no simulador,
-// na pasta de dados dele (ORANGE_DADOS), como o tools/simulador/conectar.sh.
+// na pasta de dados dele (INSERT_DADOS), como o tools/simulador/conectar.sh.
 static void caminho_chave(char *saida, size_t n)
 {
-    const char *dados = getenv("ORANGE_DADOS");
+    const char *dados = getenv("INSERT_DADOS");
     if (dados)
         snprintf(saida, n, "%s/steamgriddb.key", dados);
     else
@@ -91,7 +91,7 @@ static bool ler_chave(char *chave, size_t n)
 // CAs do Onion: no aparelho em $sysdir/etc/ssl; no simulador, no repo.
 static void caminho_ca(char *saida, size_t n)
 {
-    const char *raiz = getenv("ORANGE_RAIZ");
+    const char *raiz = getenv("INSERT_RAIZ");
     if (raiz)
         snprintf(saida, n, "%s/static/build/.tmp_update/etc/ssl/cacert.pem", raiz);
     else

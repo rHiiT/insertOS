@@ -1,10 +1,12 @@
-# Marca do OrangeOS nas telas do sistema
+# Marca do insertOS nas telas do sistema
 
 > 2026-10-07. Troca a apresentação do Onion no boot, no desligar, no carregamento e na instalação pela identidade do launcher ([tokens.md](tokens.md)). Antes e depois: [`telas/marca-antes-depois.png`](telas/marca-antes-depois.png).
 
 ## A marca
 
-**O cartucho de Game Boy do launcher com o label laranja**, e a palavra `OrangeOS` em Departure Mono ("Orange" em `COR_TEXTO`, "OS" em `COR_TEXTO_SECUNDARIO`). O laranja (`#F97316`, orange-500 do Tailwind) só aparece no label da marca: o resto do sistema continua zinc.
+**O cartucho de Game Boy do launcher**, o gesto de "inserir o cartucho" que dá nome ao sistema, e a palavra `insertOS` em Departure Mono ("insert" em `COR_TEXTO`, "OS" em `COR_TEXTO_SECUNDARIO`). A marca usa só a paleta zinc dos [tokens](tokens.md): label do cartucho em zinc-900 (`#18181B`) com "OS" em zinc-50 (`#FAFAFA`), as cores das ações do tema escuro invertidas. Não há cor de marca fora da paleta.
+
+> 2026-10-08: o projeto se chamava OrangeOS, com o label do cartucho laranja (`#F97316`); com o nome novo, o laranja saiu.
 
 O fundo é o do launcher (tema escuro, grade de pontos de 2 px a cada 16 px). Texto em 22 px (`TIPO_BODY`), palavra da marca em 44 px, label em 66 px; ícones Lucide de 24 px ampliados 2× por vizinho, como no launcher.
 
@@ -26,15 +28,15 @@ Cada arquivo sai no tamanho e no modo de cor do original que substitui (640×480
 | `src/bootScreen/res/lowBat.png` | `bootScreen lowBat` | "Bateria fraca / Conecte o carregador." |
 | `src/chargingState/res/chargingState0..23.png` | carregando com o console desligado | bateria em pixel enchendo um gomo a cada 4 quadros, 125 ms por quadro (`chargingState.json`) |
 | `src/installUI/res/waitingBG.png` | fundo do instalador | marca; versão, mensagem e barra em Departure Mono e zinc (`installUI.c`) |
-| `src/installUI/res/installSlide0..3.png` | dicas durante a instalação (←/→ ou a cada 10 s) | 4 dicas do OrangeOS no lugar das 9 novidades do Onion |
+| `src/installUI/res/installSlide0..3.png` | dicas durante a instalação (←/→ ou a cada 10 s) | 4 dicas do insertOS no lugar das 9 novidades do Onion |
 | `src/installUI/res/progress_stripes.png` | barra do instalador | listras zinc |
 | `static/dist/miyoo/app/.tmp_update/res/firmware.png` | `install.sh`, firmware antigo | aviso em pt-BR |
-| `static/build/miyoo/app/skin/miyoo-topbar.png` e `static/tema-padrao/skin/miyoo-topbar.png` | logo do cabeçalho do tema (prompt/infoPanel sem título, MainUI de reserva) | palavra `OrangeOS`; o segundo é copiado sobre o tema Silky por `.github/get_themes.sh` |
+| `static/build/miyoo/app/skin/miyoo-topbar.png` e `static/tema-padrao/skin/miyoo-topbar.png` | logo do cabeçalho do tema (prompt/infoPanel sem título, MainUI de reserva) | palavra `insertOS`; o segundo é copiado sobre o tema Silky por `.github/get_themes.sh` |
 | `static/build/.tmp_update/res/sdcard.ico` | ícone do cartão no Windows (`autorun.inf`) | o cartucho da marca, 16 a 256 px |
 
 ## Logo de boot do firmware
 
-A primeira imagem ao ligar **não é do Onion nem do OrangeOS**: é o logo da Miyoo, gravado pelo fabricante numa partição da memória flash do console (fora do cartão). O Onion não grava esse logo (o `boot_mod.sh` está desativado no `install.sh` e não existe no repositório), e o OrangeOS também não.
+A primeira imagem ao ligar **não é do Onion nem do insertOS**: é o logo da Miyoo, gravado pelo fabricante numa partição da memória flash do console (fora do cartão). O Onion não grava esse logo (o `boot_mod.sh` está desativado no `install.sh` e não existe no repositório), e o insertOS também não.
 
 Para trocar, seria preciso:
 
@@ -42,4 +44,4 @@ Para trocar, seria preciso:
 2. Gerar o JPG com a marca (o `bootScreen.png` serve de base) no formato que a ferramenta pede, conferindo no repositório dela a orientação e o tamanho máximo para o Mini Plus.
 3. Testar num aparelho de teste: gravar a flash tem risco (baixo) de deixar o console sem ligar, e o logo continua lá mesmo trocando de cartão.
 
-Por isso o OrangeOS **não grava nada na flash**. Se um dia entrar, deve ser opcional, com confirmação e aviso de risco, nunca na instalação padrão.
+Por isso o insertOS **não grava nada na flash**. Se um dia entrar, deve ser opcional, com confirmação e aviso de risco, nunca na instalação padrão.

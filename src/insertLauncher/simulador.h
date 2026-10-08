@@ -1,15 +1,15 @@
 // Suporte ao simulador de mesa (tools/simulador): janela ampliada e controle
 // USB/Bluetooth no PC. Tudo desligado por padrao; no aparelho nada muda.
 //
-//   ORANGE_ESCALA=2            janela 1280x960 (ampliacao inteira, sem borrar)
-//   ORANGE_CONTROLE=1          le o primeiro controle e traduz para os botoes do Miyoo
-//   ORANGE_CONTROLE_MAPA=...   troca o mapa, ex.: "A=1,B=0,L1=4,R1=5,X=3,Y=2,START=7,MENU=8"
-//   ORANGE_CONTROLE_DEBUG=1    imprime o numero de cada botao/eixo apertado
+//   INSERT_ESCALA=2            janela 1280x960 (ampliacao inteira, sem borrar)
+//   INSERT_CONTROLE=1          le o primeiro controle e traduz para os botoes do Miyoo
+//   INSERT_CONTROLE_MAPA=...   troca o mapa, ex.: "A=1,B=0,L1=4,R1=5,X=3,Y=2,START=7,MENU=8"
+//   INSERT_CONTROLE_DEBUG=1    imprime o numero de cada botao/eixo apertado
 //
 // Mapa padrao: controle estilo Xbox no Linux (driver xpad). A posicao fisica
 // vale mais que a letra: o A do Miyoo fica a direita, como o B do Xbox.
-#ifndef ORANGE_SIMULADOR_H__
-#define ORANGE_SIMULADOR_H__
+#ifndef INSERT_SIMULADOR_H__
+#define INSERT_SIMULADOR_H__
 
 #include <stdlib.h>
 #include <string.h>
@@ -60,10 +60,10 @@ static void sim_ler_mapa(const char *s)
 
 static void sim_iniciar(void)
 {
-    const char *e = getenv("ORANGE_ESCALA");
+    const char *e = getenv("INSERT_ESCALA");
     if (e && atoi(e) > 1)
         sim_escala = atoi(e);
-    if (getenv("ORANGE_CONTROLE") && strcmp(getenv("ORANGE_CONTROLE"), "1") == 0) {
+    if (getenv("INSERT_CONTROLE") && strcmp(getenv("INSERT_CONTROLE"), "1") == 0) {
         SDL_InitSubSystem(SDL_INIT_JOYSTICK);
         if (SDL_NumJoysticks() > 0 && SDL_JoystickOpen(0)) {
             SDL_JoystickEventState(SDL_ENABLE);
@@ -72,9 +72,9 @@ static void sim_iniciar(void)
         }
         else
             fprintf(stderr, "[simulador] nenhum controle encontrado; use o teclado\n");
-        if (getenv("ORANGE_CONTROLE_MAPA"))
-            sim_ler_mapa(getenv("ORANGE_CONTROLE_MAPA"));
-        sim_debug = getenv("ORANGE_CONTROLE_DEBUG") != NULL;
+        if (getenv("INSERT_CONTROLE_MAPA"))
+            sim_ler_mapa(getenv("INSERT_CONTROLE_MAPA"));
+        sim_debug = getenv("INSERT_CONTROLE_DEBUG") != NULL;
     }
 }
 
@@ -182,4 +182,4 @@ static void sim_ampliar(SDL_Surface *screen, SDL_Surface *video)
     SDL_UnlockSurface(screen);
 }
 
-#endif // ORANGE_SIMULADOR_H__
+#endif // INSERT_SIMULADOR_H__

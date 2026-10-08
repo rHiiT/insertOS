@@ -15,14 +15,14 @@ O console não tem teclado bom para digitar chave de API nem para escolher arqui
 
 | Situação | O console faz | A tela mostra |
 |---|---|---|
-| Abrir | Cria a própria rede (hotspot) `OrangeOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão (o celular lembra da rede nas próximas vezes). Se o Wi-Fi de casa estava ligado, ele cai enquanto a tela está aberta: o chip faz uma coisa ou outra | "Criando a rede do console..." e **B Cancelar** |
+| Abrir | Cria a própria rede (hotspot) `insertOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão (o celular lembra da rede nas próximas vezes). Se o Wi-Fi de casa estava ligado, ele cai enquanto a tela está aberta: o chip faz uma coisa ou outra | "Criando a rede do console..." e **B Cancelar** |
 | Rede pronta | Sobe o servidor da página | Dois QR codes: **1. Entre na rede** (QR de Wi-Fi, a câmera do celular conecta sozinha) e **2. Abra a página**, mais nome, senha, endereço e PIN em texto; embaixo, "Aponte a câmera do celular para o código." |
 | O hotspot não sobe | Desfaz o que ligou e devolve o Wi-Fi como estava | "Não deu para criar a rede do console." e "Feche e tente de novo.", com **B Voltar** |
 | Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") e, embaixo, o acumulado da sessão sem zeros ("2 jogos recebidos · 1 capa"; se não couber numa linha, a forma curta "2 jogos · 3 capas · 2 saves · 1 apagado") |
 | B | Desliga o servidor e o hotspot e devolve o Wi-Fi ao estado anterior (desligado, ou reconectado ao Wi-Fi de casa se estava ligado); se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |
 | B com um envio em andamento | Nada, até confirmar: fechar derruba o servidor e o arquivo se perde | Confirmação sozinha na tela: "Um envio está em andamento: <nome>. Fechar mesmo?", **A Fechar** (cor de perigo) ou **B Continuar**. Se o envio terminar com ela aberta, ela some |
 
-O nome `OrangeOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se confundem. A senha evita caracteres ambíguos (l, 1, 0, o) para quem precisar digitar.
+O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se confundem. A senha evita caracteres ambíguos (l, 1, 0, o) para quem precisar digitar.
 
 ## Acesso
 
@@ -49,7 +49,7 @@ Mesma linguagem visual do launcher: zinc, Departure Mono (servida pelo console),
 
 ### Regras que valem para console e celular
 
-Apagar, trocar capa e registrar recentes usam o mesmo código (`src/orangeLauncher/biblioteca.c`) no launcher e no servidor:
+Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLauncher/biblioteca.c`) no launcher e no servidor:
 
 - Apagar remove a ROM, a imagem da `Imgs`, a entrada nos recentes, a escolha de capa e, se pedido, os saves e estados `<nome>.*` de todos os cores.
 - **Enviar save** grava `<nome>.srm` no core em uso (o do save existente; no GBA o Onion troca gpSP por mGBA em alguns jogos) ou no padrão do sistema (Gambatte, gpSP). O estado automático (`<nome>.state.auto`) sai do caminho: sem isso o `savestate_auto_load` carregaria o estado por cima do save novo. A página avisa: o jogo abre deste save.
@@ -77,19 +77,19 @@ A página só guarda a chave; a busca de capas saiu dela. Na rede do console nã
 ## Arquitetura
 
 ```
-launcher ──fork──> orange_conectar.sh ──> rede do console (hostapd + dnsmasq em wlan1)
-   │                     └──> orangeServidor (CivetWeb, porta 80)
+launcher ──fork──> insert_conectar.sh ──> rede do console (hostapd + dnsmasq em wlan1)
+   │                     └──> insertServidor (CivetWeb, porta 80)
    │                               │
-   └── lê a cada 250 ms ── /tmp/orange_conectar   (etapa, rede, senha, url, erro)
-                           /tmp/orange_servidor   (pin, celulares, seq, evento, enviando,
+   └── lê a cada 250 ms ── /tmp/insert_conectar   (etapa, rede, senha, url, erro)
+                           /tmp/insert_servidor   (pin, celulares, seq, evento, enviando,
                                                    jogos, capas, saves, apagados)
 ```
 
 - `etapa=rede` enquanto o hotspot sobe, `etapa=pronto` com `rede`, `senha` e `url`, `etapa=erro` com `erro`. No erro o script continua vivo até o SIGTERM, para a tela mostrar o motivo.
 - Wi-Fi de casa: o script anota se o cliente (`wpa_supplicant` com IP em `wlan0`) estava ligado ao abrir. Ao subir o hotspot ele o derruba; ao fechar (ou se o hotspot falhar), reconecta com o `/appconfigs/wpa_supplicant.conf`. Se estava desligado, desliga o rádio.
-- No simulador, `ORANGE_FALHA=1` simula o hotspot sem subir (tela de erro).
+- No simulador, `INSERT_FALHA=1` simula o hotspot sem subir (tela de erro).
 
-Status do servidor (`/tmp/orange_servidor`, `chave=valor` por linha, gravado num temporário e renomeado):
+Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num temporário e renomeado):
 
 | Chave | Valor |
 |---|---|
@@ -103,11 +103,11 @@ Status do servidor (`/tmp/orange_servidor`, `chave=valor` por linha, gravado num
 | `saves` | saves enviados ou restaurados (recusados não contam) |
 | `apagados` | jogos apagados |
 
-- `static/build/.tmp_update/script/network/orange_conectar.sh`: cria a rede do console, sobe o servidor e espera o SIGTERM do launcher. Ao sair, desliga o servidor e o hotspot e devolve o Wi-Fi como estava (desligado, ou de volta à rede de casa se já estava ligado).
-- `src/orangeServidor/`: o servidor (C, CivetWeb sem SSL/CGI/Lua) e a página (`res/conectar/index.html`, HTML único sem dependências externas).
+- `static/build/.tmp_update/script/network/insert_conectar.sh`: cria a rede do console, sobe o servidor e espera o SIGTERM do launcher. Ao sair, desliga o servidor e o hotspot e devolve o Wi-Fi como estava (desligado, ou de volta à rede de casa se já estava ligado).
+- `src/insertServidor/`: o servidor (C, CivetWeb sem SSL/CGI/Lua) e a página (`res/conectar/index.html`, HTML único sem dependências externas).
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
-- A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/orange_hotspot`. A página não grava mais o Wi-Fi de casa (`/api/wifi` saiu); ele é configurado em Ajustes › Wi-Fi, no console.
+- A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A página não grava mais o Wi-Fi de casa (`/api/wifi` saiu); ele é configurado em Ajustes › Wi-Fi, no console.
 
 ## Fora do escopo desta etapa
 

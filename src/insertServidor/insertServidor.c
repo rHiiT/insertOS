@@ -1,7 +1,7 @@
-// Servidor da tela "Conectar celular" do OrangeOS.
+// Servidor da tela "Conectar celular" do insertOS.
 //
 // Roda so enquanto a tela esta aberta: o launcher o inicia (via
-// orange_conectar.sh, que liga a rede antes) e o encerra com SIGTERM ao
+// insert_conectar.sh, que liga a rede antes) e o encerra com SIGTERM ao
 // fechar a tela. Serve uma pagina para o navegador do celular: enviar e
 // apagar jogos, trocar capa, baixar e repor saves e guardar a chave do
 // SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
@@ -16,7 +16,7 @@
 // seq, evento, enviando (arquivo chegando agora; vazio sem envio) e os
 // contadores da sessao jogos, capas, saves e apagados.
 //
-// Uso: orangeServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
+// Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
 //        [--res <res do launcher>]
 
@@ -81,7 +81,7 @@ static void aleatorio(unsigned char *buf, size_t n)
 {
     int fd = open("/dev/urandom", O_RDONLY);
     if (fd < 0 || read(fd, buf, n) != (ssize_t)n) {
-        fprintf(stderr, "orangeServidor: sem /dev/urandom\n");
+        fprintf(stderr, "insertServidor: sem /dev/urandom\n");
         exit(1);
     }
     close(fd);
@@ -244,7 +244,7 @@ static bool autenticado(struct mg_connection *conn)
 {
     const char *cookie = mg_get_header(conn, "Cookie");
     char token[TAM_TOKEN + 1];
-    if (!cookie || mg_get_cookie(cookie, "orange", token, sizeof(token)) != TAM_TOKEN)
+    if (!cookie || mg_get_cookie(cookie, "insert", token, sizeof(token)) != TAM_TOKEN)
         return false;
     pthread_mutex_lock(&trava);
     bool achou = false;
@@ -283,7 +283,7 @@ static int api_entrar(struct mg_connection *conn)
     pthread_mutex_unlock(&trava);
 
     char cookie[96];
-    snprintf(cookie, sizeof(cookie), "orange=%s; Path=/; HttpOnly; SameSite=Strict", token);
+    snprintf(cookie, sizeof(cookie), "insert=%s; Path=/; HttpOnly; SameSite=Strict", token);
     responder(conn, 200, "application/json", "{}", 2, cookie);
     return 200;
 }
@@ -1091,9 +1091,9 @@ int main(int argc, char **argv)
     novo_pin();
     escrever_status();
 
-    // ORANGE_LOG_ACESSO: um pedido por linha (metodo, caminho, status), para
+    // INSERT_LOG_ACESSO: um pedido por linha (metodo, caminho, status), para
     // depurar no simulador; no aparelho fica desligado.
-    const char *log_acesso = getenv("ORANGE_LOG_ACESSO");
+    const char *log_acesso = getenv("INSERT_LOG_ACESSO");
     const char *opcoes[] = {"listening_ports",
                             cfg.porta,
                             "num_threads",
@@ -1110,11 +1110,11 @@ int main(int argc, char **argv)
     memset(&cb, 0, sizeof(cb));
     struct mg_context *ctx = mg_start(&cb, NULL, opcoes);
     if (!ctx) {
-        fprintf(stderr, "orangeServidor: nao deu para abrir a porta %s\n", cfg.porta);
+        fprintf(stderr, "insertServidor: nao deu para abrir a porta %s\n", cfg.porta);
         return 1;
     }
     mg_set_request_handler(ctx, "/", rotear, NULL);
-    fprintf(stderr, "orangeServidor: porta %s, PIN %s\n", cfg.porta, pin);
+    fprintf(stderr, "insertServidor: porta %s, PIN %s\n", cfg.porta, pin);
 
     while (!parar)
         usleep(200 * 1000);

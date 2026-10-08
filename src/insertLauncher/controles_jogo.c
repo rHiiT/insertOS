@@ -11,7 +11,7 @@
 // - o fake-08 le B como O e A como X, e START abre a pausa do PICO-8.
 //
 // A tela fica parada ate o A, o B ou o fim da contagem. O jogo so abre
-// depois: o launcher grava o comando e sai (orangeLauncher.c).
+// depois: o launcher grava o comando e sai (insertLauncher.c).
 
 #include "controles_jogo.h"
 #include "interface.h"

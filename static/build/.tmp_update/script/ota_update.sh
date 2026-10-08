@@ -2,9 +2,9 @@
 # OTA updates for Onion.
 cmd=$1
 
-# OrangeOS: atualizacao pela rede desligada. Este script consulta os releases
-# do OnionUI/Onion e instalaria o Onion por cima do OrangeOS; o repositorio do
-# OrangeOS ainda e privado (o aparelho nao baixaria dele). Atualizar = copiar
+# insertOS: atualizacao pela rede desligada. Este script consulta os releases
+# do OnionUI/Onion e instalaria o Onion por cima do insertOS; o repositorio do
+# insertOS ainda e privado (o aparelho nao baixaria dele). Atualizar = copiar
 # um release novo para o cartao (docs/versao.md).
 exit 0
 sysdir=/mnt/SDCARD/.tmp_update

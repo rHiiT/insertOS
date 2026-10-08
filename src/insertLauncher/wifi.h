@@ -1,8 +1,8 @@
 // Wi-Fi do console (Ajustes > Wi-Fi, docs/ux/wifi.md): interruptor, lista de
 // redes, senha pelo teclado na tela. Quem faz o trabalho e o script
-// orange_wifi.sh (ORANGE_WIFI no simulador); a tela so le o que ele escreve.
-#ifndef ORANGE_WIFI_H
-#define ORANGE_WIFI_H
+// insert_wifi.sh (INSERT_WIFI no simulador); a tela so le o que ele escreve.
+#ifndef INSERT_WIFI_H
+#define INSERT_WIFI_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -12,7 +12,7 @@
 // Para outros modulos (ex.: busca de capas): o console esta numa rede com
 // endereco, entao ha como tentar a internet. Barato: pode ser chamado a cada
 // pedido. No aparelho olha a wlan0 de verdade (no hotspot do Conectar
-// celular, a wlan0 fica desligada e isto e falso); com ORANGE_WIFI, o status
+// celular, a wlan0 fica desligada e isto e falso); com INSERT_WIFI, o status
 // do script do simulador.
 bool wifi_conectado(void);
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>OrangeOS</title>
+<title>insertOS</title>
 <style>
 /* Mesmos tokens do launcher (docs/ui/tokens.md): zinc, escuro por padrao,
    claro espelhado. Departure Mono servida pelo proprio console. */
@@ -96,7 +96,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 </head>
 <body>
 <main>
-  <header><h1>OrangeOS</h1><small id="estado"></small></header>
+  <header><h1>insertOS</h1><small id="estado"></small></header>
 
   <!-- Entrada: PIN do console. Pelo QR code ele ja vem na URL. -->
   <section id="entrar" hidden>
@@ -445,7 +445,7 @@ function detalhe(sis, j) {
 
 // ------------------------------------------------- previa do cartucho
 //
-// Mesmas regras do launcher (orangeLauncher.c): molde do sistema, area do
+// Mesmas regras do launcher (insertLauncher.c): molde do sistema, area do
 // label, capa recortada pelo centro ou, sem capa, o nome sobre uma cor da
 // paleta escolhida pelo CRC32 do nome.
 const LABEL = { gb: [28, 44, 168, 160], gbc: [28, 56, 168, 160], gba: [20, 40, 192, 96], pico8: [16, 16, 128, 128] };

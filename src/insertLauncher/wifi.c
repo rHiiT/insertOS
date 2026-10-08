@@ -2,9 +2,9 @@
 // as redes ao alcance e conecta, com a senha digitada no teclado na tela.
 //
 // Como no Conectar celular, a tela nao mexe na rede: ela faz fork do
-// orange_wifi.sh com um comando (ligar, desligar, escanear, conectar,
-// esquecer), um por vez, e le o que ele escreve em /tmp/orange_wifi (estado)
-// e /tmp/orange_wifi_redes (lista) a cada WIFI_LEITURA ms. Busca e conexao
+// insert_wifi.sh com um comando (ligar, desligar, escanear, conectar,
+// esquecer), um por vez, e le o que ele escreve em /tmp/insert_wifi (estado)
+// e /tmp/insert_wifi_redes (lista) a cada WIFI_LEITURA ms. Busca e conexao
 // levam segundos; a tela mostra o andamento e nunca espera o script.
 
 #include <net/if.h>
@@ -23,9 +23,9 @@
 #include "teclado.h"
 #include "wifi.h"
 
-#define WIFI_STATUS "/tmp/orange_wifi"
-#define WIFI_REDES "/tmp/orange_wifi_redes"
-#define WIFI_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/orange_wifi.sh"
+#define WIFI_STATUS "/tmp/insert_wifi"
+#define WIFI_REDES "/tmp/insert_wifi_redes"
+#define WIFI_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/insert_wifi.sh"
 #define WIFI_SYSTEM_JSON "/mnt/SDCARD/system.json" // o "wifi" que o boot respeita
 #define WIFI_MAX_REDES 32
 #define WIFI_SSID 33 // 32 bytes + '\0'
@@ -124,7 +124,7 @@ static void rede_do_status(char *saida, size_t n)
 
 bool wifi_conectado(void)
 {
-    if (getenv("ORANGE_WIFI")) { // simulador: o status do script falso
+    if (getenv("INSERT_WIFI")) { // simulador: o status do script falso
         char s[512], e[24];
         ler_arquivo(WIFI_STATUS, s, sizeof(s));
         valor_kv(s, "etapa", e, sizeof(e));
@@ -154,7 +154,7 @@ bool wifi_ligado(void)
     valor_kv(s, "ligado", v, sizeof(v));
     if (v[0])
         return atoi(v) == 1;
-    if (getenv("ORANGE_WIFI"))
+    if (getenv("INSERT_WIFI"))
         return false;
     // Sem status ainda (boot): o system.json, "wifi":<0|1>
     char json[2048];
@@ -201,7 +201,7 @@ static bool executar(const char *comando, const char *a1, const char *a2)
 {
     if (ocupado())
         return false;
-    const char *script = getenv("ORANGE_WIFI");
+    const char *script = getenv("INSERT_WIFI");
     if (!script)
         script = WIFI_SCRIPT;
     fflush(NULL);

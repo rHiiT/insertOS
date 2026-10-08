@@ -6,8 +6,8 @@
 // sgdb_aberto(), o laco principal manda as teclas para sgdb_tecla e desenha
 // com sgdb_atualizar + sgdb_desenhar. A rede nao trava a tela: o curl roda
 // em outro processo e um timer acorda o laco para ler a resposta.
-#ifndef ORANGE_SGDB_H
-#define ORANGE_SGDB_H
+#ifndef INSERT_SGDB_H
+#define INSERT_SGDB_H
 
 #include <stdbool.h>
 

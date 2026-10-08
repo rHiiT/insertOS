@@ -16,8 +16,8 @@ Regras para testar cada caminho do launcher:
 
 Uso: python3 -I tools/simulador/sgdb_falso.py [--porta 8765] [--atraso 0.5] [--cair-apos 10]
 (--cair-apos N: depois de N pedidos, fecha a conexao sem responder, como a rede caindo no meio)
-Depois: ORANGE_SGDB_BASE=http://127.0.0.1:8765/api/v2 ORANGE_SGDB_CDN=http://127.0.0.1:8765/cdn/
-e qualquer chave em <ORANGE_DADOS>/steamgriddb.key (ver README.md).
+Depois: INSERT_SGDB_BASE=http://127.0.0.1:8765/api/v2 INSERT_SGDB_CDN=http://127.0.0.1:8765/cdn/
+e qualquer chave em <INSERT_DADOS>/steamgriddb.key (ver README.md).
 """
 
 import argparse

@@ -21,7 +21,7 @@ Configuração do RetroArch, reaplicada a cada jogo pelo `force_retroarch_cfg` d
 As bordas que sobram em volta do jogo recebem um fundo desfocado com as cores da capa, em vez de preto (Ajustes › Bordas do jogo: Desfoque, padrão, ou Pretas).
 
 - O launcher gera o fundo **uma vez, ao inserir o cartucho** (`gerar_fundo_jogo`): a capa (a mesma do cartucho) é reduzida a 8×6 cores pela média de cada área, ampliada de forma suave para 640×480 e misturada 45% com preto. Sem capa, degradê da cor do label gerado até a cor do sistema.
-- O resultado vai para `/tmp/orange_fundo.png` (PNG RGBA sem compressão, ~1,2 MB na memória) com um buraco transparente exatamente na área do jogo, e `/tmp/orange_fundo.cfg`, overlay do RetroArch. Custo zero durante o jogo.
+- O resultado vai para `/tmp/insert_fundo.png` (PNG RGBA sem compressão, ~1,2 MB na memória) com um buraco transparente exatamente na área do jogo, e `/tmp/insert_fundo.cfg`, overlay do RetroArch. Custo zero durante o jogo.
 - Bordas pretas: o launcher apaga os dois arquivos e o `runtime.sh` aplica `input_overlay = ""`.
 
 Desfoque ao vivo (fundo acompanhando a cena) exigiria mexer no driver de vídeo do RetroArch ou um frontend próprio; fica para o marco do motor próprio.
@@ -70,14 +70,14 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 | Outro erro do curl | "Não deu para falar com o SteamGridDB." / "Tente de novo daqui a pouco." |
 | Biblioteca toda com capa | "Todos os jogos já têm capa." (e, com PICO-8, "Os de PICO-8 usam o label do próprio cartucho.") |
 
-### Como funciona (`src/orangeLauncher/sgdb.c`)
+### Como funciona (`src/insertLauncher/sgdb.c`)
 
 - **Rede sem travar a tela.** O curl do Onion (`$sysdir/bin/curl`; no PC, o do sistema) roda num processo filho com `--cacert $sysdir/etc/ssl/cacert.pem`, `--max-time 20` e `--max-filesize 8 MB`. A saída vem por um pipe sem bloqueio, lido a cada quadro; um timer de 100 ms acorda o laço enquanto o pedido corre. B mata o curl.
 - **Chave fora do `ps`.** A chave vai pela entrada padrão (`-K -`, uma linha `header = "Authorization: Bearer …"`), nunca na linha de comando. Só passa chave com letras, números, `-` e `_`. Imagens só do CDN do SteamGridDB (`cdn2.steamgriddb.com`), sem chave.
 - **JSON** pelo cJSON do repositório (`include/cjson`).
 - **Só PNG.** O SDL_image do aparelho (`miyoo/lib`) não abre JPEG ("JPEG images are not supported"), e as miniaturas do CDN são quase sempre JPEG. Por isso a prévia é a própria imagem PNG (1024 px pesa ~1,3 MB) e aplicar não baixa de novo. Jogos que só têm capa em JPEG ficam sem capa.
 - **Gravação.** A imagem é recortada pelo centro e reduzida (média de cada área) ao tamanho do label do cartucho em foco (168×160 no GB/GBC, 192×96 no GBA, 128×128 no PICO-8): é exatamente o que o launcher mostra. Partes transparentes ficam sobre preto. Vai para `<pasta da ROM>/Imgs/<nome do arquivo>.png` (a pasta é criada se faltar), por um `.tmp` e `rename`, seguido de `sync`. Depois o cache do carrossel é esvaziado.
-- **Teste sem internet nem chave:** `tools/simulador/sgdb_falso.py` (ver `tools/simulador/README.md`), apontado por `ORANGE_SGDB_BASE` e `ORANGE_SGDB_CDN`.
+- **Teste sem internet nem chave:** `tools/simulador/sgdb_falso.py` (ver `tools/simulador/README.md`), apontado por `INSERT_SGDB_BASE` e `INSERT_SGDB_CDN`.
 
 ### Só no aparelho
 

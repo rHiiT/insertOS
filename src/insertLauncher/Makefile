@@ -1,4 +1,4 @@
-# Launcher do OrangeOS.
+# Launcher do insertOS.
 # No build do SO, a raiz chama `BUILD_DIR=<bin> make` dentro da toolchain do Onion
 # (`make toolchain`), que define CROSS_COMPILE. No PC: `make` e `make run ROMS=...`.
 CC = $(CROSS_COMPILE)gcc
@@ -9,7 +9,7 @@ QRCODEGEN = ../../third-party/qrcodegen
 CJSON = ../../include/cjson
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm
 
-TARGET = orangeLauncher
+TARGET = insertLauncher
 BUILD_DIR ?= .
 FONTE = ../../static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf
 
@@ -28,7 +28,7 @@ res:
 
 # Roda no PC com uma pasta de ROMs de exemplo.
 run: $(BUILD_DIR)/$(TARGET)
-	$(BUILD_DIR)/$(TARGET) $(ROMS) res $(FONTE) /tmp/orange_cmd.sh /tmp/orange_estado.txt /tmp/orange_recentes.json
+	$(BUILD_DIR)/$(TARGET) $(ROMS) res $(FONTE) /tmp/insert_cmd.sh /tmp/insert_estado.txt /tmp/insert_recentes.json
 
 clean:
 	rm -f $(BUILD_DIR)/$(TARGET)

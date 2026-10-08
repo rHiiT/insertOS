@@ -1,13 +1,13 @@
-// Prototipo do launcher do OrangeOS: carrossel horizontal de cartuchos.
+// Prototipo do launcher do insertOS: carrossel horizontal de cartuchos.
 //
 // Escopo do prototipo: validar o visual e medir o desempenho no aparelho.
 // Escaneia uma pasta unica de ROMs, separa GB/GBC/GBA/PICO-8 pela extensao,
 // desenha os cartuchos com label gerado e, ao inserir, grava o comando do
 // jogo e encerra (contrato do MainUI com o runtime.sh do Onion).
 //
-// Uso: orangeLauncher <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]
+// Uso: insertLauncher <pasta-roms> <pasta-res> <fonte.otf> [arquivo-cmd] [arquivo-estado] [lista-recentes]
 //
-// No aparelho, quem chama e o runtime.sh (launch_orange_launcher): o comando
+// No aparelho, quem chama e o runtime.sh (launch_insert_launcher): o comando
 // vai para /tmp/cmd_to_run.sh e o jogo entra no topo da lista de recentes
 // do Onion, lida pelo GameSwitcher.
 
@@ -706,7 +706,7 @@ void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor)
 // --------------------------------------------------------------- bateria
 
 // Nivel de 0 a 100, ou -1 sem informacao. No aparelho vem do batmon do Onion
-// (/tmp/percBat). ORANGE_BATERIA aceita um numero (simulador) ou outro arquivo.
+// (/tmp/percBat). INSERT_BATERIA aceita um numero (simulador) ou outro arquivo.
 // Relido no maximo a cada BATERIA_RELEITURA ms: a barra e desenhada a cada quadro.
 static int ler_bateria(void)
 {
@@ -715,7 +715,7 @@ static int ler_bateria(void)
     if (lido_em && SDL_GetTicks() - lido_em < BATERIA_RELEITURA)
         return nivel;
     lido_em = SDL_GetTicks() | 1;
-    const char *fonte = getenv("ORANGE_BATERIA");
+    const char *fonte = getenv("INSERT_BATERIA");
     if (fonte && isdigit((unsigned char)fonte[0])) {
         nivel = atoi(fonte);
         return nivel = nivel > 100 ? 100 : nivel;
@@ -883,10 +883,10 @@ static int proximo_sistema(int atual, int dir)
 
 void desenhar_fundo(void) { SDL_BlitSurface(fundo_grade, NULL, screen, NULL); }
 
-// Hora local "HH:MM". ORANGE_RELOGIO fixa um valor (capturas de teste).
+// Hora local "HH:MM". INSERT_RELOGIO fixa um valor (capturas de teste).
 static void hora_atual(char *saida, size_t n)
 {
-    const char *fixo = getenv("ORANGE_RELOGIO");
+    const char *fixo = getenv("INSERT_RELOGIO");
     if (fixo) {
         snprintf(saida, n, "%s", fixo);
         return;
@@ -1219,7 +1219,7 @@ static void desenhar_controles(int pagina)
 // ----------------------------------------------------------------- sobre
 
 #define ARQ_VERSAO "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
-#define ARQ_BASE "/mnt/SDCARD/.tmp_update/onionVersion/base.txt" // Onion de que o OrangeOS partiu
+#define ARQ_BASE "/mnt/SDCARD/.tmp_update/onionVersion/base.txt" // Onion de que o insertOS partiu
 
 static char sobre_versao[32], sobre_base[48], sobre_espaco[64];
 
@@ -1235,11 +1235,11 @@ static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
 }
 
 // Le versao e espaco livre ao abrir a tela (nao a cada quadro). Versao:
-// ORANGE_VERSAO (simulador), o version.txt do cartao ou "dev". Base: o Onion
+// INSERT_VERSAO (simulador), o version.txt do cartao ou "dev". Base: o Onion
 // de origem, gravado pelo build em base.txt (credito e diagnostico).
 static void sobre_ler(const char *roms)
 {
-    const char *env = getenv("ORANGE_VERSAO");
+    const char *env = getenv("INSERT_VERSAO");
     sobre_versao[0] = '\0';
     if (env)
         snprintf(sobre_versao, sizeof(sobre_versao), "%s", env);
@@ -1435,15 +1435,15 @@ static void desenhar_confirmar(const jogo_t *j, bool com_saves)
 // ------------------------------------------------- conectar celular
 //
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
-// o orange_conectar.sh (rede do console: etapa, rede, senha, url, erro) e o
-// orangeServidor que ele sobe (pin, celulares, seq, evento, enviando,
+// o insert_conectar.sh (rede do console: etapa, rede, senha, url, erro) e o
+// insertServidor que ele sobe (pin, celulares, seq, evento, enviando,
 // jogos, capas, saves, apagados). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
 
-#define CONECTAR_STATUS_REDE "/tmp/orange_conectar"
-#define CONECTAR_STATUS_SERVIDOR "/tmp/orange_servidor"
-#define CONECTAR_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/orange_conectar.sh"
+#define CONECTAR_STATUS_REDE "/tmp/insert_conectar"
+#define CONECTAR_STATUS_SERVIDOR "/tmp/insert_servidor"
+#define CONECTAR_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/insert_conectar.sh"
 #define CONECTAR_ESPERA_FIM 5000 // ms para o script desligar a rede antes do SIGKILL
 
 static pid_t conectar_pid = -1;
@@ -1479,7 +1479,7 @@ static Uint32 tique_conectar(Uint32 intervalo, void *param)
 
 static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
 {
-    const char *script = getenv("ORANGE_CONECTAR");
+    const char *script = getenv("INSERT_CONECTAR");
     if (!script)
         script = CONECTAR_SCRIPT;
     remove(CONECTAR_STATUS_REDE);
@@ -1853,14 +1853,14 @@ Uint32 misturar(Uint32 a, Uint32 b, double t)
 
 static const Uint32 COR_SISTEMA[NUM_SISTEMAS] = {COR_SYS_GB, COR_SYS_GBC, COR_SYS_GBA, COR_SYS_PICO8};
 
-// Gera <pasta>/orange_fundo.png e .cfg (overlay do RetroArch) para o jogo; com
-// bordas pretas, apaga os dois. Pasta: ORANGE_FUNDO ou /tmp.
+// Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo; com
+// bordas pretas, apaga os dois. Pasta: INSERT_FUNDO ou /tmp.
 static void gerar_fundo_jogo(const jogo_t *j)
 {
-    const char *pasta = getenv("ORANGE_FUNDO");
+    const char *pasta = getenv("INSERT_FUNDO");
     char png[MAX_CAMINHO], cfg[MAX_CAMINHO];
-    snprintf(png, sizeof(png), "%s/orange_fundo.png", pasta ? pasta : "/tmp");
-    snprintf(cfg, sizeof(cfg), "%s/orange_fundo.cfg", pasta ? pasta : "/tmp");
+    snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
+    snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     remove(png);
     remove(cfg);
     if (!bordas_desfoque || !j)
@@ -1917,7 +1917,7 @@ static void gerar_fundo_jogo(const jogo_t *j)
     free(rgba);
     FILE *f = ok ? fopen(cfg, "w") : NULL;
     if (f) {
-        fprintf(f, "overlays = 1\noverlay0_overlay = \"orange_fundo.png\"\noverlay0_full_screen = true\n"
+        fprintf(f, "overlays = 1\noverlay0_overlay = \"insert_fundo.png\"\noverlay0_full_screen = true\n"
                    "overlay0_normalized = true\noverlay0_descs = 0\n");
         fclose(f);
     }
@@ -1930,10 +1930,10 @@ typedef enum { ANIM_NENHUMA,
                ANIM_SISTEMA,
                ANIM_INSERIR } anim_t;
 
-// Modo de verificacao sem aparelho: ORANGE_ROTEIRO="RRtl" injeta botoes
+// Modo de verificacao sem aparelho: INSERT_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
 // animacao terminar; 'w' espera 500 ms (tela Conectar celular; "Mww" segura o MENU ate a tela de atalhos);
-// ORANGE_CAPTURA=arquivo.bmp salva a tela final e encerra.
+// INSERT_CAPTURA=arquivo.bmp salva a tela final e encerra.
 static SDLKey tecla_roteiro(char c)
 {
     switch (c) {
@@ -1992,7 +1992,7 @@ int main(int argc, char **argv)
     SDL_ShowCursor(SDL_DISABLE);
     SDL_EnableKeyRepeat(300, 50);
     TTF_Init();
-    SDL_WM_SetCaption("OrangeOS", NULL);
+    SDL_WM_SetCaption("insertOS", NULL);
     video = SDL_SetVideoMode(640 * sim_escala, 480 * sim_escala, 32, SDL_HWSURFACE);
     if (sim_escala > 1) // mesmo formato de pixel da janela: a ampliacao copia direto
         screen = SDL_CreateRGBSurface(SDL_SWSURFACE, 640, 480, 32, video->format->Rmask, video->format->Gmask,
@@ -2056,8 +2056,8 @@ int main(int argc, char **argv)
     // medicao de desempenho
     Uint32 quadros = 0, soma_ms = 0, pior_ms = 0, t_relatorio = SDL_GetTicks();
 
-    const char *roteiro = getenv("ORANGE_ROTEIRO");
-    const char *captura = getenv("ORANGE_CAPTURA");
+    const char *roteiro = getenv("INSERT_ROTEIRO");
+    const char *captura = getenv("INSERT_CAPTURA");
 
     while (!sair) {
         SDL_Event ev;

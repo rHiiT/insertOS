@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# OrangeOS: o PDF (atalhos do leitor e wiki do Onion) e o video (save state
+# insertOS: o PDF (atalhos do leitor e wiki do Onion) e o video (save state
 # do MAME) eram exemplos do Onion e sairam da imagem. Remove as copias e as
 # pastas que ficarem vazias; arquivos da pessoa em Media/ nao sao tocados.
 rm -f \

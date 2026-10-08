@@ -1,9 +1,9 @@
 #!/bin/sh
-# Wi-Fi do OrangeOS (Ajustes > Wi-Fi): cliente na wlan0, para a internet do
+# Wi-Fi do insertOS (Ajustes > Wi-Fi): cliente na wlan0, para a internet do
 # console (capas do SteamGridDB, hora). O launcher chama um comando por vez,
 # em segundo plano, e le o resultado em dois arquivos:
 #
-#   /tmp/orange_wifi (chave=valor por linha, reescrito a cada mudanca):
+#   /tmp/insert_wifi (chave=valor por linha, reescrito a cada mudanca):
 #     ligado=0|1    interruptor (o "wifi" do system.json, que o boot respeita)
 #     etapa=desligado|ligando|desligando|desconectado|conectando|conectado|erro
 #     ssid=<hex>    rede conectada ou que se tenta (bytes em hex: qualquer nome)
@@ -11,16 +11,16 @@
 #     busca=0|1     procurando redes agora
 #     falha=senha_errada|sem_resposta e alvo=<hex>: so no fim de um "conectar"
 #                   que nao deu certo (etapa volta a ser o estado real)
-#   /tmp/orange_wifi_redes (uma rede por linha, da mais forte para a mais fraca):
+#   /tmp/insert_wifi_redes (uma rede por linha, da mais forte para a mais fraca):
 #     <nivel 0-3>\t<aberta|senha>\t<salva 0|1>\t<ssid em hex>
 #
-# Uso: orange_wifi.sh ligar | desligar | escanear | estado
-#      orange_wifi.sh conectar <ssid> [senha]   (sem senha: rede salva ou aberta)
-#      orange_wifi.sh esquecer <ssid>
+# Uso: insert_wifi.sh ligar | desligar | escanear | estado
+#      insert_wifi.sh conectar <ssid> [senha]   (sem senha: rede salva ou aberta)
+#      insert_wifi.sh esquecer <ssid>
 #
 # A rede so e gravada em /appconfigs/wpa_supplicant.conf depois de conectar:
 # uma senha errada nao apaga a que funcionava. SSID gravado em hex, como o
-# orangeServidor faz (o orange_conectar.sh le hex ou aspas).
+# insertServidor faz (o insert_conectar.sh le hex ou aspas).
 #
 # O chip faz cliente (wlan0) ou hotspot (wlan1), nao os dois: o Conectar
 # celular desliga o cliente ao abrir e o religa ao fechar.
@@ -29,8 +29,8 @@ sysdir=/mnt/SDCARD/.tmp_update
 miyoodir=/mnt/SDCARD/miyoo
 wpa_conf=/appconfigs/wpa_supplicant.conf
 wpa_cli="/customer/app/wpa_cli -p /var/run/wpa_supplicant -i wlan0"
-status=/tmp/orange_wifi
-redes=/tmp/orange_wifi_redes
+status=/tmp/insert_wifi
+redes=/tmp/insert_wifi_redes
 espera_conexao=20 # s ate desistir de associar a rede
 espera_ip=15      # s ate desistir do endereco (DHCP)
 espera_salva=15   # ao ligar, s esperando entrar sozinho numa rede salva ao alcance
@@ -41,7 +41,7 @@ unset LD_PRELOAD
 export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib"
 export PATH="$sysdir/bin:$PATH"
 
-logfile=orange_wifi
+logfile=insert_wifi
 . $sysdir/script/log.sh
 
 ligado=0

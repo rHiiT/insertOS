@@ -1,4 +1,4 @@
-# Versões do OrangeOS
+# Versões do insertOS
 
 > Decidido em 2026-10-07.
 
@@ -6,19 +6,19 @@
 
 [SemVer](https://semver.org/lang/pt-BR/): `MAIOR.MENOR.CORREÇÃO`.
 
-- **0.x** enquanto o OrangeOS estiver em desenvolvimento: qualquer versão pode mudar comportamento. **1.0.0** marca a primeira versão estável.
+- **0.x** enquanto o insertOS estiver em desenvolvimento: qualquer versão pode mudar comportamento. **1.0.0** marca a primeira versão estável.
 - **MENOR** sobe com funcionalidades novas; **CORREÇÃO**, só com correções.
 - **Pré-releases** para teste no aparelho: `-alpha.N` (primeiros testes, pode faltar coisa) e `-beta.N` (completa, em teste). Ex.: `0.1.0-alpha.1` → `0.1.0-alpha.2` → `0.1.0-beta.1` → `0.1.0`.
 
-A numeração é do OrangeOS, independente da do Onion. A versão do Onion de que ele partiu fica registrada à parte (`ONION_BASE`) e aparece em Ajustes › Sobre ("Baseado em").
+A numeração é do insertOS, independente da do Onion. A versão do Onion de que ele partiu fica registrada à parte (`ONION_BASE`) e aparece em Ajustes › Sobre ("Baseado em").
 
 ## Onde a versão vive
 
 | Onde | O quê |
 |---|---|
-| `Makefile` | `VERSION` (OrangeOS) e `ONION_BASE`; `make version` imprime a versão |
+| `Makefile` | `VERSION` (insertOS) e `ONION_BASE`; `make version` imprime a versão |
 | Cartão | `.tmp_update/onionVersion/version.txt` (`v0.1.0-alpha.1`) e `base.txt` (`Onion v…`), gravados pelo build. A pasta mantém o nome `onionVersion` porque a tela de boot e scripts herdados a leem |
-| Release | tag `v<versão>` → workflow `tagged-release.yml` gera `OrangeOS-v<versão>.zip`; tags com `-` saem como pré-release |
+| Release | tag `v<versão>` → workflow `tagged-release.yml` gera `insertOS-v<versão>.zip`; tags com `-` saem como pré-release |
 | Mudanças | `CHANGELOG.md` |
 
 ## Como lançar uma versão
@@ -29,4 +29,4 @@ A numeração é do OrangeOS, independente da do Onion. A versão do Onion de qu
 
 ## Atualização no aparelho
 
-A atualização pela rede (OTA) herdada do Onion está **desligada** (`script/ota_update.sh`): ela consultava os releases do `OnionUI/Onion` e instalaria o Onion por cima do OrangeOS, e o repositório do OrangeOS é privado (o aparelho não conseguiria baixar dele). Atualizar é copiar um release novo para o cartão.
+A atualização pela rede (OTA) herdada do Onion está **desligada** (`script/ota_update.sh`): ela consultava os releases do `OnionUI/Onion` e instalaria o Onion por cima do insertOS, e o repositório do insertOS é privado (o aparelho não conseguiria baixar dele). Atualizar é copiar um release novo para o cartão.

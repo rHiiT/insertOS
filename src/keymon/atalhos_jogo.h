@@ -3,7 +3,7 @@
 
 // Tela de atalhos no jogo (docs/ux/atalhos.md): MENU sozinho segurado por
 // ATALHOS_SEGURAR_MS mostra a imagem que o launcher grava ao inserir o
-// cartucho (src/orangeLauncher/atalhos.c, mesmo desenho dos Controles);
+// cartucho (src/insertLauncher/atalhos.c, mesmo desenho dos Controles);
 // soltar fecha. Enquanto ela esta na tela:
 //   - o RetroArch fica pausado (PAUSE pela rede: o som para) e parado
 //     (SIGSTOP: ninguem troca o buffer de video por baixo da imagem);
@@ -27,7 +27,7 @@
 #include "utils/retroarch_cmd.h"
 
 #ifndef ATALHOS_JOGO_PNG // o teste no PC aponta para outro arquivo
-#define ATALHOS_JOGO_PNG "/mnt/SDCARD/.tmp_update/config/orangeLauncher.state.atalhos.png"
+#define ATALHOS_JOGO_PNG "/mnt/SDCARD/.tmp_update/config/insertLauncher.state.atalhos.png"
 #endif
 #define ATALHOS_SEGURAR_MS 600 // mesmo tempo do launcher (ATALHOS_SEGURAR em tokens.h)
 #define ATALHOS_PAUSA_MS 50    // o RetroArch atende o PAUSE no quadro seguinte

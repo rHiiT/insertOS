@@ -36,7 +36,7 @@ jobs:
         echo "SHA_SHORT=$(git log -n 1 --pretty=format:"%h" origin/main)" >> $GITHUB_ENV
     - name: Print version
       run: |
-        echo "OrangeOS-v${{ env.BUILD_VERSION }}-${{ env.SHA_SHORT }}"
+        echo "insertOS-v${{ env.BUILD_VERSION }}-${{ env.SHA_SHORT }}"
     - name: Build release
       shell: bash
       run: |
@@ -47,6 +47,6 @@ jobs:
         repo_token: ${{ secrets.GITHUB_TOKEN }}
         automatic_release_tag: latest
         prerelease: true
-        title: "OrangeOS v${{ env.BUILD_VERSION }}"
+        title: "insertOS v${{ env.BUILD_VERSION }}"
         files: |
-          release/OrangeOS-v${{ env.BUILD_VERSION }}-${{ env.SHA_SHORT }}.zip
+          release/insertOS-v${{ env.BUILD_VERSION }}-${{ env.SHA_SHORT }}.zip

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# OrangeOS: jogar como no console original. Os remaps herdados do Onion
+# insertOS: jogar como no console original. Os remaps herdados do Onion
 # deixavam turbo no X/Y (Gambatte e gpSP), troca de paleta no L2/R2 (Gambatte)
 # e acelerar no R2 (gpSP). Reescreve os botoes nos remaps de core ja
 # instalados; a imagem nova traz os .rmp corrigidos (instalacao limpa).

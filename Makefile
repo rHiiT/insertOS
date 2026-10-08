@@ -1,9 +1,9 @@
 ###########################################################
 
-TARGET=OrangeOS
+TARGET=insertOS
 # SemVer (docs/versao.md): 0.x enquanto em desenvolvimento; pre-releases com -alpha.N / -beta.N
 VERSION=0.1.0-alpha.2
-# Versao do Onion de que o OrangeOS partiu (mostrada em Ajustes > Sobre)
+# Versao do Onion de que o insertOS partiu (mostrada em Ajustes > Sobre)
 ONION_BASE=4.4.0-beta-20260120
 RA_SUBVERSION=1.22.2-1
 
@@ -64,7 +64,7 @@ all: dist
 version: # used by workflow
 	@echo $(VERSION)
 print-version:
-	@echo OrangeOS v$(VERSION)
+	@echo insertOS v$(VERSION)
 	@echo Onion base v$(ONION_BASE)
 	@echo RetroArch sub-v$(RA_SUBVERSION)
 
@@ -89,15 +89,15 @@ $(CACHE)/.setup:
 		$(SRC_DIR)/tweaks \
 		$(SRC_DIR)/randomGamePicker \
 		$(SRC_DIR)/easter \
-		$(SRC_DIR)/orangeLauncher \
-		$(SRC_DIR)/orangeServidor \
+		$(SRC_DIR)/insertLauncher \
+		$(SRC_DIR)/insertServidor \
 		-depth -type d -name res -exec cp -r {}/. $(BUILD_DIR)/.tmp_update/res/ \;
 	@find \
 		$(SRC_DIR)/packageManager \
 		$(SRC_DIR)/themeSwitcher \
 		-depth -type d -name script -exec cp -r {}/. $(BUILD_DIR)/.tmp_update/script/ \;
 	@find $(SRC_DIR)/installUI -depth -type d -name res -exec cp -r {}/. $(INSTALLER_DIR)/res/ \;
-# O instalador escreve na fonte do OrangeOS antes de o sistema existir no cartao
+# O instalador escreve na fonte do insertOS antes de o sistema existir no cartao
 	@mkdir -p $(INSTALLER_DIR)/res/fonts
 	@cp $(STATIC_BUILD)/.tmp_update/res/fonts/DepartureMono-* $(INSTALLER_DIR)/res/fonts/
 # Download themes from theme repo
@@ -151,8 +151,8 @@ core: $(CACHE)/.setup
 	@cd $(SRC_DIR)/tree && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/pippi && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/cpuclock && BUILD_DIR=$(BIN_DIR) make
-	@cd $(SRC_DIR)/orangeLauncher && BUILD_DIR=$(BIN_DIR) make
-	@cd $(SRC_DIR)/orangeServidor && BUILD_DIR=$(BIN_DIR) make
+	@cd $(SRC_DIR)/insertLauncher && BUILD_DIR=$(BIN_DIR) make
+	@cd $(SRC_DIR)/insertServidor && BUILD_DIR=$(BIN_DIR) make
 
 # Build dependencies for installer
 	@mkdir -p $(INSTALLER_DIR)/bin
@@ -180,7 +180,7 @@ apps: $(CACHE)/.setup
 	@cp -a "$(PACKAGES_APP_DEST)/Activity Tracker/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_APP_DEST)/RetroArch (Shortcut)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_APP_DEST)/Tweaks/." $(BUILD_DIR)/
-# Preinstalled emulators (OrangeOS: zero-config, nada a escolher na instalacao)
+# Preinstalled emulators (insertOS: zero-config, nada a escolher na instalacao)
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - Game Boy (Gambatte)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - Game Boy Color (Gambatte)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - GBA (gpSP)/." $(BUILD_DIR)/
@@ -281,7 +281,7 @@ with-toolchain: $(CACHE)/.docker
 # Ambiente de desenvolvimento no PC (docker/dev.Dockerfile): SDL 1.2,
 # Pillow e clang-format. Roda com o UID do host para os arquivos gerados
 # nao ficarem com dono root.
-DEV_IMAGE := orangeos-dev:latest
+DEV_IMAGE := insertos-dev:latest
 DEV_RUN = docker run --rm -u $(shell id -u):$(shell id -g) -v "$(ROOT_DIR)":/workspace -w /workspace
 
 dev-image:
@@ -290,7 +290,7 @@ dev-image:
 dev-shell: dev-image
 	$(DEV_RUN) -it $(DEV_IMAGE)
 
-# Uso: make with-dev CMD="make -C src/orangeLauncher"
+# Uso: make with-dev CMD="make -C src/insertLauncher"
 #      make with-dev CMD="make format"   (clang-format igual ao do CI)
 with-dev: dev-image
 	$(DEV_RUN) $(DEV_IMAGE) bash -c "$(CMD)"
