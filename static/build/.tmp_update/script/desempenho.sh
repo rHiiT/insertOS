@@ -26,6 +26,16 @@ ESCOLHAS=${INSERT_DESEMPENHO_ESCOLHAS:-/mnt/SDCARD/.tmp_update/config/insertLaun
 PADRAO=equilibrado
 ECONOMIA_MAX=800000 # kHz: 2/3 do maximo de fabrica, sobra para GB, GBC e a maior parte do GBA
 
+# Registro de uso (docs/registro.md): so quando o perfil muda de fato. O
+# ultimo aplicado fica em /tmp (INSERT_PERFIL_ATUAL no PC).
+ATUAL=${INSERT_PERFIL_ATUAL:-/tmp/insert_perfil_atual}
+motivo=menu
+if [ -f "${0%/*}/registro.sh" ]; then
+    . "${0%/*}/registro.sh"
+else
+    registro() { :; }
+fi
+
 ler() {
     cat "$CPUFREQ/$1" 2> /dev/null
 }
@@ -76,10 +86,21 @@ perfil() {
     fi
     echo "$alvo" > "$CPUFREQ/scaling_max_freq" 2> /dev/null
     echo "desempenho: $1 ($governor, ate $alvo kHz)"
+    antes=""
+    [ -f "$ATUAL" ] && read -r antes < "$ATUAL"
+    if [ "$antes" != "$1" ]; then
+        echo "$1" > "$ATUAL" 2> /dev/null
+        registro runtime perfil_aplicado "perfil=$1" "anterior=${antes:-nenhum}" "motivo=$motivo" \
+            "governor=$governor" "max_khz=$alvo"
+    fi
 }
 
 case "$1" in
-    aplicar) perfil "$(qual "$2")" ;;
+    aplicar)
+        motivo=geral
+        [ -n "$2" ] && motivo=jogo
+        perfil "$(qual "$2")"
+        ;;
     perfil) perfil "$2" ;;
     qual) qual "$2" ;;
     *)

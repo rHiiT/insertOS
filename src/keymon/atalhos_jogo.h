@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "registro/registro.h"
 #include "system/display.h"
 #include "system/osd.h"
 #include "system/settings.h"
@@ -36,6 +37,7 @@ static bool atalhos_aberto = false;
 static pid_t atalhos_pid = 0;
 static uint8_t *atalhos_salvo = NULL; // todos os buffers do fb, como estavam
 static size_t atalhos_tam = 0;
+static long long atalhos_desde = 0; // registro de uso: quanto tempo ficou na tela
 
 // PNG em 0xAARRGGBB (o formato do fb). NULL se faltar ou nao for RGB(A) de 8 bits.
 static uint32_t *_atalhos_ler_png(const char *arquivo, int *w, int *h)
@@ -125,6 +127,7 @@ bool atalhos_jogo_abrir(void)
         display_writeBuffer(b, &g_display, imagem, r, true, false);
     free(imagem);
     atalhos_aberto = true;
+    atalhos_desde = registro_inicio();
     print_debug("Atalhos: aberto");
     return true;
 }
@@ -136,6 +139,7 @@ void atalhos_jogo_fechar(void)
     if (!atalhos_aberto)
         return;
     atalhos_aberto = false;
+    registro_resultado("keymon", "atalho", NULL, registro_fim(atalhos_desde), "atalho=tela_de_atalhos estado=jogo");
     if (kill(atalhos_pid, 0) == 0) {
         memcpy(g_display.fb_addr, atalhos_salvo, atalhos_tam);
         kill(atalhos_pid, SIGCONT);

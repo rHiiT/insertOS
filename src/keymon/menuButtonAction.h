@@ -3,6 +3,7 @@
 
 #include <time.h>
 
+#include "registro/registro.h"
 #include "system/clock.h"
 #include "system/keymap_hw.h"
 #include "system/rumble.h"
@@ -184,6 +185,7 @@ static void _saveAndQuitRetroArch(bool quickSwitch)
 
 void action_RA_exitToMenu(void)
 {
+    registro_evento("keymon", "atalho", "atalho=%s estado=jogo", "menu_voltar"); // MENU no jogo: salva e volta
     _saveAndQuitRetroArch(false);
 }
 

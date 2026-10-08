@@ -51,6 +51,7 @@
 
 #include "biblioteca.h"
 #include "civetweb.h"
+#include "registro_servidor.h"
 #include "rotas_sistema.h"
 
 #define MAX_SESSOES 8
@@ -159,6 +160,7 @@ void registrar_evento(bool muda, const char *fmt, ...)
             *c = ' ';
     if (muda)
         seq++;
+    reg_pedido_texto("nota", evento); // o que o console mostra, para o registro de uso
     escrever_status();
 }
 
@@ -234,6 +236,7 @@ static int ok(struct mg_connection *conn) { return responder(conn, 200, "applica
 // Erros vao como texto curto, em portugues: a pagina mostra como esta.
 static int erro(struct mg_connection *conn, int status, const char *msg)
 {
+    reg_pedido_texto("motivo", msg);
     responder(conn, status, "text/plain; charset=utf-8", msg, strlen(msg), NULL);
     return status;
 }
@@ -305,6 +308,7 @@ static int api_entrar(struct mg_connection *conn)
     snprintf(sessoes[num_sessoes++], TAM_TOKEN + 1, "%s", token);
     novo_pin(); // vale uma vez
     registrar_evento(false, "Celular conectado");
+    reg_pedido_int("celulares", num_sessoes);
     pthread_mutex_unlock(&trava);
 
     char cookie[96];
@@ -530,7 +534,8 @@ typedef struct {
     char nome[MAX_ENVIO_ARQS][MAX_NOME];
     const char *falha[MAX_ENVIO_ARQS];
     int n, recebidos;
-    int vaga; // posicao em `envios` (-1: sem vaga, nao aparece no status)
+    long long bytes; // dos recebidos (registro de uso)
+    int vaga;        // posicao em `envios` (-1: sem vaga, nao aparece no status)
 } envio_t;
 
 static bool nome_seguro(const char *nome)
@@ -751,8 +756,10 @@ static int envio_guardado(const char *path, long long tam, void *dados)
         e->falha[k] = "não deu para gravar no cartão";
         remove(path);
     }
-    else
+    else {
         e->recebidos++;
+        e->bytes += tam;
+    }
     return MG_FORM_FIELD_HANDLE_NEXT;
 }
 
@@ -773,6 +780,27 @@ static int responder_envio(struct mg_connection *conn, envio_t *e)
     }
     bput(&b, "]}");
     return json(conn, &b);
+}
+
+// Registro de uso: quantos chegaram, quanto e por que algum ficou de fora
+static void reg_envio(const envio_t *e)
+{
+    int falhas = 0;
+    reg_pedido_int("arquivos", e->n);
+    reg_pedido_int("recebidos", e->recebidos);
+    reg_pedido_int("bytes", e->bytes);
+    if (e->tipo != ENVIO_JOGOS)
+        reg_pedido_texto("jogo", e->alvo.nome);
+    for (int k = 0; k < e->n; k++)
+        if (e->falha[k] && falhas++ == 0)
+            reg_pedido_texto("motivo", e->falha[k]);
+    reg_pedido_int("falhas", falhas);
+    if (e->n == 0)
+        reg_pedido_resultado("vazio");
+    else if (e->recebidos == 0)
+        reg_pedido_resultado("recusado");
+    else if (falhas)
+        reg_pedido_resultado("parcial");
 }
 
 static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *query)
@@ -860,6 +888,7 @@ static int receber(struct mg_connection *conn, envio_tipo_t tipo, const char *qu
     else if (e->vaga >= 0)
         escrever_status(); // nada recebido: so tira o `enviando`
     pthread_mutex_unlock(&trava);
+    reg_envio(e);
     int r = responder_envio(conn, e);
     free(e);
     return r;
@@ -1226,6 +1255,9 @@ static int api_relogio(struct mg_connection *conn)
         anotar("Fuso do celular: %s (%s; antes: %s)", novo, iana, *tz ? tz : "sem fuso");
     if (hora || fuso)
         registrar_evento(false, "Relógio acertado");
+    reg_pedido_int("diferenca_s", dif / 1000);
+    reg_pedido_int("hora", hora);
+    reg_pedido_int("fuso", fuso);
     pthread_mutex_unlock(&trava);
     return json_ajustado(conn, hora || fuso);
 }
@@ -1960,6 +1992,16 @@ static int rotear(struct mg_connection *conn, void *dados)
     return erro(conn, 404, "Página não encontrada.");
 }
 
+// Cada pedido passa pelo registro de uso (registro_servidor.c)
+static int rotear_registrando(struct mg_connection *conn, void *dados)
+{
+    reg_pedido_comecar();
+    int status = rotear(conn, dados);
+    const struct mg_request_info *ri = mg_get_request_info(conn);
+    reg_pedido_terminar(ri->request_method, ri->local_uri, status);
+    return status;
+}
+
 // ---------------------------------------------------------------------- main
 
 static void ao_sinal(int s)
@@ -2080,7 +2122,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "insertServidor: nao deu para abrir a porta %s\n", cfg.porta);
         return 1;
     }
-    mg_set_request_handler(ctx, "/", rotear, NULL);
+    mg_set_request_handler(ctx, "/", rotear_registrando, NULL);
+    reg_servidor_aberto(cfg.porta);
     fprintf(stderr, "insertServidor: porta %s, PIN %s\n", cfg.porta, pin);
 
     while (!parar)
@@ -2088,6 +2131,7 @@ int main(int argc, char **argv)
 
     mg_stop(ctx);
     mg_exit_library();
+    reg_servidor_fechado(feitos.jogos, feitos.capas, feitos.saves, feitos.apagados);
     if (cfg.status)
         remove(cfg.status);
     return 0;

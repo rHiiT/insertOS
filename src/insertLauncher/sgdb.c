@@ -39,6 +39,7 @@
 #include "cJSON.h"
 #include "interface.h"
 #include "keymap.h"
+#include "registro_launcher.h"
 #include "sgdb.h"
 
 #define SGDB_SISTEMA "/mnt/SDCARD/.tmp_update" // $sysdir do Onion: curl, CAs e a chave
@@ -282,7 +283,7 @@ typedef enum { RES_OK,
                RES_RESPOSTA // HTTP inesperado
 } resultado_t;
 
-static resultado_t resultado(void)
+static resultado_t resultado_do_curl(void)
 {
     if (ped.codigo == 127)
         return RES_SEM_CURL;
@@ -295,6 +296,18 @@ static resultado_t resultado(void)
     if (ped.http == 404)
         return RES_VAZIO;
     return ped.http == 200 ? RES_OK : RES_RESPOSTA;
+}
+
+// Como terminou o pedido; o que falhou vai para o registro de uso, com o porque
+static resultado_t resultado(void)
+{
+    static const char *PEDIDO[] = {"nada", "busca", "grades", "previa", "imagem"};
+    static const char *MOTIVO[] = {"ok", "vazio", "sem_internet", "chave_recusada", "sem_curl", "falha", "resposta"};
+    resultado_t r = resultado_do_curl();
+    if (r != RES_OK && r != RES_VAZIO)
+        registro_resultado(REG_LAUNCHER, "capa_busca", MOTIVO[r], REGISTRO_SEM_MS, "pedido=%s curl=%d http=%d",
+                           PEDIDO[ped.tipo], ped.codigo, ped.http);
+    return r;
 }
 
 // Erros que valem para todos os pedidos seguintes: o lote para.
@@ -509,8 +522,11 @@ static SDL_Surface *decodificar_label(sistema_t s)
 {
     SDL_RWops *rw = SDL_RWFromConstMem(ped.buf, (int)ped.n);
     SDL_Surface *img = rw ? IMG_Load_RW(rw, 1) : NULL;
-    if (!img)
+    if (!img) {
+        registro_resultado(REG_LAUNCHER, "erro_imagem", "falha", REGISTRO_SEM_MS,
+                           "arquivo=steamgriddb motivo=%s bytes=%zu", IMG_GetError(), ped.n);
         return NULL;
+    }
     if (img->flags & SDL_SRCALPHA) {
         SDL_Surface *opaca = superficie_32(img->w, img->h);
         SDL_FillRect(opaca, NULL, mapear(opaca, PRETO));
@@ -589,6 +605,7 @@ static SDL_Surface *cartucho_vazio; // molde com o label liso, enquanto a previa
 static int lote[MAX_JOGOS], lote_n, lote_i, lote_aplicadas, lote_sem_capa;
 static char lote_sem_nomes[SGDB_LOTE_NOMES][MAX_NOME];
 static bool lote_parado, lote_erro;
+static long long lote_desde; // registro de uso: quanto o lote levou
 static aviso_t lote_aviso;
 static SDL_Surface *lote_cartucho; // ultima capa aplicada (ou o jogo atual, antes da primeira)
 static int lote_cartucho_idx = -1;
@@ -702,6 +719,7 @@ static void aplicar(grade_t *g)
     jogo_t *j = &jogos[jogo_idx];
     if (!gravar_capa(j, g->label)) {
         g->erro = "Não deu para gravar no cartão.";
+        registro_resultado(REG_LAUNCHER, "capa_busca", "gravar", REGISTRO_SEM_MS, "pedido=%s", "aplicar");
         aplicar_pendente = false;
         return;
     }
@@ -710,6 +728,8 @@ static void aplicar(grade_t *g)
     salvar_capas(arq_capas, jogos, num_jogos);
     esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
     trocou = true;
+    registro_evento(REG_LAUNCHER, "capa_aplicada", "sistema=%s nome=%s fonte=steamgriddb", SISTEMAS[j->sistema].chave,
+                    j->nome);
     sgdb_fechar(); // volta as Opcoes, que mostram a capa aplicada
 }
 
@@ -727,6 +747,7 @@ void sgdb_abrir_jogo(int idx, const char *capas)
     SDL_FillRect(cartucho_vazio, &moldes[s].label_foco, mapear(cartucho_vazio, COR_DESTAQUE));
     if (!ler_chave(chave, sizeof(chave))) {
         mostrar_aviso(AVISO_SEM_CHAVE, false, ET_FECHADO);
+        registro_resultado(REG_LAUNCHER, "capa_busca", "sem_chave", REGISTRO_SEM_MS, "pedido=%s", "busca");
         return;
     }
     url_busca(termo, url, sizeof(url));
@@ -753,6 +774,8 @@ static void concluir_busca(void)
     if (n == 0) {
         char l1[160];
         snprintf(l1, sizeof(l1), "Nada encontrado para “%s”.", termo);
+        registro_resultado(REG_LAUNCHER, "capa_busca", "nada_encontrado", REGISTRO_SEM_MS, "pedido=busca termo=%s",
+                           termo);
         mostrar_aviso((aviso_t){{l1, "Envie uma imagem pelo celular,", "em Conectar celular."}, IC_CAPAS},
                       false, ET_FECHADO);
         return;
@@ -786,6 +809,8 @@ static void concluir_grades(void)
     grade_sel = 0;
     if (n == 0) {
         bool largo = jogos[jogo_idx].sistema == SIS_GBA;
+        registro_resultado(REG_LAUNCHER, "capa_busca", "sem_formato", REGISTRO_SEM_MS, "pedido=grades nome=%s",
+                           jogos[jogo_idx].nome);
         mostrar_aviso((aviso_t){{"Nenhuma capa neste formato.",
                                  largo ? "Este jogo não tem capas largas" : "Este jogo não tem capas quadradas",
                                  "em PNG no SteamGridDB."},
@@ -831,6 +856,13 @@ static int comparar_lote(const void *a, const void *b)
 
 static void lote_fim(void)
 {
+    const char *como = "ok";
+    if (lote_erro)
+        como = "erro";
+    else if (lote_parado)
+        como = "parado";
+    registro_resultado(REG_LAUNCHER, "capas_lote", como, registro_fim(lote_desde),
+                       "jogos=%d feitos=%d aplicadas=%d sem_capa=%d", lote_n, lote_i, lote_aplicadas, lote_sem_capa);
     cancelar_pedido();
     if (lote_aplicadas)
         sync();
@@ -961,10 +993,12 @@ void sgdb_abrir_lote(void)
     }
     if (!ler_chave(chave, sizeof(chave))) {
         mostrar_aviso(AVISO_SEM_CHAVE, false, ET_FECHADO);
+        registro_resultado(REG_LAUNCHER, "capa_busca", "sem_chave", REGISTRO_SEM_MS, "pedido=%s", "lote");
         return;
     }
     qsort(lote, lote_n, sizeof(int), comparar_lote);
     etapa = ET_LOTE;
+    lote_desde = registro_inicio();
     lote_proximo();
 }
 
