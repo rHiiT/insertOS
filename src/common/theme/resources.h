@@ -70,6 +70,8 @@ typedef enum theme_images {
     SCREEN_OFF,
     SCREEN_OFF_SAVE,
     LOW_BAT,
+    SCREEN_LOADING,
+    SCREEN_SAVING,
     images_count
 } ThemeImages;
 
@@ -233,6 +235,10 @@ SDL_Surface *_loadImage(ThemeImages request)
         return theme_loadImage(t->path, "extra/Screen_Off_Save");
     case LOW_BAT:
         return theme_loadImage(t->path, "extra/lowBat");
+    case SCREEN_LOADING:
+        return theme_loadImage(t->path, "extra/Screen_Loading");
+    case SCREEN_SAVING:
+        return theme_loadImage(t->path, "extra/Screen_Saving");
     default:
         break;
     }

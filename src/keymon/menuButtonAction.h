@@ -148,8 +148,10 @@ void displaySavingMessage(void)
 {
     if (temp_flag_get(".displaySavingMessage")) {
         temp_flag_set(".displaySavingMessage", false);
-        system("infoPanel --message \"SALVANDO\" --persistent --romscreen &");
-        temp_flag_set("dismiss_info_panel", true);
+        // insertOS: "Salvando o jogo..." no visual do launcher, no lugar do
+        // painel SALVANDO do Onion. Sem &: o quadro fica pronto antes de o
+        // RetroArch fechar e o launcher desenhar.
+        system("bootScreen Saving");
     }
 }
 

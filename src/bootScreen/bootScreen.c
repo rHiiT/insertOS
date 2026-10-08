@@ -20,6 +20,8 @@ int main(int argc, char *argv[])
     // Boot : Loading screen
     // End_Save : Ending screen with save
     // End : Ending screen without save
+    // Loading : jogo abrindo fora da biblioteca (insertOS)
+    // Saving : jogo salvando ao voltar para a biblioteca (insertOS)
 
     init(INIT_PNG);
 
@@ -43,6 +45,14 @@ int main(int argc, char *argv[])
     else if (argc > 1 && strcmp(argv[1], "End") == 0) {
         background = SCREEN_OFF;
         show_battery = true;
+    }
+    else if (argc > 1 && strcmp(argv[1], "Loading") == 0) {
+        background = SCREEN_LOADING;
+        show_version = false;
+    }
+    else if (argc > 1 && strcmp(argv[1], "Saving") == 0) {
+        background = SCREEN_SAVING;
+        show_version = false;
     }
     else if (argc > 1 && strcmp(argv[1], "lowBat") == 0) {
         background = LOW_BAT;
