@@ -6,8 +6,10 @@ on:
       - v*
 
 # Criar o release e anexar o zip: o token padrao deste repositorio so le.
+# pull-requests: a action monta o changelog com os PRs desde a tag anterior.
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   tagged-release:

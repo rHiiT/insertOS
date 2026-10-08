@@ -20,6 +20,7 @@ Correções e mudanças a partir do primeiro teste no aparelho.
 ### Marca
 - Boot, desligar, bateria fraca, carregamento e instalador com a marca do OrangeOS, em pt-BR; 4 dicas do OrangeOS no instalador no lugar das novidades do Onion; ícone e nome do cartão.
 - Quick Guide do Onion removido (inclusive de cartões já instalados).
+- PDF e vídeo de exemplo do Onion (`Media/`) removidos, inclusive de cartões já instalados.
 
 ## [0.1.0-alpha.1] - 2026-10-07
 
