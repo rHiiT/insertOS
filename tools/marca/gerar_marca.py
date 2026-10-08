@@ -1,5 +1,5 @@
 """Gera as imagens com a marca do insertOS: boot, desligar, bateria,
-carregamento, instalador e icone do cartao.
+carregamento, instalador, icone do cartao e icones da pagina do celular.
 
 Substituem as imagens com a marca do Onion. Cada arquivo sai no mesmo
 tamanho e modo de cor do original que ele troca (ver `SAIDAS`), porque o
@@ -344,12 +344,26 @@ def icone_cartao(destino):
     ordem[0].save(destino, format="ICO", sizes=[(s, s) for s in (256, 128, 64, 48, 32, 16)], append_images=ordem[1:])
 
 
+def icone_app(lado, escala):
+    """Icone da pagina do celular na tela inicial (manifest e iPhone).
+
+    Quadrado cheio no fundo do launcher (o iOS pinta de preto o que for
+    transparente e arredonda os cantos sozinho), com o cartucho da marca em
+    escala inteira no centro. No de 512 o cartucho cabe no circulo de 80% do
+    lado, a area segura dos icones "maskable" do Android.
+    """
+    im = Image.new("RGB", (lado, lado), COR_FUNDO)
+    colar_cartucho(im, (lado // 2, lado // 2), escala=escala)
+    return im
+
+
 # ------------------------------------------------------------------ saidas
 
 BOOT = RAIZ / "src/bootScreen/res"
 CARGA = RAIZ / "src/chargingState/res"
 INSTALADOR = RAIZ / "src/installUI/res"
 INSTALADOR_DIST = RAIZ / "static/dist/miyoo/app/.tmp_update/res"
+CONECTAR = RAIZ / "src/insertServidor/res/conectar"
 
 # arquivo: (funcao, modo de cor do original)
 SAIDAS = {
@@ -362,6 +376,9 @@ SAIDAS = {
     INSTALADOR_DIST / "firmware.png": (firmware, "RGBA"),
     RAIZ / "static/build/miyoo/app/skin/miyoo-topbar.png": (logo_topo, "RGBA"),
     RAIZ / "static/tema-padrao/skin/miyoo-topbar.png": (logo_topo, "RGBA"),
+    CONECTAR / "icone-512.png": ((lambda: icone_app(512, 4)), "RGB"),
+    CONECTAR / "icone-192.png": ((lambda: icone_app(192, 2)), "RGB"),
+    CONECTAR / "apple-touch-icon.png": ((lambda: icone_app(180, 2)), "RGB"),
 }
 for _i in range(len(SLIDES)):
     SAIDAS[INSTALADOR / f"installSlide{_i}.png"] = ((lambda i=_i: slide(i)), "RGB")

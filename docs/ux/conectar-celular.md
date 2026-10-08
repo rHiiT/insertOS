@@ -38,7 +38,7 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 | **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar os saves também") e **Fechar** no fim (devolve o foco ao nome do jogo) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
 | **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
-| **Ajustes** | **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e bordas), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
@@ -139,6 +139,88 @@ A página só guarda a chave; a busca de capas saiu dela. Na rede do console nã
 - `POST /api/sgdb` com `chave=<texto>` grava (só letras, números, `-` e `_`; arquivo com permissão 600); com `chave=` vazia, remove. O campo da página é obrigatório: remover só pelo botão **Remover**.
 - Saíram (2026-10-07): a busca no painel do jogo, as capas automáticas com **Parar** e as rotas `/api/sgdb/buscar`, `/api/sgdb/grades`, `/api/sgdb/imagem`, que chamavam o `curl`. O pacote de certificados `.tmp_update/etc/ssl/cacert.pem` continua no cartão para a busca pelo console.
 
+## Sistema: estado, ajustes, BIOS e atualização
+
+Adicionado em 2026-10-08 (alpha.4). Fica no topo da aba Ajustes e no painel do jogo. Rotas em `src/insertServidor/rotas_sistema.c`; `GET /api/sistema` traz tudo de uma vez:
+
+```
+{"versao":"v0.1.0-alpha.3","bateria":87,"carregando":false,"livre":<bytes>,"total":<bytes>,
+ "bios":{"estado":"original|embutida|diferente","opcao":"auto|builtin|official|"},
+ "atualizacao":{"etapa":"nada|recebendo|preparando|confirmar|pronta|erro","feito":<bytes>,"total":<bytes>,
+                "atual":"v…","nova":"v…","erro":"…"},
+ "ajustes":{"tema":"escuro|claro","bordas":"desfoque|pretas","desempenho":"economia|equilibrado|maximo",
+            "jogos":{"GBA/Jogo.gba":"maximo"}}}
+```
+
+`bios` e `atualizacao` só aparecem com `--raiz` (o cartão; `/mnt/SDCARD` no aparelho). Sem ela, as rotas da BIOS e da atualização respondem 404 "Indisponível neste console.": no PC tudo escreve só dentro da pasta passada em `--raiz`.
+
+### Estado do console
+
+Cartão "Console" no topo de Ajustes: **Versão** (`.tmp_update/onionVersion/version.txt`), **Bateria** (o `/tmp/percBat` do batmon, como o launcher; "· carregando" pela mesma consulta do `battery_isCharging` do Onion: `axp_test` no Mini Plus, GPIO 59 no Mini, guardada por 5 s) e **Livre** ("12,3 GB de 29,7 GB", `statvfs` do cartão) com a barra do espaço usado. Abaixo de 512 MB livres a barra fica vermelha e aparece "Pouco espaço no cartão. Apague jogos que não usa para caber outros e as atualizações."
+
+**Enviar confere o espaço antes de começar.** Ao escolher jogos, a página pede o estado e soma os jogos escolhidos com o que ainda falta da fila; se não couber (deixando 32 MB para saves e capturas), nada entra na fila e o erro fica: "Não cabe no cartão. Estes 3 jogos somam 48,0 MB e há 20,0 MB livres. Apague jogos que não usa ou escolha menos." Sem resposta do console, segue (o servidor recusa o que não couber).
+
+### Ajustes espelhados
+
+O celular grava **nos mesmos arquivos e no mesmo formato** que o console usa:
+
+| Ajuste | Onde | Formato |
+|---|---|---|
+| Tema (Escuro, Claro) | estado do launcher (`.tmp_update/config/insertLauncher.state`) | linha `tema<TAB>escuro\|claro`; as outras linhas ficam como estão |
+| Bordas do jogo (Desfoque, Pretas) | o mesmo estado | linha `bordas<TAB>desfoque\|pretas` (como o `gravar_bordas` do menu rápido) |
+| Desempenho geral (Economia, Equilibrado, Máximo) | `insertLauncher.state.desempenho` | linha `*<TAB><perfil>` (como o `gravar_escolha` do menu rápido; o `desempenho.sh qual` lê igual) |
+| Desempenho do jogo (painel do jogo) | o mesmo arquivo | linha `<caminho da ROM><TAB><perfil>`; "Igual ao geral" apaga a linha (o "Perfil por jogo: Não") |
+
+- Rotas: `POST /api/sistema/ajustes` com `tema`, `bordas` e/ou `desempenho`; `POST /api/sistema/desempenho` com `jogo` (id da página, "GBA/Jogo.gba") e `perfil` (vazio = geral). Valor fora da lista: 400; jogo que não existe, com `..`, oculto ou com caractere de controle: 404. Ambas devolvem `{"ajustes":{…}}`.
+- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e bordas mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças. No painel do jogo, **Desempenho** fica logo abaixo da capa: "Igual ao geral (Equilibrado)", Economia, Equilibrado, Máximo.
+- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `bordas` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. O desempenho geral vale na hora (o servidor roda `desempenho.sh aplicar`, como o menu rápido); o de um jogo vale ao abrir o jogo (o `runtime.sh` já aplica).
+
+### BIOS do GBA
+
+- O gpSP do insertOS vem com `gpsp_bios = "auto"` (`Saves/CurrentProfile/config/gpSP/gpSP.opt`): ele usa a BIOS original se achar `BIOS/gba_bios.bin` no cartão (o `system_directory` do RetroArch) e, sem ela, a embutida. **Não precisa mudar opção do core.** Se a pessoa pôs `builtin` no menu do RetroArch, a página explica onde voltar para Automática.
+- **Enviar BIOS** (`POST /api/sistema/bios`, multipart): o corpo maior que 24 KB é recusado sem chegar ao cartão (413). O arquivo chega como `BIOS/.gba_bios.bin.parcial`, e só vira `gba_bios.bin` se tiver **16 KB** e o **MD5 `a860e8c0b6d573d191e4ec7db1b1e4f6`** (o mesmo dos `.info` do RetroArch).
+- **Hash errado: recusa** (decidido). Uma BIOS modificada ou de outro aparelho pode travar jogos sem aviso, e quem envia quase sempre quer a original. Mensagem: "Este arquivo tem o tamanho certo, mas não é a BIOS original do GBA (o código de conferência MD5 não bate). Uma BIOS modificada pode travar jogos, então o console continua com a embutida." Tamanho errado: "Este arquivo não é a BIOS do GBA: ela tem 16 KB e ele tem 120 KB." (a página já confere o tamanho antes de mandar).
+- Estado: "Usando a BIOS original." (ponto verde), "Usando a embutida do emulador." ou, com um `gba_bios.bin` que não é o original posto à mão, "O cartão tem um gba_bios.bin que não é o original. Envie o original ou remova." **Remover** (`POST /api/sistema/bios/remover`, pede confirmação) volta à embutida.
+- O insertOS **nunca distribui a BIOS**: a atualização pelo celular recusa um zip que traga `BIOS/gba_bios.bin`, e nenhuma BIOS entra no repositório (o teste usa `INSERT_BIOS_MD5` com um arquivo qualquer de 16 KB).
+
+### Atualizar o insertOS pelo celular
+
+A pessoa baixa no celular o `insertOS-v….zip` da página de versões e envia em Ajustes › Atualizar o insertOS. O console confere tudo antes de mudar qualquer coisa, mostra a versão atual e a nova e só instala ao reiniciar, pelo mesmo instalador de quando o zip é extraído por cima no computador (modo atualização: mantém jogos, saves e ajustes).
+
+| Etapa | A página mostra |
+|---|---|
+| Nada | Texto curto e **Escolher zip**. Antes de enviar, confere a extensão e o espaço (cerca de 2× o zip + 64 MB): "Falta espaço no cartão: a atualização precisa de cerca de 900 MB livres e há 300 MB. Apague alguns jogos e tente de novo." |
+| Enviando | "Enviando o zip… 45% de 403 MB", barra, "Deixe esta página e o Conectar celular abertos até terminar." e **Cancelar**. O console mostra "Recebendo atualização do insertOS" |
+| Preparando | "Conferindo e preparando… 60%", barra e **Cancelar**; "Nada muda até você confirmar." |
+| Confirmar | "Agora: v0.1.0-alpha.3 / Nova: v0.1.0-alpha.4", "Ao reiniciar, o console instala a versão nova. Jogos, saves e ajustes continuam." (mesma versão: "Instalar de novo repara o sistema."), **Instalar ao reiniciar** e **Cancelar** |
+| Pronta | "insertOS v0.1.0-alpha.4 pronto para instalar. Feche o Conectar celular e reinicie o console: segure POWER para desligar e ligue de novo." e **Desfazer** (pede confirmação). O console mostra "Atualização pronta: reinicie o console". Reabrir o Conectar antes de reiniciar mostra esta etapa de novo |
+| Erro | O motivo (fica), e **Escolher outro zip** |
+
+Rotas: `POST /api/sistema/atualizacao` (multipart, um zip), `GET /api/sistema/atualizacao` (a página consulta a cada segundo na preparação), `POST /api/sistema/atualizacao/instalar`, `POST /api/sistema/atualizacao/cancelar` (na preparação, no confirmar, no erro e na pronta).
+
+**Como o cartão nunca fica pela metade:**
+
+1. O zip chega em `<raiz>/.insertOS-atualizacao/pacote.zip.parcial` e só ganha o nome final inteiro. Recusado antes de receber se passar de 1 GB ou não couber (507).
+2. **Preparar** (uma thread, com progresso): lê a lista central do zip e recusa, com o motivo, zip que não é zip ou chegou cortado; zip64, em partes ou com senha; compressão que não seja stored/deflate; caminho com `..`, absoluto, com `\`, `//` ou caracteres proibidos no FAT32; link simbólico ou arquivo especial; arquivos sobrepostos (a zip bomba sem recursão); mais de 4096 arquivos; arquivo em `Roms/`, `Saves/` ou `Screenshots/` (sem diferenciar maiúsculas, como o FAT32); `BIOS/gba_bios.bin`; e zip sem `miyoo/app/MainUI`, `miyoo/app/.tmp_update/install.sh` e `miyoo/app/.tmp_update/onion.pak` ("Este zip não é uma atualização do insertOS"). **Limite descompactado** de 1,5 GB (o release tem ~470 MB) e o espaço livre (+64 MB). Extrai tudo para `.insertOS-atualizacao/novo/` com o zlib (deflate cru), sem nunca escrever mais que o tamanho declarado de cada arquivo, arquivo novo com `O_EXCL|O_NOFOLLOW` (repetido = erro), conferindo o CRC32. O `.tmp_update/` da raiz do zip (o começo de uma instalação do zero) fica de fora: o `runtime.sh` atual continua o mesmo.
+3. **Versão**: `miyoo/app/.tmp_update/version.txt` do zip (o Makefile põe ali desde a alpha.4; o `install.sh` o apaga ao fim) ou, nos zips até a alpha.3, de dentro do `onion.pak` (um 7z), com o `7z` do sistema instalado (`.tmp_update/bin/7z`; nunca um binário do zip recebido): `7z e -so onion.pak .tmp_update/onionVersion/version.txt`. SemVer com pré-release (`alpha.10` > `alpha.9`; a final vem depois das pré). Versão anterior à instalada: recusa ("Para voltar a uma versão antiga, instale pelo computador."); a mesma: aceita (repara).
+4. **Instalar ao reiniciar**: pede bateria de pelo menos 20% ou o console na tomada. Move os arquivos já prontos com `rename()` (no mesmo cartão, não copia nada), numa ordem em que um corte de energia no meio deixa o sistema atual funcionando: primeiro o que não dispara nada (`RetroArch/retroarch.pak`, temas, `BIOS/…`, `miyoo354/app/MainUI`); depois a pasta `miyoo/app/.tmp_update` inteira, num rename só (uma sobra de tentativa anterior sai antes); `sync`; por último o `miyoo/app/MainUI`, **a marca de "atualização pronta"**: o `check_installer` do `runtime.sh` só roda o instalador quando a pasta e esse script existem. Se o MainUI estiver montado (bind mount do MainUI de fábrica), o `rename` falha com EBUSY e nada é escrito por cima; a pasta sai e "Nada mudou".
+5. No próximo boot o `runtime.sh` acha o instalador e o `install.sh` roda em modo atualização (há `onionVersion`), como ao extrair o zip por cima.
+
+Ao subir, o servidor apaga sobras de uma sessão anterior (zip ou preparação pela metade, BIOS chegando); uma atualização já no lugar fica. **Desfazer** tira primeiro a marca (`miyoo/app/MainUI`), depois o resto (`miyoo/app/.tmp_update`, `miyoo354/app/MainUI`, `RetroArch/retroarch.pak` e `ra_package_version.txt`).
+
+Extração: zlib do sistema, ligado dinamicamente (`-lz`). A toolchain tem os cabeçalhos e o cartão tem a `libz.so.1` em `miyoo/lib` (que o `curl` e a `libpng` já usam; o `insert_conectar.sh` põe essa pasta no `LD_LIBRARY_PATH`). Escolhido em vez do `7z`/`unzip` do aparelho para controlar cada caminho (o p7zip antigo já teve falhas com links), os limites e o progresso. O `7z` só lê a versão dos zips antigos.
+
+### Página na tela inicial (PWA)
+
+A página é instalável: `manifest.webmanifest` (nome, `display: standalone`, `start_url` e `scope` `/`, fundo e `theme_color` zinc-950), ícones 192 e 512 (o 512 também `maskable`) e `apple-touch-icon` 180, gerados do cartucho da marca por `tools/marca/gerar_marca.py` (`icone_app`): fundo zinc-950 cheio, cartucho em escala inteira, sem laranja. `theme-color` escuro e claro conforme o celular, `apple-mobile-web-app-capable`, título "insertOS" e barra de status translúcida (a página desce o topo pela `safe-area`). Manifest e ícones são públicos (o navegador os pede sem o cookie). **Sem service worker**: a página só funciona conectada ao console e nada da API é guardado.
+
+Como adicionar (com o celular na rede do console e a página aberta):
+
+- **iPhone (Safari)**: Compartilhar › **Adicionar à Tela de Início** › Adicionar. Abre em tela cheia, sem a barra do Safari.
+- **Android (Chrome)**: menu ⋮ › **Adicionar à tela inicial** (ou Instalar app). Como a página é `http` (sem certificado na rede do console), o Chrome pode criar só um atalho que abre numa aba.
+
+O ícone abre `http://192.168.100.100/`, o endereço do console: funciona quando o celular está na rede do console (Conectar celular aberto). A sessão vale até a tela fechar, então ao abrir pelo ícone a página pede o PIN que está na tela do console.
+
 ## Prévia e imagem da capa
 
 - O painel do jogo mostra o **cartucho com a capa**, desenhado num `canvas` com as regras do launcher: o mesmo molde (`/api/cartucho`, os PNG de `res/` do launcher), a mesma área do label, recorte pelo centro e, sem capa, o nome em Departure Mono sobre a cor da paleta escolhida pelo CRC32 do nome. Muda na hora ao trocar a capa. Limite: o label do `.p8` em texto (não `.p8.png`) aparece como gerado na prévia.
@@ -191,4 +273,6 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - Verificado no PC (simulador): telas do console nos dois modos, QR codes decodificados (OpenCV), página no Chrome em tela de celular nos dois temas, envio de jogo e de imagem pela página, API com entradas hostis (travessia de caminho, nomes ocultos, campos longos, multipart truncado) sob AddressSanitizer, fluxo ponta a ponta (envio pelo celular → biblioteca relida ao fechar).
 - Página (revisão de UX de 2026-10, W1 a W9) no Chrome headless em 390×844, temas escuro e claro: busca, Fechar, aviso de mudanças, erro que fica e sucesso que some, envio com total e Cancelar (sem `.parcial` no cartão), sessão encerrada por 401 e por servidor parado. Status `enviando` e contadores com curl (envio completo, simultâneo e interrompido) sob AddressSanitizer.
 - 2026-10-08 (relógio, redes, fotos, diagnóstico): servidor sob AddressSanitizer/UBSan (sem erros nem vazamentos) com curl em todas as rotas novas: 401 sem sessão, relógio em modo arquivo (diferença de 1 min ignorada, 1 h ajustada, fusos −180/+330/0, entradas inválidas → 400), redes (adicionar, atualizar, aberta, esquecer, inválidas → 400, conf maior que 64 KB, bloco sem fim, conf ausente e sem `ctrl_interface`), comparação byte a byte com as funções do `insert_wifi.sh`, fotos (listar, baixar, apagar, `..`, `/`, link, subpasta, oculto → 400/404), zip (`unzip -t` e `zipfile` do Python conferem o CRC; final de 4 MB igual ao do arquivo; acima de 20 MB; quatro downloads ao mesmo tempo; download interrompido; pasta ausente). Página no Chrome headless em 390×844, temas escuro e claro, fuso de São Paulo: sem erros de JS, aviso do relógio, grade de fotos, foto aberta, apagar com foco na seguinte, redes, erro de senha que fica, alvos de toque ≥ 44 px. Build ARM sem avisos.
+- 2026-10-08 (sistema: estado, ajustes, BIOS, atualização, PWA): servidor sob AddressSanitizer/UBSan (sem erros nem vazamentos) com curl em todas as rotas novas: 401 sem sessão; ajustes e desempenho com valores inválidos (400), jogo com `..`, inexistente ou com TAB (404), arquivos gravados conferidos com o `desempenho.sh qual`; BIOS de 10 bytes, de 200 KB (413 antes de gravar), de 16 KB com hash errado (recusada, nada fica no cartão), a certa (via `INSERT_BIOS_MD5`; o MD5 do servidor bate com o `md5sum`), remover, arquivo diferente posto à mão; zips maliciosos (lixo, cortado, não-insertOS, senha, `../`, `BIOS/../../`, absoluto, `\`, `Roms/` e `roms/`, `BIOS/gba_bios.bin`, link simbólico, repetido, arquivo e pasta com o mesmo nome, 1,6 GB de zeros declarados, tamanho declarado mentiroso, entradas sobrepostas, CRC errado, versão ilegível, versão anterior): todos recusados com o motivo, nada fora da pasta de teste e a área temporária limpa; espaço fingido (`INSERT_ESPACO_LIVRE`) recusando antes de receber; cancelar no meio da preparação; bateria baixa (409); sobras apagadas e atualização pendente reconhecida ao subir de novo; desfazer. **Zip real do `v0.1.0-alpha.3`** num cartão falso em `v0.1.0-alpha.2`: versão lida do `onion.pak` pelo 7z, extração idêntica ao `unzip` (212 arquivos, 468 MB), instalar deixou `miyoo/app/.tmp_update` (com o `onion.pak` idêntico) e o `MainUI`, e a condição do `check_installer` do `runtime.sh` passou; o `.tmp_update/` da raiz do cartão não mudou. Página no Chrome headless em 390×844, temas escuro e claro: sem erros de JS, manifest sem erros (`Page.getAppManifest`) e sem erros de instalação, capturas de todas as etapas. Launcher: tema e bordas relidos ao fechar o Conectar. Builds PC e ARM sem avisos; clang-format 18 e 21 sem mudanças.
+- **Não verificado no aparelho (sistema)**: o boot instalando a atualização enviada pelo celular (ordem do `runtime.sh` → `MainUI` → `install.sh` com o cartão real), tempo de envio de ~400 MB pela rede do console e de preparação no Cortex-A7 (o 7z lê a versão de um zip antigo em ~2 s no PC; no aparelho deve passar de 20 s), `libz.so.1` carregada de `miyoo/lib`, `axp_test` para "carregando", gpSP usando a BIOS original enviada, Safari do iPhone enviando um zip grande e adicionando à Tela de Início.
 - **Não verificado no aparelho**: `settimeofday` e `/dev/rtc0` no Miyoo, o relógio do launcher mudando com o `.tz`, o Wi-Fi entrando sozinho numa rede salva pela página depois de fechar o Conectar, download do zip e das fotos no Safari do iPhone (`download` e `<dialog>`), subida do hostapd pelo script, volta do Wi-Fi de casa ao fechar (derrubar `wlan0` para o hotspot e reconectar), tempo real de conexão, alcance, consumo de bateria com o Wi-Fi ligado.
