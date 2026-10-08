@@ -39,11 +39,18 @@ fi
 ip=$(hostname -I 2> /dev/null | awk '{print $1}')
 [ -n "$ip" ] || ip=127.0.0.1
 
-# Pedidos do celular no terminal do simulador (metodo, caminho, status)
-INSERT_LOG_ACESSO=/dev/stderr "$INSERT_SERVIDOR" --roms "$INSERT_ROMS" --web "$INSERT_RAIZ/src/insertServidor/res/conectar" \
+# Pedidos do celular no terminal do simulador (metodo, caminho, status).
+# Relogio: sem --relogio e com INSERT_RELOGIO_ARQ, o servidor nunca mexe no
+# relogio do PC; so anota em relogio.txt o que faria. Redes Wi-Fi, fuso,
+# registros e capturas de tela ficam na pasta de dados do simulador.
+mkdir -p "$INSERT_DADOS/logs" "$INSERT_DADOS/Screenshots"
+INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
+    "$INSERT_SERVIDOR" --roms "$INSERT_ROMS" --web "$INSERT_RAIZ/src/insertServidor/res/conectar" \
     --fonte "$INSERT_RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf" \
     --estado "$estado" --recentes "$recentes" --chave "$INSERT_DADOS/steamgriddb.key" \
-    --status "$status_servidor" --porta "$porta" --res "$INSERT_RAIZ/src/insertLauncher/res" &
+    --status "$status_servidor" --porta "$porta" --res "$INSERT_RAIZ/src/insertLauncher/res" \
+    --wifi "$INSERT_DADOS/wpa_supplicant.conf" --fotos "$INSERT_DADOS/Screenshots" --logs "$INSERT_DADOS/logs" \
+    --log "$INSERT_DADOS/logs/insertServidor.log" --fuso "$INSERT_DADOS/tz" &
 servidor=$!
 
 escrever etapa=pronto rede=insertOS-1A2B senha=k7mxq2pazr "url=http://$ip:$porta"

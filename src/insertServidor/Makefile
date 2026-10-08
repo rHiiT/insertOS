@@ -25,11 +25,14 @@ $(BUILD_DIR)/$(TARGET): insertServidor.c ../insertLauncher/biblioteca.c ../inser
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ insertServidor.c ../insertLauncher/biblioteca.c $(OBJ_DIR)/civetweb.o $(LDFLAGS) $(LDLIBS)
 
-# Roda no PC na porta 8080, com estado e saves em /tmp.
+# Roda no PC na porta 8080, com estado e saves em /tmp. O relogio do PC
+# nunca muda: INSERT_RELOGIO_ARQ so anota o que o console faria.
 run: $(BUILD_DIR)/$(TARGET)
-	$(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar --fonte $(FONTE) --estado /tmp/insert_estado.txt \
+	INSERT_RELOGIO_ARQ=/tmp/insert_relogio.txt $(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar \
+		--fonte $(FONTE) --estado /tmp/insert_estado.txt \
 		--recentes /tmp/insert_recentes.json --chave /tmp/insert_sgdb.key \
-		--status /tmp/insert_servidor --porta 8080
+		--status /tmp/insert_servidor --porta 8080 --wifi /tmp/insert_wpa_supplicant.conf \
+		--fotos /tmp/insert_fotos --logs /tmp/insert_logs --fuso /tmp/insert_tz
 
 clean:
 	rm -rf $(BUILD_DIR)/$(TARGET) $(OBJ_DIR)

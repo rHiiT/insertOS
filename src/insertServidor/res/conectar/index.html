@@ -53,7 +53,7 @@ label { display: block; margin: 12px 0 4px; color: var(--texto-2); }
 input[type=file] { display: none; }
 
 nav { display: flex; gap: 8px; margin-bottom: 8px; }
-nav button { flex: 1; }
+nav button { flex: 1; padding: 8px 4px; min-width: 0; }
 nav button[aria-current=true] { background: var(--acao); color: var(--acao-texto); }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
@@ -92,6 +92,26 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 .fechar { margin-top: 24px; } /* longe do Apagar jogo */
 .inteiro { white-space: nowrap; } /* "Wi-Fi" nao quebra no hifen */
 #pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
+
+/* Redes Wi-Fi do console */
+.rede { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 16px; }
+.rede > span { overflow-wrap: anywhere; padding: 10px 0; }
+.rede > button { flex: none; }
+.senha { display: flex; gap: 8px; }
+.senha > input { flex: 1; }
+.senha > button { flex: none; }
+
+/* Fotos: miniaturas em grade, a propria imagem reduzida pelo navegador */
+.grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.foto { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--superficie); text-align: left; }
+.foto img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--destaque); }
+.foto span { display: block; padding: 4px 8px 6px; font-size: 13px; line-height: 1.4; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foto span + span { padding-top: 0; }
+.foto:focus-visible { outline: 2px solid var(--texto); outline-offset: -2px; }
+dialog { width: calc(100% - 16px); max-width: 560px; max-height: calc(100% - 16px); margin: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; background: var(--fundo); color: var(--texto); outline: 2px solid var(--borda); outline-offset: -2px; overflow: auto; }
+dialog::backdrop { background: rgba(9, 9, 11, .85); }
+dialog img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--destaque); }
+dialog h3 { font-size: 16px; font-weight: normal; margin: 12px 0 0; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -113,6 +133,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
     <nav>
       <button class="cortado" data-aba="jogos" aria-current="true">Jogos</button>
       <button class="cortado" data-aba="enviar">Enviar</button>
+      <button class="cortado" data-aba="fotos">Fotos</button>
       <button class="cortado" data-aba="ajustes">Ajustes</button>
     </nav>
     <p id="mudancas" class="cortado" role="status" hidden>As mudanças aparecem no console ao fechar Conectar celular.</p>
@@ -136,7 +157,30 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
       <ul class="lista" id="envios"></ul>
     </section>
 
+    <section data-painel="fotos" hidden>
+      <p class="sec">Capturas de tela do console, da mais nova para a mais antiga. Para tirar uma, segure MENU e aperte R1.</p>
+      <div class="grade" id="fotos"></div>
+      <p class="sec" id="fotos-vazio" hidden>Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela.</p>
+    </section>
+
     <section data-painel="ajustes" hidden>
+      <h2><span class="inteiro">Redes Wi-Fi</span> do console</h2>
+      <p>O console entra nestas redes sozinho quando o <span class="inteiro">Wi-Fi</span> dele está ligado (Ajustes › <span class="inteiro">Wi-Fi</span>, no console).</p>
+      <p class="sec">O Conectar celular sempre usa a rede do console; estas redes são para a internet do console (capas).</p>
+      <ul class="lista" id="redes"></ul>
+      <p class="sec" id="redes-vazio" hidden>Nenhuma rede salva.</p>
+      <form id="form-rede">
+        <label for="rede-nome">Nome da rede</label>
+        <input id="rede-nome" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required class="cortado">
+        <label for="rede-senha">Senha</label>
+        <div class="senha">
+          <input id="rede-senha" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="rede-dica" class="cortado">
+          <button type="button" class="cortado" id="mostrar-senha" aria-pressed="false" aria-controls="rede-senha">Mostrar</button>
+        </div>
+        <p class="sec" id="rede-dica">Deixe em branco se a rede for aberta.</p>
+        <button class="primario cortado" style="width:100%">Adicionar rede</button>
+      </form>
+
       <h2>SteamGridDB</h2>
       <p>Com a chave salva, o console busca capas sozinho quando está no <span class="inteiro">Wi-Fi</span>: ligue em Ajustes › <span class="inteiro">Wi-Fi</span> no console e use Ajustes › Buscar capas (todos os jogos) ou Opções do jogo › Buscar capa. Pela rede do console não há internet.</p>
       <p class="sec" id="sgdb-atual"></p>
@@ -149,9 +193,23 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
           <button type="button" class="cortado" id="sgdb-remover">Remover</button>
         </div>
       </form>
+
+      <h2>Diagnóstico</h2>
+      <p>Se algo não funcionar, baixe os registros do console e mande para quem está ajudando você.</p>
+      <a class="botao cortado" id="diagnostico" href="/api/diagnostico" download style="width:100%">Baixar diagnóstico</a>
     </section>
   </section>
 </main>
+<dialog id="foto" class="cortado" aria-labelledby="foto-titulo">
+  <img alt="">
+  <h3 id="foto-titulo"></h3>
+  <p class="sec" id="foto-data"></p>
+  <div class="linha">
+    <a class="botao primario cortado" id="foto-baixar" download>Baixar</a>
+    <button type="button" class="perigo cortado" id="foto-apagar">Apagar</button>
+  </div>
+  <div class="linha fechar"><button type="button" class="cortado" id="foto-fechar">Fechar</button></div>
+</dialog>
 <div id="aviso" class="cortado" aria-live="polite" hidden><span></span><button type="button" aria-label="Fechar aviso">×</button></div>
 
 <template id="tpl-detalhe">
@@ -250,6 +308,23 @@ function abrirApp() {
   $("#entrar").hidden = true;
   $("#app").hidden = false;
   carregar();
+  acertarRelogio();
+}
+
+// Ao entrar, a hora e o fuso do celular vao para o console, que se acerta
+// sozinho (so com mais de 2 min de diferenca; o fuso, se mudou). Sem pedir
+// nada a pessoa: o aviso so aparece quando o console mudou alguma coisa.
+let relogioEnviado = false;
+async function acertarRelogio() {
+  if (relogioEnviado) return;
+  relogioEnviado = true;
+  let fuso = "";
+  try { fuso = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  try {
+    // minutos a leste do UTC (Brasília: -180); getTimezoneOffset tem o sinal ao contrário
+    const r = await api("/api/relogio", { agora: String(Date.now()), minutos: String(-new Date().getTimezoneOffset()), fuso });
+    if (r.ajustado) aviso("Relógio do console acertado.");
+  } catch (e) { /* silencioso: a pessoa não pediu nada */ }
 }
 
 async function entrar(pin) {
@@ -271,6 +346,7 @@ $$("nav button").forEach(b => b.addEventListener("click", () => {
   $$("[data-painel]").forEach(p => (p.hidden = p.dataset.painel !== b.dataset.aba));
   if (b.dataset.aba === "ajustes") carregarAjustes();
   if (b.dataset.aba === "jogos") carregar();
+  if (b.dataset.aba === "fotos") carregarFotos();
 }));
 
 // ------------------------------------------------------------- jogos
@@ -657,13 +733,130 @@ function enviar(arquivo, li) {
   });
 }
 
+// ------------------------------------------------------------- fotos
+//
+// Capturas de tela do console (MENU + R1). A miniatura e o proprio PNG,
+// reduzido pelo navegador e carregado so quando aparece (loading=lazy); a
+// data vai na URL para uma foto nova com o nome de uma apagada nao repetir
+// a imagem antiga.
+
+const TELAS = { insertLauncher: "Biblioteca", MainUI: "Menu", GameSwitcher: "Troca de jogo", Screenshot: "Captura" };
+const tituloFoto = nome => { const base = nome.replace(/(_\d{3})?\.png$/i, ""); return TELAS[base] || base; };
+const formatoData = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// Na grade, a forma curta ("09/10/25, 14:32") cabe inteira na legenda
+const formatoCurto = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+const dataFoto = (f, curta) => (curta ? formatoCurto : formatoData).format(new Date(f.data * 1000));
+const urlFoto = (f, baixar) => "/api/foto?" + new URLSearchParams(baixar ? { nome: f.nome, baixar: "1" } : { nome: f.nome, v: f.data });
+let fotoAberta = null, fotoOrigem = null;
+
+async function carregarFotos(foco) {
+  let r;
+  try { r = await api("/api/fotos"); } catch (e) { return; }
+  $("#fotos-vazio").hidden = r.fotos.length > 0;
+  $("#fotos").replaceChildren(...r.fotos.map(f => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "foto cortado";
+    b.setAttribute("aria-label", `${tituloFoto(f.nome)}, ${dataFoto(f)}`);
+    const img = document.createElement("img");
+    Object.assign(img, { loading: "lazy", decoding: "async", alt: "", width: 640, height: 480, src: urlFoto(f) });
+    const titulo = document.createElement("span"), data = document.createElement("span");
+    titulo.textContent = tituloFoto(f.nome);
+    data.textContent = dataFoto(f, true);
+    b.append(img, titulo, data);
+    b.onclick = () => abrirFoto(f, b);
+    return b;
+  }));
+  // Depois de apagar: o foco vai para a foto que ficou no lugar
+  if (foco !== undefined) { const fs = $$("#fotos .foto"); (fs[Math.min(foco, fs.length - 1)] || $("nav button[data-aba=fotos]")).focus(); }
+}
+
+function abrirFoto(f, origem) {
+  fotoAberta = f;
+  fotoOrigem = origem;
+  const img = $("#foto img");
+  img.src = urlFoto(f);
+  img.alt = `Captura de tela: ${tituloFoto(f.nome)}`;
+  $("#foto-titulo").textContent = tituloFoto(f.nome);
+  $("#foto-data").textContent = `${dataFoto(f)} · ${tamanho(f.tamanho)}`;
+  $("#foto-baixar").href = urlFoto(f, true);
+  $("#foto-baixar").download = f.nome;
+  $("#foto").showModal();
+  $("#foto-fechar").focus();
+}
+
+$("#foto-fechar").addEventListener("click", () => $("#foto").close());
+$("#foto").addEventListener("close", () => { if (fotoOrigem && fotoOrigem.isConnected) fotoOrigem.focus(); });
+$("#foto-apagar").addEventListener("click", async () => {
+  const f = fotoAberta, posicao = $$("#fotos .foto").indexOf(fotoOrigem);
+  if (!confirm("Apagar esta foto do cartão? Não dá para desfazer.")) return;
+  fotoOrigem = null;
+  $("#foto").close(); // o aviso fica por baixo do quadro aberto
+  try { await api("/api/foto/apagar", { nome: f.nome }); aviso("Foto apagada."); }
+  catch (err) { avisoErro(err.message); }
+  await carregarFotos(Math.max(0, posicao));
+});
+
 // ----------------------------------------------------------- ajustes
 //
-// So a chave do SteamGridDB: o console a usa para buscar capas quando esta
-// no Wi-Fi (na rede propria dele nao ha internet). A chave nunca volta
-// inteira, so o final.
+// Redes Wi-Fi do console: a pagina so grava no wpa_supplicant.conf (o
+// console entra nelas quando o Wi-Fi dele esta ligado). Chave do
+// SteamGridDB: o console a usa para buscar capas quando esta no Wi-Fi (na
+// rede propria dele nao ha internet); ela nunca volta inteira, so o final.
+
+async function carregarRedes() {
+  let r;
+  try { r = await api("/api/redes"); } catch (e) { return; }
+  $("#redes-vazio").hidden = r.redes.length > 0;
+  $("#redes").replaceChildren(...r.redes.map(rede => {
+    const li = document.createElement("li");
+    li.className = "rede cortado";
+    const nome = document.createElement("span");
+    nome.textContent = rede.nome;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cortado";
+    b.textContent = "Esquecer";
+    b.setAttribute("aria-label", `Esquecer ${rede.nome}`);
+    b.onclick = async () => {
+      if (!confirm(`Esquecer a rede ${rede.nome}? O console deixa de entrar nela.`)) return;
+      try { await api("/api/redes/esquecer", { id: rede.id }); aviso("Rede esquecida."); carregarRedes(); }
+      catch (err) { avisoErro(err.message); }
+    };
+    li.append(nome, b);
+    return li;
+  }));
+}
+
+function mostrarSenha(ver) {
+  $("#rede-senha").type = ver ? "text" : "password";
+  $("#mostrar-senha").setAttribute("aria-pressed", ver);
+  $("#mostrar-senha").textContent = ver ? "Ocultar" : "Mostrar";
+}
+$("#mostrar-senha").addEventListener("click", () => mostrarSenha($("#rede-senha").type === "password"));
+
+// Mesmas regras do servidor: nome de 1 a 32 bytes; senha de 8 a 63
+// caracteres ASCII ou vazia (rede aberta)
+$("#form-rede").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("#rede-nome").value, senha = $("#rede-senha").value;
+  if (!nome) return avisoErro("Digite o nome da rede.");
+  if (new TextEncoder().encode(nome).length > 32) return avisoErro("O nome da rede tem até 32 caracteres (letras com acento contam como 2).");
+  if (senha && (senha.length < 8 || senha.length > 63)) return avisoErro("A senha do Wi-Fi tem de 8 a 63 caracteres (ou fica vazia, para rede aberta).");
+  if (/[^\x20-\x7e]/.test(senha)) return avisoErro("A senha do Wi-Fi só aceita letras sem acento, números, espaço e símbolos.");
+  if (!senha && !confirm(`Salvar ${nome} como rede aberta, sem senha?`)) return;
+  try {
+    const r = await api("/api/redes", { nome, senha });
+    $("#rede-nome").value = "";
+    $("#rede-senha").value = "";
+    mostrarSenha(false);
+    aviso(r.atualizada ? "Senha da rede atualizada." : "Rede salva. O console entra nela com o Wi-Fi ligado.");
+    carregarRedes();
+  } catch (err) { avisoErro(err.message); }
+});
 
 async function carregarAjustes() {
+  carregarRedes();
   let a;
   try { a = await api("/api/sgdb"); } catch (e) { return; }
   $("#sgdb-atual").textContent = a.final ? `Chave salva (termina em ${a.final}).` : "Nenhuma chave salva.";
