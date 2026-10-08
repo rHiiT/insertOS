@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](docs/versao.md).
 
-## [Não lançado]
+## [0.1.0-alpha.3] - 2026-10-08
 
 ### Marca
 - Projeto renomeado para insertOS (antes OrangeOS): boot, instalador, ícone e nome do cartão, página do celular e a rede do console (`insertOS-XXXX`, mesma senha; o celular pede a senha uma vez). A marca deixa o laranja e usa só a paleta zinc: cartucho com label escuro. Cartões já instalados mantêm o último jogo, as capas e a rede pela migração.
@@ -11,6 +11,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Ao inserir o cartucho, uma tela mostra os botões do Miyoo → os do console original (GB, GBC, GBA, PICO-8); some em 2 s ou com A, B volta. Ela fica na tela enquanto o jogo carrega, no lugar do aviso "CARREGANDO". Ajustes › Controles ganhou uma página por sistema.
 - Sem turbo (X/Y), troca de paleta (L2/R2 no GB) e acelerar (R2 no GBA), herdados do Onion: só os botões do console original. Cartões já instalados mudam pela migração.
 - Segurar o MENU sozinho (~0,6 s) mostra todos os atalhos, na biblioteca e no jogo (o jogo pausa); soltar fecha. Com outro botão junto, vale o combo de sempre.
+
+### Menu rápido
+- MENU + A abre um painel à direita, na biblioteca e no jogo (o jogo pausa): desempenho (Economia, Equilibrado, Máximo; geral ou só para o jogo), brilho, volume, bateria, bordas do jogo e Wi-Fi. Os ajustes do RetroArch, antes em MENU + A na biblioteca, viraram o último item do painel.
+
+### Celular
+- O relógio do console se acerta sozinho pela hora e o fuso do celular ao conectar; o relógio da biblioteca segue o fuso.
+- Redes Wi-Fi do console: listar, adicionar (com a senha digitada no celular) e esquecer. O console conecta com o Wi-Fi ligado.
+- Aba Fotos: as capturas do MENU + R1, para ver, baixar e apagar.
+- Baixar diagnóstico: zip com o diagnóstico do aparelho e os registros, para enviar num relato.
+
+### Sistema
+- Diagnóstico do aparelho a cada boot (`logs/diagnostico.txt`): kernel, processador, memória, bateria e firmware, sem mudar nada.
 
 ## [0.1.0-alpha.2] - 2026-10-08
 

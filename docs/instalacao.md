@@ -1,13 +1,13 @@
 # Instalar o insertOS no Miyoo Mini Plus
 
-> Versão de teste: **0.1.0-alpha.2**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem a alpha.1? Veja "Atualizar".
+> Versão de teste: **0.1.0-alpha.3**. Ainda em teste no aparelho: espere problemas e anote tudo (ver "O que testar"). Já tem a alpha.1 ou a alpha.2? Veja "Atualizar" (o nome muda para insertOS e a rede do console para `insertOS-XXXX`, com a mesma senha).
 
 ## Você vai precisar
 
 - Miyoo Mini Plus com bateria carregada.
 - Um cartão microSD de **8 GB ou mais** (de marca; cartões genéricos que vêm com o console costumam falhar). O zip ocupa ~430 MB; o resto fica para os jogos.
 - Um computador com leitor de cartão.
-- O arquivo **`insertOS-v0.1.0-alpha.2.zip`**, na página do release no GitHub (Assets).
+- O arquivo **`insertOS-v0.1.0-alpha.3.zip`**, na página do release no GitHub (Assets).
 
 ## 1. Guarde o que já está no cartão
 
@@ -23,7 +23,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 
 ## 3. Copie o insertOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.2`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.3`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
@@ -86,6 +86,12 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 10. Com o Wi-Fi ligado, abra e feche Conectar celular: o Wi-Fi volta sozinho?
 11. Capas: Ajustes › Buscar capas e Opções do jogo › Buscar capa (chave salva pela página). Quanto tempo leva cada capa?
 12. Bateria: quanto tempo dura jogando? E parada na biblioteca?
+13. Ao inserir o cartucho: a tela com os controles aparece e fica até o jogo abrir (sem o aviso CARREGANDO)? X/Y e L2/R2 não fazem mais nada no jogo?
+14. Segurar o MENU (biblioteca e jogo): a tela de atalhos aparece e some ao soltar? Um toque curto no jogo ainda salva e volta?
+15. MENU + A (biblioteca e jogo): o menu rápido abre? No jogo, nenhum botão apertado com o painel aberto chega ao jogo? Troque o perfil de desempenho e o brilho; feche com B. Lista completa em [docs/ux/menu-rapido.md](ux/menu-rapido.md).
+16. Página do celular: o relógio do console ficou certo? Adicione uma rede Wi-Fi pela página e veja se o console conecta com o Wi-Fi ligado. Aba Fotos mostra os screenshots do MENU + R1?
+
+**Mande o diagnóstico junto com o relato**: na página do celular, aba Ajustes › **Baixar diagnóstico**. O zip traz `diagnostico.txt` (kernel, processador, memória, bateria) e os registros do sistema.
 
 Se algo der errado, os registros ficam em `.tmp_update/logs/` no cartão: copie a pasta junto com o relato.
 
