@@ -14,6 +14,7 @@
 #include "utils/flags.h"
 
 #include "../tweaks/tools_defs.h"
+#include "./atalhos_jogo.h"
 #include "./input_fd.h"
 #include "utils/retroarch_cmd.h"
 
@@ -345,6 +346,7 @@ bool _hapticDoublePress(void)
 bool menuButtonAction(uint32_t val, bool comboKey)
 {
     if (comboKey) {
+        atalhos_jogo_fechar(); // ja fechada pelo outro botao (keymon.c); garantia
         keyinput_enable();
         quietMainUI();
         return val != RELEASED;
@@ -367,6 +369,14 @@ bool menuButtonAction(uint32_t val, bool comboKey)
         menu_pressed_state = system_state;
     }
     else if (val == REPEAT) {
+        // MENU sozinho segurado no jogo: tela de atalhos ate soltar (a entrada
+        // segue presa: nada chega ao jogo). Vale quando o segurar nao tem outra
+        // funcao no keymap.json (ingame_long_press = 0, o padrao).
+        if (atalhos_jogo_aberto())
+            return comboKey;
+        if (menu_pressed_state == MODE_GAME && settings.ingame_long_press == 0 &&
+            getMilliseconds() - menu_last_pressed >= ATALHOS_SEGURAR_MS && atalhos_jogo_abrir())
+            return comboKey;
         if (getMilliseconds() - menu_last_pressed >= menu_long_press_timeout) {
             print_debug("LONG-PRESS");
             keyinput_enable();
@@ -375,6 +385,11 @@ bool menuButtonAction(uint32_t val, bool comboKey)
         }
     }
     else if (val == RELEASED) {
+        if (atalhos_jogo_aberto()) { // soltar fecha a tela; nao e um toque
+            atalhos_jogo_fechar();
+            keyinput_enable();
+            return false;
+        }
         if (menu_ignore_next) {
             menu_ignore_next = false;
             keyinput_enable();

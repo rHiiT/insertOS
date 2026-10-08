@@ -168,6 +168,7 @@ void resume(void)
 //
 void quit(int exitcode)
 {
+    atalhos_jogo_fechar(); // o jogo nao pode ficar parado
     display_close();
     if (input_fd > 0)
         close(input_fd);
@@ -470,6 +471,11 @@ int main(void)
                     sync();
                 }
             }
+
+            // Outro botao com a tela de atalhos aberta: ela fecha (o jogo volta)
+            // e o botao segue como combo do MENU (brilho, screenshot do jogo...).
+            if (val == PRESSED && ev.code != HW_BTN_MENU && atalhos_jogo_aberto())
+                atalhos_jogo_fechar();
 
             switch (ev.code) {
             case HW_BTN_POWER:
