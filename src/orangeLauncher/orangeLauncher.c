@@ -255,6 +255,16 @@ static void salvar_estado(const char *arquivo, int sistema)
 
 // ------------------------------------------------------------------ moldes
 
+// ARGB 8888 em software: mesmo layout da tela (mascaras padrao do SDL), entao
+// a copia com alfa usa o caminho rapido do SDL.
+static SDL_PixelFormat *formato_argb(void)
+{
+    static SDL_Surface *modelo;
+    if (!modelo)
+        modelo = SDL_CreateRGBSurface(SDL_SWSURFACE, 1, 1, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000);
+    return modelo->format;
+}
+
 static SDL_Surface *carregar_png(const char *res, const char *nome)
 {
     char caminho[MAX_CAMINHO];
@@ -264,14 +274,23 @@ static SDL_Surface *carregar_png(const char *res, const char *nome)
         fprintf(stderr, "erro: nao abriu %s\n", caminho);
         exit(1);
     }
-    SDL_Surface *s = SDL_DisplayFormatAlpha(bruta);
+    // Superficie de software com alfa. SDL_DisplayFormatAlpha herdava o
+    // SDL_HWSURFACE da janela: no Miyoo a copia entre superficies de hardware
+    // vai para o acelerador (MI_GFX), que ignora o alfa por pixel, e os icones
+    // viravam quadrados. No PC (sdl12-compat) a flag nao muda nada.
+    SDL_Surface *s = SDL_ConvertSurface(bruta, formato_argb(), SDL_SWSURFACE | SDL_SRCALPHA);
     SDL_FreeSurface(bruta);
+    SDL_SetAlpha(s, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
     return s;
 }
 
 static SDL_Surface *copiar(SDL_Surface *s)
 {
-    return SDL_ConvertSurface(s, s->format, s->flags);
+    // Sempre em software (ver carregar_png); mantem o alfa por pixel.
+    SDL_Surface *c = SDL_ConvertSurface(s, s->format, SDL_SWSURFACE | (s->flags & SDL_SRCALPHA));
+    if (c && (s->flags & SDL_SRCALPHA))
+        SDL_SetAlpha(c, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
+    return c;
 }
 
 // Mistura o RGB com `rgb` no `peso` dado (1 = cor solida), mantendo o alfa.
