@@ -94,7 +94,7 @@ static void ler_fotos(void)
             continue;
         char caminho[MAX_CAMINHO * 2];
         snprintf(caminho, sizeof(caminho), "%s/%s", pasta, e->d_name);
-        snprintf(fotos[n_fotos], ARM_NOME, "%s", e->d_name);
+        snprintf(fotos[n_fotos], ARM_NOME, "%.*s", ARM_NOME - 1, e->d_name);
         fotos_tam[n_fotos++] = tam_arquivo(caminho);
     }
     closedir(d);
