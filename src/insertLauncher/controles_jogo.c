@@ -120,13 +120,13 @@ void controles_jogo_desenhar(void)
     desenhar_mapa_controles(sistema);
     desenhar_acoes("A", "Jogar", COR_ACAO, "B", "Voltar");
 
-    // Contagem: a barra encolhe ate o jogo abrir. Parada, ela some.
+    // Contagem: a barra enche, como um loading, ate o jogo abrir. Parada, ela some.
     if (contando) {
         Uint32 passou = SDL_GetTicks() - inicio;
-        double resta = passou >= CONTROLES_JOGO_TEMPO ? 0 : 1 - (double)passou / CONTROLES_JOGO_TEMPO;
+        double feito = passou >= CONTROLES_JOGO_TEMPO ? 1 : (double)passou / CONTROLES_JOGO_TEMPO;
         int x = 320 - CONTROLES_JOGO_BARRA / 2, y = BASE_CY - ESPACO_1 / 2;
         SDL_Rect trilho = {x, y, CONTROLES_JOGO_BARRA, ESPACO_1};
-        SDL_Rect cheio = {x, y, (Uint16)(CONTROLES_JOGO_BARRA * resta), ESPACO_1};
+        SDL_Rect cheio = {x, y, (Uint16)(CONTROLES_JOGO_BARRA * feito), ESPACO_1};
         SDL_FillRect(screen, &trilho, mapear(screen, COR_BORDA));
         SDL_FillRect(screen, &cheio, mapear(screen, COR_TEXTO_SECUNDARIO));
     }

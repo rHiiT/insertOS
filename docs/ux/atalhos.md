@@ -70,7 +70,7 @@ De onde vem cada linha:
 
 ### Ao inserir o cartucho
 
-Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o nome do console no topo. Ela some sozinha em 2 s (`CONTROLES_JOGO_TEMPO`; uma barra entre as ações encolhe até o jogo abrir).
+Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o nome do console no topo. Ela some sozinha em 2 s (`CONTROLES_JOGO_TEMPO`; uma barra entre as ações enche, como um loading, até o jogo abrir).
 
 | Atalho | Ação |
 |---|---|
