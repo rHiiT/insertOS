@@ -134,7 +134,12 @@ ligar_hotspot() {
     roda ifconfig wlan1 up
     sleep 1
     roda ifconfig wlan1 $hotspot_ip netmask 255.255.255.0
-    dnsmasq --conf-file=$config/dnsmasq.conf -u root >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
+    # DNS local: sem upstream o dnsmasq respondia REFUSED a tudo e o iPhone
+    # insistia em consultar. Agora so "insertos.lan" resolve (para o IP do
+    # console) e o resto ganha NXDOMAIN na hora. Na linha de comando, e nao no
+    # dnsmasq.conf, para valer tambem em cartoes com o conf antigo.
+    dnsmasq --conf-file=$config/dnsmasq.conf -u root --local=/#/ --address=/insertos.lan/$hotspot_ip \
+        >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
     hostapd -i wlan1 /tmp/insert_hostapd.conf > $sysdir/logs/insert_hostapd.log 2>&1 &
     sleep 1
     if ! pgrep hostapd > /dev/null; then
