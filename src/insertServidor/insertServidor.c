@@ -1271,6 +1271,13 @@ static int api_relogio(struct mg_connection *conn)
     reg_pedido_int("diferenca_s", dif / 1000);
     reg_pedido_int("hora", hora);
     reg_pedido_int("fuso", fuso);
+    // hora=0 e fuso=0 so querem dizer "nada a acertar"; estes campos mostram
+    // por que: o fuso do celular chegou (celular_min) e o do console
+    // (console_min) ja era o mesmo, ou o fuso manual do Tweaks esta ligado.
+    reg_pedido_int("celular_min", minutos);
+    reg_pedido_int("console_min", fuso_de_posix(tz) / 60);
+    reg_pedido_int("fuso_manual", cfg.fuso && existe(manual));
+    reg_pedido_texto("iana", iana);
     pthread_mutex_unlock(&trava);
     return json_ajustado(conn, hora || fuso);
 }

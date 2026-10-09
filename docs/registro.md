@@ -88,7 +88,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `sessao_aberta` | `celulares` | `ok` ou `pin_errado` (o PIN nunca é gravado) |
 | `jogos_enviados`, `imagem_enviada`, `save_enviado` | `arquivos`, `recebidos`, `bytes`, `falhas`, `motivo` (da primeira recusa), `jogo` (imagem e save) | `ok`, `parcial`, `recusado` ou `vazio` |
 | `jogo_apagado`, `imagem_removida`, `save_restaurado`, `capa_escolhida` | | |
-| `relogio` | `diferenca_s`, `hora`, `fuso` (o que foi acertado) | |
+| `relogio` | `diferenca_s`, `hora`, `fuso` (o que foi acertado; 0 e 0 = nada a acertar), `celular_min` e `console_min` (fuso em minutos a leste de UTC; iguais quando nao ha o que acertar), `fuso_manual` (1: o fuso manual do Tweaks impede o acerto), `iana` (fuso do celular) | |
 | `rede_salva`, `rede_esquecida` | (o nome da rede vem na `nota`; a senha nunca) | |
 | `chave_sgdb_salva`, `foto_apagada`, `diagnostico_baixado`, `save_baixado` | | |
 | `pedido` | `rota`: outro POST de `/api/` (rotas novas aparecem sem mexer no registro) | |
