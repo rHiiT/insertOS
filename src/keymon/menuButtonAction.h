@@ -93,6 +93,24 @@ bool terminate_retroarch(void)
         uint32_t count = 20; // 4s
         while (--count && exists(fname))
             usleep(200000); // 0.2s
+
+        // insertOS: RetroArch travado (jogo que nao inicia, core pendurado) nao
+        // atende o QUIT. Sem isto o desligar esperava 30 s e era forcado, e o
+        // MENU nao voltava a biblioteca. SIGTERM deixa o RA salvar o que der;
+        // se nem isso, SIGKILL. A flag evita o aviso de "fechou de forma
+        // inesperada" do runtime.sh (ele a apaga ao abrir o proximo jogo).
+        if (exists(fname)) {
+            registro_evento("keymon", "retroarch_travado", "estado=jogo");
+            temp_flag_set(".forceKillRetroarch", true);
+            kill(pid, SIGTERM);
+            for (count = 10; count && exists(fname); count--)
+                usleep(200000); // 2s
+            if (exists(fname)) {
+                kill(pid, SIGKILL);
+                for (count = 10; count && exists(fname); count--)
+                    usleep(100000); // 1s
+            }
+        }
         return true;
     }
     return false;

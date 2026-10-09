@@ -446,6 +446,7 @@ launch_game() {
 
     # Prevent quick switch loop
     rm -f /tmp/quick_switch 2> /dev/null
+    rm -f /tmp/.forceKillRetroarch 2> /dev/null # do jogo anterior (keymon matou um RetroArch travado)
     rm -f /tmp/force_auto_load_state 2> /dev/null
 
     log "----- COMMAND:"
