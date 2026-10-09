@@ -29,7 +29,7 @@ Lista: **Capa**, **Buscar capa**, **Nota** (só se o jogo tem nota), **Ocultar j
 
 ### Apagar
 
-A linha da confirmação virou **Saves e nota também**: com "Sim", saem também o histórico de versões, a nota e o manual.
+A confirmação pergunta **Apagar o quê?**, com ← / → entre três escolhas (a linha de baixo explica cada uma): **Só o jogo** (padrão: a ROM sai e os saves ficam no cartão), **Só o save** (saves, estados e histórico de versões saem; o jogo continua na biblioteca) e **Jogo e save** (tudo, mais a nota e o manual). A tela é a mesma para as três e sempre diz que não dá para desfazer.
 
 ## Versões do save
 

@@ -1488,13 +1488,26 @@ static capa_t proxima_capa(const jogo_t *j, capa_t atual, int dir)
     return atual;
 }
 
-// Apaga o jogo do cartao (ROM, imagem da Imgs, recentes e, se pedido, saves)
-// e refaz as pilhas. O foco fica na mesma posicao: o proximo jogo assume.
-static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const char *arq_capas)
+// O que a confirmacao de apagar leva do cartao: so o jogo (os saves ficam
+// para quando ele voltar), so os saves (o jogo continua) ou os dois.
+typedef enum { APAGA_JOGO,
+               APAGA_SAVE,
+               APAGA_TUDO,
+               NUM_APAGA } apagar_modo_t;
+
+// Apaga do cartao o que `modo` pede. Jogo apagado (ROM, imagem da Imgs,
+// recentes e, com APAGA_TUDO, saves, nota e manual): refaz as pilhas e o foco
+// fica na mesma posicao, o proximo jogo assume. Devolve false quando o jogo
+// continua na biblioteca (so os saves).
+static bool apagar_jogo(int idx, apagar_modo_t modo, const char *arq_recentes, const char *arq_capas)
 {
-    registro_evento(REG_LAUNCHER, "jogo_apagado", "sistema=%s nome=%s saves=%d", SISTEMAS[jogos[idx].sistema].chave,
-                    jogos[idx].nome, com_saves);
-    apagar_arquivos_do_jogo(jogos[idx].caminho, com_saves, arq_recentes);
+    registro_evento(REG_LAUNCHER, modo == APAGA_SAVE ? "save_apagado" : "jogo_apagado", "sistema=%s nome=%s saves=%d",
+                    SISTEMAS[jogos[idx].sistema].chave, jogos[idx].nome, modo != APAGA_JOGO);
+    if (modo == APAGA_SAVE) {
+        apagar_saves(jogos[idx].caminho);
+        return false;
+    }
+    apagar_arquivos_do_jogo(jogos[idx].caminho, modo == APAGA_TUDO, arq_recentes);
 
     memmove(&jogos[idx], &jogos[idx + 1], (num_jogos - idx - 1) * sizeof(jogo_t));
     num_jogos--;
@@ -1506,6 +1519,7 @@ static void apagar_jogo(int idx, bool com_saves, const char *arq_recentes, const
             foco_pilha[s] = tam_pilha[s] > 0 ? tam_pilha[s] - 1 : 0;
     esvaziar_cache();
     salvar_capas(arq_capas, jogos, num_jogos);
+    return true;
 }
 
 // Tira o jogo do carrossel sem apagar nada (Roms/.insertos/ocultos). O foco
@@ -1615,24 +1629,27 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
 
 // Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
 // cima das Opcoes ela cortava o cartucho e a lista, e numa acao destrutiva
-// nao pode haver duvida sobre o que se confirma. "Saves e nota" leva junto
-// o historico de versoes, a nota e o manual.
-static void desenhar_confirmar(const jogo_t *j, bool com_saves)
+// nao pode haver duvida sobre o que se confirma. A linha de baixo diz, para
+// cada escolha, o que fica e o que sai.
+static void desenhar_confirmar(const jogo_t *j, apagar_modo_t modo)
 {
+    static const char *ROTULO[NUM_APAGA] = {"Só o jogo", "Só o save", "Jogo e save"};
+    static const char *EXPLICA[NUM_APAGA] = {"Os saves ficam no cartão.", "O jogo continua na biblioteca.",
+                                             "Leva também a nota e o manual."};
     desenhar_fundo();
     desenhar_topo("Apagar", NULL);
-    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 130, h = 236;
     pilula(x, y, w, h, 0);
-    texto(fonte_body, "Apagar este jogo?", COR_TEXTO, 320, y + 36, true);
+    texto(fonte_body, "Apagar o quê?", COR_TEXTO, 320, y + 36, true);
     char nome[1][MAX_NOME];
     quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
     texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
     int ly = y + 104;
     faixa_foco(x + PILULA_PADDING, ly, w - 2 * PILULA_PADDING, AJUSTES_LINHA);
-    texto(fonte_body, "Saves e nota também", COR_TEXTO, x + 2 * PILULA_PADDING, ly + AJUSTES_LINHA / 2, false);
-    const char *valor = com_saves ? "< Sim >" : "< Não >";
-    texto(fonte_body, valor, COR_TEXTO, x + w - 2 * PILULA_PADDING - largura_texto(fonte_body, valor),
-          ly + AJUSTES_LINHA / 2, false);
+    char valor[32];
+    snprintf(valor, sizeof(valor), "< %s >", ROTULO[modo]);
+    texto(fonte_body, valor, COR_TEXTO, 320, ly + AJUSTES_LINHA / 2, true);
+    texto(fonte_body, EXPLICA[modo], COR_TEXTO_SECUNDARIO, 320, ly + AJUSTES_LINHA + 24, true);
     texto(fonte_body, "Não dá para desfazer.", COR_PERIGO, 320, y + h - 22, true);
     desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Cancelar");
 }
@@ -2463,7 +2480,8 @@ int main(int argc, char **argv)
     bool confirmando_fechar = false;
     // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
     // muda a previa e e gravada. Apagar e ocultar passam por uma confirmacao.
-    bool em_opcoes = false, confirmando = false, com_saves = false, confirmando_ocultar = false;
+    bool em_opcoes = false, confirmando = false, confirmando_ocultar = false;
+    apagar_modo_t apagar_modo = APAGA_JOGO;
     opcao_t opcao_sel = OP_CAPA;
     SDL_Surface *previa = NULL;
 
@@ -2632,13 +2650,12 @@ int main(int argc, char **argv)
                     bool fechar = false;
                     if (confirmando) {
                         if (k == BTN_LEFT || k == BTN_RIGHT)
-                            com_saves = !com_saves;
+                            apagar_modo = (apagar_modo + (k == BTN_RIGHT ? 1 : NUM_APAGA - 1)) % NUM_APAGA;
                         else if (k == BTN_B)
                             confirmando = false;
                         else if (k == BTN_A) {
-                            apagar_jogo(idx, com_saves, arq_recentes, arq_capas);
+                            fechar = apagar_jogo(idx, apagar_modo, arq_recentes, arq_capas);
                             confirmando = false;
-                            fechar = true;
                         }
                     }
                     else if (confirmando_ocultar) {
@@ -2674,7 +2691,7 @@ int main(int argc, char **argv)
                         confirmando_ocultar = true;
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
-                        com_saves = false;
+                        apagar_modo = APAGA_JOGO;
                     }
                     if (fechar) {
                         em_opcoes = false;
@@ -2828,7 +2845,7 @@ int main(int argc, char **argv)
         }
         else if (em_opcoes && confirmando) {
             reg_tela("apagar");
-            desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], com_saves);
+            desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], apagar_modo);
         }
         else if (em_opcoes && confirmando_ocultar) {
             desenhar_confirmar_ocultar(&jogos[pilha[sistema][foco_pilha[sistema]]]);
