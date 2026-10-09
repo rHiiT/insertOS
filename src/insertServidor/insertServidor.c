@@ -5,8 +5,7 @@
 // fechar a tela. Serve uma pagina para o navegador do celular: enviar e
 // apagar jogos, trocar capa, baixar e repor saves, guardar a chave do
 // SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
-// rede do console nao ha internet), guardar redes Wi-Fi para a internet do
-// console, ver e apagar as capturas de tela, baixar os registros num zip e
+// rede do console nao ha internet), ver e apagar as capturas de tela, baixar os registros num zip e
 // acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota e
 // manual, versoes do save e backup de todos os saves: rotas_biblioteca.c.
 //
@@ -21,7 +20,7 @@
 //
 // Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
-//        [--res <res do launcher>] [--wifi <wpa_supplicant.conf>] [--fotos <pasta>]
+//        [--res <res do launcher>] [--fotos <pasta>]
 //        [--logs <pasta>] [--log <arq>] [--fuso <arq .tz>] [--relogio] [--raiz <cartao>]
 //
 // --raiz liga as rotas do sistema (rotas_sistema.c): BIOS do GBA e atualizar
@@ -58,13 +57,11 @@
 #include "servidor.h"
 
 #define MAX_SESSOES 8
-#define TAM_TOKEN 32             // hex de 16 bytes aleatorios
-#define TENTATIVAS_PIN 5         // erros antes de trocar o PIN
-#define MAX_ENVIO_ARQS 64        // arquivos por envio
-#define MAX_ENVIOS 8             // envios ao mesmo tempo (o CivetWeb roda 4 threads)
-#define MAX_REDES 32             // redes Wi-Fi listadas na pagina
-#define MAX_CONF_WIFI (64 << 10) // wpa_supplicant.conf maior que isso: algo errado
-#define MAX_FOTOS 1000           // o keymon numera ate _999 por nome
+#define TAM_TOKEN 32      // hex de 16 bytes aleatorios
+#define TENTATIVAS_PIN 5  // erros antes de trocar o PIN
+#define MAX_ENVIO_ARQS 64 // arquivos por envio
+#define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 4 threads)
+#define MAX_FOTOS 1000    // o keymon numera ate _999 por nome
 #define MAX_ZIP_ARQS 256
 #define MAX_ZIP_TOTAL (20 << 20)    // diagnostico: 20 MB no maximo
 #define MAX_ZIP_ARQ (4 << 20)       // por arquivo; maior que isso, so o final
@@ -1278,288 +1275,6 @@ static int api_relogio(struct mg_connection *conn)
     return json_ajustado(conn, hora || fuso);
 }
 
-// --------------------------------------------------------------- redes wi-fi
-//
-// Redes que o console usa para ter internet (Ajustes > Wi-Fi no console).
-// Mesmo arquivo e formato do insert_wifi.sh, que le e grava junto: blocos
-// network={...} com o SSID em hex (qualquer byte, sem escapar nada),
-// psk="<senha>" ou key_mgmt=NONE (rede aberta), e ctrl_interface no topo
-// (sem ele o wpa_cli nao fala com o wpa_supplicant). SSID entre aspas (conf
-// antigo) tambem vale, com os escapes do hexdesc() do script. A pagina so
-// grava; quem conecta e o console, quando o Wi-Fi estiver ligado.
-
-// Igual ao res/wpa_supplicant.reset, que o script copia quando o conf nao existe
-#define CONF_WIFI_PADRAO "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n\n"
-
-static bool espaco(char c) { return c == ' ' || c == '\t'; }
-
-// A linha `ini`..`fim` (sem o '\n') comeca com `prefixo`, depois de espacos?
-// Devolve o que vem depois ou NULL.
-static const char *depois_de(const char *ini, const char *fim, const char *prefixo)
-{
-    while (ini < fim && espaco(*ini))
-        ini++;
-    size_t k = strlen(prefixo);
-    return (size_t)(fim - ini) >= k && strncmp(ini, prefixo, k) == 0 ? ini + k : NULL;
-}
-
-static bool linha_vazia(const char *ini, const char *fim)
-{
-    while (ini < fim && (espaco(*ini) || *ini == '\r'))
-        ini++;
-    return ini == fim;
-}
-
-static void hex_de(const unsigned char *p, size_t n, char *saida, size_t m)
-{
-    size_t k = 0;
-    for (size_t i = 0; i < n && k + 2 < m; i++)
-        k += snprintf(saida + k, m - k, "%02x", p[i]);
-    saida[k] = '\0';
-}
-
-// SSID em hex do valor de "ssid=" (`v`..`fim`), como o salvas_hex() do script
-static void hex_do_ssid(const char *v, const char *fim, char *hex, size_t n)
-{
-    while (fim > v && (espaco(fim[-1]) || fim[-1] == '\r'))
-        fim--;
-    if (v == fim || *v != '"') {
-        size_t k = 0;
-        for (; v < fim && k + 1 < n; v++)
-            hex[k++] = (*v >= 'A' && *v <= 'Z') ? *v + 32 : *v;
-        hex[k] = '\0';
-        return;
-    }
-    v++;
-    if (fim > v && fim[-1] == '"')
-        fim--;
-    unsigned char bytes[128];
-    size_t k = 0;
-    for (; v < fim && k < sizeof(bytes); v++) {
-        unsigned char c = *v;
-        if (c == '\\' && v + 1 < fim) {
-            c = *++v;
-            if (c == 'x') {
-                unsigned x = 0;
-                sscanf(v + 1, "%2x", &x);
-                bytes[k++] = x;
-                v += fim - v > 2 ? 2 : fim - v - 1;
-                continue;
-            }
-            static const char ESCAPES[] = "n\nr\rt\te\033"; // letra, byte
-            const char *e = strchr(ESCAPES, c);
-            if (c && e && (e - ESCAPES) % 2 == 0)
-                c = e[1];
-        }
-        bytes[k++] = c;
-    }
-    hex_de(bytes, k, hex, n);
-}
-
-// Proxima linha de `*p`: `ini`..`fim` sem o '\n'. false no fim do texto.
-static bool proxima_linha(const char **p, const char **ini, const char **fim)
-{
-    if (!**p)
-        return false;
-    *ini = *p;
-    *fim = strchr(*p, '\n');
-    if (!*fim)
-        *fim = *p + strlen(*p);
-    *p = **fim ? *fim + 1 : *fim;
-    return true;
-}
-
-// Texto do conf sem os blocos network={...} do SSID `alvo` (hex), como o
-// remover_do_conf() do script, inclusive nas linhas em branco. Devolve
-// quantos blocos sairam.
-static int conf_sem_rede(const char *texto, const char *alvo, buf_t *saida)
-{
-    const char *bloco = NULL, *ini, *fim;
-    bool tira = false, vazia = false;
-    int tirados = 0;
-    bput(saida, "%s", "");
-    while (proxima_linha(&texto, &ini, &fim)) {
-        if (depois_de(ini, fim, "network={")) {
-            bloco = ini;
-            tira = false;
-            continue;
-        }
-        if (bloco) {
-            const char *v = depois_de(ini, fim, "ssid=");
-            if (v) {
-                char hex[160];
-                hex_do_ssid(v, fim, hex, sizeof(hex));
-                tira = tira || strcmp(hex, alvo) == 0;
-            }
-            if (depois_de(ini, fim, "}")) {
-                if (!tira) {
-                    bput(saida, "%.*s\n", (int)(fim - bloco), bloco);
-                    vazia = false;
-                }
-                else
-                    tirados++;
-                bloco = NULL;
-            }
-            continue;
-        }
-        bool branca = linha_vazia(ini, fim);
-        if (!(branca && vazia)) {
-            bput(saida, "%.*s\n", (int)(fim - ini), ini);
-            vazia = branca;
-        }
-    }
-    return tirados;
-}
-
-static int api_redes_get(struct mg_connection *conn)
-{
-    if (!cfg.wifi)
-        return erro(conn, 404, "Wi-Fi indisponível.");
-    pthread_mutex_lock(&trava);
-    char *texto = ler_arquivo_todo(cfg.wifi, MAX_CONF_WIFI);
-    pthread_mutex_unlock(&trava);
-    if (!texto)
-        return erro(conn, 500, "O arquivo de redes do console está grande demais.");
-    char vistas[MAX_REDES][80];
-    int n = 0;
-    buf_t b = {0};
-    bput(&b, "{\"redes\":[");
-    const char *p = texto, *ini, *fim;
-    while (n < MAX_REDES && proxima_linha(&p, &ini, &fim)) {
-        const char *v = depois_de(ini, fim, "ssid=");
-        if (!v)
-            continue;
-        char hex[160];
-        hex_do_ssid(v, fim, hex, sizeof(hex));
-        size_t k = strlen(hex);
-        bool repetida = false;
-        for (int i = 0; i < n && !repetida; i++)
-            repetida = strcmp(vistas[i], hex) == 0;
-        if (repetida || k == 0 || k > 64 || k % 2 || strspn(hex, "0123456789abcdef") != k)
-            continue;
-        snprintf(vistas[n++], sizeof(vistas[0]), "%.64s", hex); // k <= 64
-        char nome[40] = "";
-        for (size_t i = 0; i < k / 2; i++) {
-            unsigned x = 0;
-            sscanf(hex + i * 2, "%2x", &x);
-            nome[i] = x ? (char)x : '?';
-        }
-        bput(&b, "%s{\"id\":\"%s\",\"nome\":", n > 1 ? "," : "", hex);
-        bstr(&b, nome);
-        bput(&b, "}");
-    }
-    bput(&b, "]}");
-    free(texto);
-    return json(conn, &b);
-}
-
-// Nome: 1 a 32 bytes, sem caracteres de controle. Senha: 8 a 63 caracteres
-// ASCII visiveis ou espaco (a frase do WPA), ou vazia (rede aberta).
-static const char *validar_rede(const char *nome, const char *senha)
-{
-    size_t n = strlen(nome), s = strlen(senha);
-    if (n < 1 || n > 32)
-        return "O nome da rede tem de 1 a 32 caracteres.";
-    for (const char *c = nome; *c; c++)
-        if ((unsigned char)*c < 0x20 || *c == 0x7f)
-            return "O nome da rede tem um caractere inválido.";
-    if (s && (s < 8 || s > 63))
-        return "A senha do Wi-Fi tem de 8 a 63 caracteres (ou fica vazia, para rede aberta).";
-    for (const char *c = senha; *c; c++)
-        if ((unsigned char)*c < 0x20 || (unsigned char)*c > 0x7e)
-            return "A senha do Wi-Fi só aceita letras sem acento, números, espaço e símbolos.";
-    return NULL;
-}
-
-// Grava o conf sem os blocos de `alvo` e, com `adicionar`, a rede no fim,
-// como o gravar_rede() do script. Devolve os blocos tirados ou -1 se falhou.
-static int gravar_conf_wifi(const char *texto, const char *alvo, const char *senha, bool adicionar)
-{
-    if (!*texto)
-        texto = CONF_WIFI_PADRAO;
-    buf_t b = {0};
-    // Sem ctrl_interface o wpa_cli nao fala: como o garantir_conf() do script
-    bool tem_ctrl = strncmp(texto, "ctrl_interface=", 15) == 0 || strstr(texto, "\nctrl_interface=");
-    bput(&b, "%s", tem_ctrl ? "" : "ctrl_interface=/var/run/wpa_supplicant\n");
-    buf_t resto = {0};
-    int tirados = conf_sem_rede(texto, alvo, &resto);
-    bput(&b, "%s", resto.p);
-    free(resto.p);
-    if (adicionar) {
-        bput(&b, "\nnetwork={\n\tssid=%s\n", alvo);
-        if (*senha)
-            bput(&b, "\tpsk=\"%s\"\n", senha);
-        else
-            bput(&b, "\tkey_mgmt=NONE\n");
-        bput(&b, "}\n");
-    }
-    bool ok = gravar_arquivo(cfg.wifi, b.p, b.n, 0600);
-    free(b.p);
-    return ok ? tirados : -1;
-}
-
-static int api_redes(struct mg_connection *conn)
-{
-    char corpo[512], nome[64], senha[96];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "nome", nome, sizeof(nome)) || !*nome)
-        return erro(conn, 400, "Digite o nome da rede.");
-    if (!campo_opcional(corpo, "senha", senha, sizeof(senha)))
-        return erro(conn, 400, "A senha do Wi-Fi tem de 8 a 63 caracteres (ou fica vazia, para rede aberta).");
-    const char *msg = validar_rede(nome, senha);
-    if (msg)
-        return erro(conn, 400, msg);
-    if (!cfg.wifi)
-        return erro(conn, 404, "Wi-Fi indisponível.");
-    char alvo[80];
-    hex_de((const unsigned char *)nome, strlen(nome), alvo, sizeof(alvo));
-
-    pthread_mutex_lock(&trava);
-    char *texto = ler_arquivo_todo(cfg.wifi, MAX_CONF_WIFI);
-    int tirados = texto ? gravar_conf_wifi(texto, alvo, senha, true) : -1;
-    free(texto);
-    if (tirados >= 0) {
-        anotar("Wi-Fi: rede \"%s\" %s pelo celular", nome, tirados ? "atualizada" : "salva");
-        registrar_evento(false, "Rede salva: %s", nome);
-    }
-    pthread_mutex_unlock(&trava);
-    if (tirados < 0)
-        return erro(conn, 500, "Não deu para salvar a rede.");
-    const char *r = tirados ? "{\"atualizada\":true}" : "{\"atualizada\":false}";
-    responder(conn, 200, "application/json", r, strlen(r), NULL);
-    return 200;
-}
-
-static int api_redes_esquecer(struct mg_connection *conn)
-{
-    char corpo[256], alvo[80];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "id", alvo, sizeof(alvo)) || !*alvo ||
-        strspn(alvo, "0123456789abcdef") != strlen(alvo))
-        return erro(conn, 400, "Pedido inválido.");
-    if (!cfg.wifi)
-        return erro(conn, 404, "Wi-Fi indisponível.");
-    pthread_mutex_lock(&trava);
-    char *texto = ler_arquivo_todo(cfg.wifi, MAX_CONF_WIFI);
-    int tirados = 0;
-    if (texto) {
-        buf_t teste = {0};
-        tirados = conf_sem_rede(texto, alvo, &teste);
-        free(teste.p);
-        if (tirados > 0)
-            tirados = gravar_conf_wifi(texto, alvo, "", false);
-    }
-    free(texto);
-    if (tirados > 0) {
-        anotar("Wi-Fi: rede %s (hex) esquecida pelo celular", alvo);
-        registrar_evento(false, "Rede esquecida");
-    }
-    pthread_mutex_unlock(&trava);
-    if (tirados < 0)
-        return erro(conn, 500, "Não deu para esquecer a rede.");
-    if (tirados == 0)
-        return erro(conn, 404, "Rede não encontrada.");
-    return ok(conn);
-}
-
 // -------------------------------------------------------------------- fotos
 //
 // Capturas de tela do keymon (MENU + R1): PNG em --fotos, "<jogo>_000.png".
@@ -1996,12 +1711,6 @@ static int rotear(struct mg_connection *conn, void *dados)
         return api_sgdb(conn);
     if (post && strcmp(uri, "/api/relogio") == 0)
         return api_relogio(conn);
-    if (get && strcmp(uri, "/api/redes") == 0)
-        return api_redes_get(conn);
-    if (post && strcmp(uri, "/api/redes") == 0)
-        return api_redes(conn);
-    if (post && strcmp(uri, "/api/redes/esquecer") == 0)
-        return api_redes_esquecer(conn);
     if (get && strcmp(uri, "/api/fotos") == 0)
         return api_fotos(conn);
     if (get && strcmp(uri, "/api/foto") == 0)
@@ -2084,8 +1793,6 @@ int main(int argc, char **argv)
             cfg.porta = v;
         else if (strcmp(k, "--res") == 0)
             cfg.res = v;
-        else if (strcmp(k, "--wifi") == 0)
-            cfg.wifi = v;
         else if (strcmp(k, "--fotos") == 0)
             cfg.fotos = v;
         else if (strcmp(k, "--logs") == 0)
@@ -2097,7 +1804,7 @@ int main(int argc, char **argv)
     }
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
-                        "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>] [--wifi <conf>] "
+                        "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>] "
                         "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>]\n",
                 argv[0]);
         return 2;

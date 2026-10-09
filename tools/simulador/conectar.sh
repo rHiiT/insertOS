@@ -50,7 +50,7 @@ INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
     --fonte "$INSERT_RAIZ/static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf" \
     --estado "$estado" --recentes "$recentes" --chave "$INSERT_DADOS/steamgriddb.key" \
     --status "$status_servidor" --porta "$porta" --res "$INSERT_RAIZ/src/insertLauncher/res" \
-    --wifi "$INSERT_DADOS/wpa_supplicant.conf" --fotos "$INSERT_DADOS/Screenshots" --logs "$INSERT_DADOS/logs" \
+    --fotos "$INSERT_DADOS/Screenshots" --logs "$INSERT_DADOS/logs" \
     --log "$INSERT_DADOS/logs/insertServidor.log" --fuso "$INSERT_DADOS/tz" \
     --raiz "$INSERT_DADOS/cartao" &
 servidor=$!

@@ -114,14 +114,6 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 .inteiro { white-space: nowrap; } /* "Wi-Fi" nao quebra no hifen */
 #pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
 
-/* Redes Wi-Fi do console */
-.rede { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 16px; }
-.rede > span { overflow-wrap: anywhere; padding: 10px 0; }
-.rede > button { flex: none; }
-.senha { display: flex; gap: 8px; }
-.senha > input { flex: 1; }
-.senha > button { flex: none; }
-
 /* Fotos: miniaturas em grade, a propria imagem reduzida pelo navegador */
 .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .foto { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--superficie); text-align: left; }
@@ -265,23 +257,6 @@ body { padding-top: env(safe-area-inset-top); }
         <button type="button" class="cortado" id="bios-remover" hidden>Remover</button>
       </div>
       <!-- /sistema -->
-
-      <h2><span class="inteiro">Redes Wi-Fi</span> do console</h2>
-      <p>O console entra nestas redes sozinho quando o <span class="inteiro">Wi-Fi</span> dele está ligado (Ajustes › <span class="inteiro">Wi-Fi</span>, no console).</p>
-      <p class="sec">O Conectar celular sempre usa a rede do console; estas redes são para a internet do console (capas).</p>
-      <ul class="lista" id="redes"></ul>
-      <p class="sec" id="redes-vazio" hidden>Nenhuma rede salva.</p>
-      <form id="form-rede">
-        <label for="rede-nome">Nome da rede</label>
-        <input id="rede-nome" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required class="cortado">
-        <label for="rede-senha">Senha</label>
-        <div class="senha">
-          <input id="rede-senha" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="rede-dica" class="cortado">
-          <button type="button" class="cortado" id="mostrar-senha" aria-pressed="false" aria-controls="rede-senha">Mostrar</button>
-        </div>
-        <p class="sec" id="rede-dica">Deixe em branco se a rede for aberta.</p>
-        <button class="primario cortado" style="width:100%">Adicionar rede</button>
-      </form>
 
       <h2>SteamGridDB</h2>
       <p>Com a chave salva, o console busca capas sozinho quando está no <span class="inteiro">Wi-Fi</span>: ligue em Ajustes › <span class="inteiro">Wi-Fi</span> no console e use Ajustes › Buscar capas (todos os jogos) ou Opções do jogo › Buscar capa. Pela rede do console não há internet.</p>
@@ -1008,65 +983,12 @@ $("#foto-apagar").addEventListener("click", async () => {
 
 // ----------------------------------------------------------- ajustes
 //
-// Redes Wi-Fi do console: a pagina so grava no wpa_supplicant.conf (o
-// console entra nelas quando o Wi-Fi dele esta ligado). Chave do
-// SteamGridDB: o console a usa para buscar capas quando esta no Wi-Fi (na
+// As redes Wi-Fi do console se escolhem no proprio console (Ajustes > Wi-Fi).
+// Chave do SteamGridDB: o console a usa para buscar capas quando esta no Wi-Fi (na
 // rede propria dele nao ha internet); ela nunca volta inteira, so o final.
-
-async function carregarRedes() {
-  let r;
-  try { r = await api("/api/redes"); } catch (e) { return; }
-  $("#redes-vazio").hidden = r.redes.length > 0;
-  $("#redes").replaceChildren(...r.redes.map(rede => {
-    const li = document.createElement("li");
-    li.className = "rede cortado";
-    const nome = document.createElement("span");
-    nome.textContent = rede.nome;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "cortado";
-    b.textContent = "Esquecer";
-    b.setAttribute("aria-label", `Esquecer ${rede.nome}`);
-    b.onclick = async () => {
-      if (!confirm(`Esquecer a rede ${rede.nome}? O console deixa de entrar nela.`)) return;
-      try { await api("/api/redes/esquecer", { id: rede.id }); aviso("Rede esquecida."); carregarRedes(); }
-      catch (err) { avisoErro(err.message); }
-    };
-    li.append(nome, b);
-    return li;
-  }));
-}
-
-function mostrarSenha(ver) {
-  $("#rede-senha").type = ver ? "text" : "password";
-  $("#mostrar-senha").setAttribute("aria-pressed", ver);
-  $("#mostrar-senha").textContent = ver ? "Ocultar" : "Mostrar";
-}
-$("#mostrar-senha").addEventListener("click", () => mostrarSenha($("#rede-senha").type === "password"));
-
-// Mesmas regras do servidor: nome de 1 a 32 bytes; senha de 8 a 63
-// caracteres ASCII ou vazia (rede aberta)
-$("#form-rede").addEventListener("submit", async e => {
-  e.preventDefault();
-  const nome = $("#rede-nome").value, senha = $("#rede-senha").value;
-  if (!nome) return avisoErro("Digite o nome da rede.");
-  if (new TextEncoder().encode(nome).length > 32) return avisoErro("O nome da rede tem até 32 caracteres (letras com acento contam como 2).");
-  if (senha && (senha.length < 8 || senha.length > 63)) return avisoErro("A senha do Wi-Fi tem de 8 a 63 caracteres (ou fica vazia, para rede aberta).");
-  if (/[^\x20-\x7e]/.test(senha)) return avisoErro("A senha do Wi-Fi só aceita letras sem acento, números, espaço e símbolos.");
-  if (!senha && !confirm(`Salvar ${nome} como rede aberta, sem senha?`)) return;
-  try {
-    const r = await api("/api/redes", { nome, senha });
-    $("#rede-nome").value = "";
-    $("#rede-senha").value = "";
-    mostrarSenha(false);
-    aviso(r.atualizada ? "Senha da rede atualizada." : "Rede salva. O console entra nela com o Wi-Fi ligado.");
-    carregarRedes();
-  } catch (err) { avisoErro(err.message); }
-});
 
 async function carregarAjustes() {
   carregarSistema(); // sistema
-  carregarRedes();
   let a;
   try { a = await api("/api/sgdb"); } catch (e) { return; }
   $("#sgdb-atual").textContent = a.final ? `Chave salva (termina em ${a.final}).` : "Nenhuma chave salva.";

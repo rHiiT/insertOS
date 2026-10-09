@@ -39,7 +39,7 @@ run: $(BUILD_DIR)/$(TARGET)
 	INSERT_RELOGIO_ARQ=/tmp/insert_relogio.txt $(BUILD_DIR)/$(TARGET) --roms $(ROMS) --web res/conectar \
 		--fonte $(FONTE) --estado /tmp/insert_estado.txt \
 		--recentes /tmp/insert_recentes.json --chave /tmp/insert_sgdb.key \
-		--status /tmp/insert_servidor --porta 8080 --wifi /tmp/insert_wpa_supplicant.conf \
+		--status /tmp/insert_servidor --porta 8080 \
 		--fotos /tmp/insert_fotos --logs /tmp/insert_logs --fuso /tmp/insert_tz \
 		--raiz /tmp/insert_cartao
 
