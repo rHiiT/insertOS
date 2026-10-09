@@ -43,7 +43,8 @@ ler() {
 # Perfil escolhido para a chave ("*" = geral), ou nada
 escolha() {
     [ -f "$ESCOLHAS" ] || return 0
-    CHAVE="$1" awk -F '\t' '$1 == ENVIRON["CHAVE"] { p = $2 } END { print p }' "$ESCOLHAS"
+    # Tab de verdade em -F: o awk do firmware nao entende '\t' (nao achava o perfil)
+    CHAVE="$1" awk -F "$(printf '\t')" '$1 == ENVIRON["CHAVE"] { p = $2 } END { print p }' "$ESCOLHAS"
 }
 
 qual() {

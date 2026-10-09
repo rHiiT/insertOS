@@ -54,6 +54,10 @@ else
     registro_ms() { echo 0; }
 fi
 
+# Tab de verdade: o awk do busybox do firmware nao entende '\t' em -F (nao
+# separava os campos: scan_results virava 0 redes e a rede salva nao era achada)
+TAB=$(printf '\t')
+
 ligado=0
 etapa=desligado
 ssid=""
@@ -200,8 +204,18 @@ ler_estado() {
 
 # Id da rede (no wpa_supplicant em execucao) com o SSID em hex $1
 id_da_rede() {
-    $wpa_cli list_networks 2> /dev/null | LC_ALL=C awk -F '\t' -v alvo="$1" "$AWK_HEX"'
+    $wpa_cli list_networks 2> /dev/null | LC_ALL=C awk -F "$TAB" -v alvo="$1" "$AWK_HEX"'
         NR > 1 && hexdesc($2) == alvo { print $1; exit }'
+}
+
+# A rede de nome $1 (texto) aparece no ultimo scan com senha (WPA/RSN/SAE)?
+rede_com_senha() {
+    [ -f /tmp/insert_wifi_bruto ] || return 1
+    while IFS=$TAB read -r _ _ _ flags nome; do
+        [ "$nome" = "$1" ] || continue
+        case "$flags" in *WPA* | *RSN* | *SAE*) return 0 ;; esac
+    done < /tmp/insert_wifi_bruto
+    return 1
 }
 
 # Tira do conf os blocos network={...} com o SSID em hex $1
@@ -252,7 +266,7 @@ escanear() {
     cp -f /tmp/insert_wifi_bruto $sysdir/logs/insert_wifi_scan.txt 2> /dev/null
     log "scan_results: $(wc -l < /tmp/insert_wifi_bruto) linhas"
     salvas=$(salvas_hex | tr '\n' ' ')
-    LC_ALL=C awk -F '\t' -v salvas=" $salvas" "$AWK_HEX"'
+    LC_ALL=C awk -F "$TAB" -v salvas=" $salvas" "$AWK_HEX"'
         # bssid / frequencia / sinal / flags / ssid. Sem nome (oculta) e WEP ficam de fora.
         NR > 1 && $5 != "" && $4 !~ /WEP/ {
             h = hexdesc($5); s = $3 + 0
@@ -336,6 +350,16 @@ conectar() {
     fi
     salva=$(id_da_rede "$alvo")
     nova=0
+    # Rede com senha que nao esta salva e veio sem senha: criar com key_mgmt NONE
+    # nunca associa (dava "sem resposta"). Pede a senha em vez de tentar.
+    if [ $# -lt 2 ] && [ -z "$salva" ] && rede_com_senha "$1"; then
+        log "Wi-Fi: $1: nao esta salva e precisa de senha"
+        resultado=senha_errada
+        falha=senha_errada
+        ler_estado
+        escrever
+        return
+    fi
     if [ $# -ge 2 ] || [ -z "$salva" ]; then
         nova=1
         id=$($wpa_cli add_network | tail -n 1)
