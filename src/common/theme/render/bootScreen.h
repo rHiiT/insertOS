@@ -23,9 +23,10 @@ static void _bootScreen_cortado(SDL_Surface *screen, int x, int y, int w, int h,
 // pilula de contorno no canto superior direito, icone Lucide e numero em
 // Departure Mono. Na tomada (500), so o icone de carregando. Devolve false
 // sem o icone, e quem chama cai na bateria do tema.
-static bool _bootScreen_bateria(SDL_Surface *screen, TTF_Font *font, int nivel)
+static bool _bootScreen_bateria(SDL_Surface *screen, TTF_Font *font, int nivel, bool claro)
 {
-    const Uint32 BORDA = 0x27272A, SUPERFICIE = 0x0F0F11; // zinc-800, zinc-925
+    // Cores do tema do launcher (tokens.h): escuro zinc-800/925, claro zinc-200/branco
+    const Uint32 BORDA = claro ? 0xE4E4E7 : 0x27272A, SUPERFICIE = claro ? 0xFFFFFF : 0x0F0F11;
     bool carregando = nivel > 100;
     bool alerta = !carregando && nivel < 10; // BATERIA_ALERTA do launcher
     const char *nome = "battery-low";
@@ -37,8 +38,10 @@ static bool _bootScreen_bateria(SDL_Surface *screen, TTF_Font *font, int nivel)
         nome = "battery-full";
     else if (nivel >= 30)
         nome = "battery-medium";
-    Uint32 cor_icone = alerta ? 0xF87171 : 0xA1A1AA; // vermelho-400 ou zinc-400
-    Uint32 cor_texto = alerta ? 0xF87171 : 0xFAFAFA; // ou zinc-50
+    Uint32 cor_icone = claro ? 0x71717A : 0xA1A1AA; // zinc-500 ou zinc-400
+    Uint32 cor_texto = claro ? 0x09090B : 0xFAFAFA; // zinc-950 ou zinc-50
+    if (alerta)
+        cor_icone = cor_texto = claro ? 0xDC2626 : 0xF87171; // vermelho-600 ou 400
 
     char caminho[STR_MAX];
     snprintf(caminho, sizeof(caminho), "%s/%s-24.png", BOOTSCREEN_ICONES, nome);
@@ -81,9 +84,11 @@ static bool _bootScreen_bateria(SDL_Surface *screen, TTF_Font *font, int nivel)
     return true;
 }
 
-void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const char *version_str, const char *message_str, int battery_percentage)
+// fundo_proprio: imagem do tema claro do insertOS (NULL = a do tema, por
+// background). claro escolhe as cores da bateria, da versao e da mensagem.
+void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, SDL_Surface *fundo_proprio, bool claro, const char *version_str, const char *message_str, int battery_percentage)
 {
-    SDL_Surface *bg = resource_getSurface(background);
+    SDL_Surface *bg = fundo_proprio ? fundo_proprio : resource_getSurface(background);
     if (bg) {
         SDL_BlitSurface(bg, NULL, screen, NULL);
     }
@@ -92,7 +97,7 @@ void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const c
     // Mono 22 px, ZINC_400), nao nas do tema. Sem a fonte, cai na do tema.
     TTF_Font *font = exists(BOOTSCREEN_FONT) ? theme_loadFont(theme()->path, BOOTSCREEN_FONT, 22)
                                              : theme_loadFont(theme()->path, theme()->hint.font, 18 * g_scale);
-    SDL_Color color = {0xA1, 0xA1, 0xAA};
+    SDL_Color color = claro ? (SDL_Color){0x71, 0x71, 0x7A} : (SDL_Color){0xA1, 0xA1, 0xAA}; // zinc-500 ou 400
 
     if (strlen(version_str) > 0) {
         SDL_Surface *version = TTF_RenderUTF8_Blended(font, version_str, color);
@@ -112,7 +117,7 @@ void theme_renderBootScreen(SDL_Surface *screen, ThemeImages background, const c
         }
     }
 
-    if (battery_percentage >= 0 && !_bootScreen_bateria(screen, font, battery_percentage)) {
+    if (battery_percentage >= 0 && !_bootScreen_bateria(screen, font, battery_percentage, claro)) {
         theme_renderHeaderBattery(screen, battery_percentage);
     }
 }

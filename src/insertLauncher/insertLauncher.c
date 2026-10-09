@@ -2602,6 +2602,7 @@ int main(int argc, char **argv)
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
                         registro_evento(REG_LAUNCHER, "tema_trocado", "tema=%s", tema == &TEMA_CLARO ? "claro" : "escuro");
+                        salvar_estado(arq_estado, sistema); // o bootScreen (desligar, abrir, salvar) le o tema daqui
                     }
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_WIFI) {
                         wifi_abrir();
