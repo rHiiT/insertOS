@@ -59,8 +59,7 @@
 
 static struct {
     const char *raiz, *estado, *roms, *web;
-    char area[MAX_CAMINHO];            // <raiz>/.insertOS-atualizacao
-    char desempenho[MAX_CAMINHO + 16]; // <estado>.desempenho
+    char area[MAX_CAMINHO]; // <raiz>/.insertOS-atualizacao
 } sis;
 
 // ---------------------------------------------------------------- utilidades
@@ -312,19 +311,6 @@ static void espaco(long long *livre, long long *total)
 // - estado do launcher (--estado): linhas "tema\t<escuro|claro>" e
 //   "bordas\t<desfoque|pretas>" entre as outras (carregar_estado). O launcher
 //   grava o que tem na memoria ao abrir o Conectar e rele ao fechar.
-// - <estado>.desempenho: "<chave>\t<perfil>", "*" e o geral, o caminho da ROM
-//   e o perfil proprio de um jogo (menu_rapido.c, desempenho.sh).
-
-static const char *PERFIS[] = {"economia", "equilibrado", "maximo"};
-#define NUM_PERFIS 3
-
-static int perfil_por_nome(const char *s)
-{
-    for (int p = 0; p < NUM_PERFIS; p++)
-        if (strcmp(s, PERFIS[p]) == 0)
-            return p;
-    return -1;
-}
 
 static void ler_aparencia(char *tema, size_t nt, char *bordas, size_t nb)
 {
@@ -376,168 +362,30 @@ static bool gravar_aparencia(const char *chave, const char *valor)
     return true;
 }
 
-// Perfil gravado para `chave` ou -1 (a ultima linha valida vale, como o awk do script)
-static int ler_perfil(const char *chave)
-{
-    FILE *f = fopen(sis.desempenho, "r");
-    char linha[MAX_CAMINHO + 32];
-    size_t n = strlen(chave);
-    int achado = -1;
-    while (f && fgets(linha, sizeof(linha), f)) {
-        linha[strcspn(linha, "\r\n")] = '\0';
-        if (strncmp(linha, chave, n) == 0 && linha[n] == '\t' && perfil_por_nome(linha + n + 1) >= 0)
-            achado = perfil_por_nome(linha + n + 1);
-    }
-    if (f)
-        fclose(f);
-    return achado;
-}
-
-// Como o gravar_escolha() do menu rapido: perfil < 0 apaga a linha.
-static bool gravar_perfil(const char *chave, int perfil)
-{
-    char tmp[sizeof(sis.desempenho) + 16], linha[MAX_CAMINHO + 32];
-    size_t n = strlen(chave);
-    snprintf(tmp, sizeof(tmp), "%s.celular", sis.desempenho);
-    FILE *ent = fopen(sis.desempenho, "r"), *sai = fopen(tmp, "w");
-    if (!sai) {
-        if (ent)
-            fclose(ent);
-        return false;
-    }
-    while (ent && fgets(linha, sizeof(linha), ent)) {
-        linha[strcspn(linha, "\r\n")] = '\0';
-        if (!linha[0] || (strncmp(linha, chave, n) == 0 && linha[n] == '\t'))
-            continue;
-        fprintf(sai, "%s\n", linha);
-    }
-    if (ent)
-        fclose(ent);
-    if (perfil >= 0)
-        fprintf(sai, "%s\t%s\n", chave, PERFIS[perfil]);
-    if (fclose(sai) != 0 || rename(tmp, sis.desempenho) != 0) {
-        remove(tmp);
-        return false;
-    }
-    return true;
-}
-
-// O perfil geral vale na hora (o console esta na biblioteca), como no menu
-// rapido. INSERT_DESEMPENHO troca o script; sem ele (PC), nada acontece.
-static void aplicar_perfil_geral(void)
-{
-    const char *script = getenv("INSERT_DESEMPENHO");
-    if (!script)
-        script = "/mnt/SDCARD/.tmp_update/script/desempenho.sh";
-    if (access(script, R_OK) != 0)
-        return;
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl("/bin/sh", "sh", script, "aplicar", (char *)NULL);
-        _exit(127);
-    }
-    if (pid > 0)
-        waitpid(pid, NULL, 0);
-}
-
-// Id da pagina ("GBA/Jogo.gba") de um jogo que existe, como o jogo_por_id do
-// servidor: sem "..", sem partes ocultas, sem caracteres de controle (o
-// arquivo de desempenho e uma linha por jogo, separada por TAB).
-static bool caminho_do_jogo(const char *id, char *caminho, size_t n)
-{
-    if (!*id || id[0] == '/' || id[0] == '.' || strstr(id, "/.") || strstr(id, ".."))
-        return false;
-    for (const char *c = id; *c; c++)
-        if ((unsigned char)*c < 0x20)
-            return false;
-    if (sistema_por_extensao(id) < 0)
-        return false;
-    snprintf(caminho, n, "%s/%s", sis.roms, id);
-    struct stat st;
-    return stat(caminho, &st) == 0 && S_ISREG(st.st_mode);
-}
-
 static void ajustes_json(texto_t *b)
 {
     char tema[16], bordas[16];
     ler_aparencia(tema, sizeof(tema), bordas, sizeof(bordas));
-    int geral = ler_perfil("*");
-    tput(b, "\"ajustes\":{\"tema\":\"%s\",\"bordas\":\"%s\",\"desempenho\":\"%s\",\"jogos\":{", tema, bordas,
-         PERFIS[geral < 0 ? 1 : geral]);
-    // Perfis por jogo: a ultima linha de cada jogo vale
-    FILE *f = fopen(sis.desempenho, "r");
-    char linha[MAX_CAMINHO + 32], prefixo[MAX_CAMINHO + 2];
-    snprintf(prefixo, sizeof(prefixo), "%s/", sis.roms);
-    size_t np = strlen(prefixo);
-    bool primeiro = true;
-    while (f && fgets(linha, sizeof(linha), f)) {
-        linha[strcspn(linha, "\r\n")] = '\0';
-        char *tab = strchr(linha, '\t');
-        if (!tab || strncmp(linha, prefixo, np) != 0)
-            continue;
-        *tab = '\0';
-        int p = ler_perfil(linha); // a ultima do jogo (repetidas saem iguais)
-        if (p < 0)
-            continue;
-        tput(b, "%s", primeiro ? "" : ",");
-        tstr(b, linha + np);
-        tput(b, ":\"%s\"", PERFIS[p]);
-        primeiro = false;
-    }
-    if (f)
-        fclose(f);
-    tput(b, "}}");
+    tput(b, "\"ajustes\":{\"tema\":\"%s\",\"bordas\":\"%s\"}", tema, bordas);
 }
 
 static int api_ajustes(struct mg_connection *conn)
 {
-    char corpo[256], tema[16], bordas[16], perfil[16];
+    char corpo[256], tema[16], bordas[16];
     if (!ler_corpo(conn, corpo, sizeof(corpo)))
         return erro(conn, 400, "Pedido inválido.");
     bool t = campo(corpo, "tema", tema, sizeof(tema)), b = campo(corpo, "bordas", bordas, sizeof(bordas));
-    bool p = campo(corpo, "desempenho", perfil, sizeof(perfil));
-    if (!t && !b && !p)
+    if (!t && !b)
         return erro(conn, 400, "Pedido inválido.");
     if ((t && strcmp(tema, "escuro") != 0 && strcmp(tema, "claro") != 0) ||
-        (b && strcmp(bordas, "desfoque") != 0 && strcmp(bordas, "pretas") != 0) || (p && perfil_por_nome(perfil) < 0))
+        (b && strcmp(bordas, "desfoque") != 0 && strcmp(bordas, "pretas") != 0))
         return erro(conn, 400, "Ajuste inválido.");
     pthread_mutex_lock(&trava);
-    bool feito = (!t || gravar_aparencia("tema", tema)) && (!b || gravar_aparencia("bordas", bordas)) &&
-                 (!p || gravar_perfil("*", perfil_por_nome(perfil)));
+    bool feito = (!t || gravar_aparencia("tema", tema)) && (!b || gravar_aparencia("bordas", bordas));
     if (feito && t)
         registrar_evento(false, "Tema: %s", tema);
     if (feito && b)
         registrar_evento(false, "Bordas do jogo: %s", bordas);
-    if (feito && p)
-        registrar_evento(false, "Desempenho: %s", perfil);
-    pthread_mutex_unlock(&trava);
-    if (!feito)
-        return erro(conn, 500, "Não deu para gravar o ajuste no cartão.");
-    if (p)
-        aplicar_perfil_geral();
-    texto_t r = {0};
-    tput(&r, "{");
-    ajustes_json(&r);
-    tput(&r, "}");
-    return json(conn, &r);
-}
-
-// jogo=<id>&perfil=<economia|equilibrado|maximo> ou perfil vazio (volta ao geral)
-static int api_desempenho_jogo(struct mg_connection *conn)
-{
-    char corpo[MAX_CAMINHO * 3 + 64], id[MAX_CAMINHO], perfil[16], caminho[MAX_CAMINHO * 2];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "jogo", id, sizeof(id)) ||
-        !campo(corpo, "perfil", perfil, sizeof(perfil)))
-        return erro(conn, 400, "Pedido inválido.");
-    int p = *perfil ? perfil_por_nome(perfil) : -1;
-    if (*perfil && p < 0)
-        return erro(conn, 400, "Perfil inválido.");
-    if (!caminho_do_jogo(id, caminho, sizeof(caminho)))
-        return erro(conn, 404, "Jogo não encontrado.");
-    pthread_mutex_lock(&trava);
-    bool feito = gravar_perfil(caminho, p);
-    if (feito)
-        registrar_evento(false, "Desempenho do jogo: %s", p < 0 ? "o geral" : perfil);
     pthread_mutex_unlock(&trava);
     if (!feito)
         return erro(conn, 500, "Não deu para gravar o ajuste no cartão.");
@@ -1655,7 +1503,6 @@ void rotas_sistema_iniciar(int argc, char **argv)
         else if (strcmp(k, "--web") == 0)
             sis.web = v;
     }
-    snprintf(sis.desempenho, sizeof(sis.desempenho), "%s.desempenho", sis.estado ? sis.estado : "");
     if (!sis.raiz)
         return;
     // Sobras de uma sessao anterior (energia cortada, Conectar fechado no
@@ -1692,8 +1539,6 @@ int rotas_sistema(struct mg_connection *conn, bool autenticado)
         return api_sistema(conn);
     if (post && strcmp(uri, "/api/sistema/ajustes") == 0)
         return api_ajustes(conn);
-    if (post && strcmp(uri, "/api/sistema/desempenho") == 0)
-        return api_desempenho_jogo(conn);
     if (!sis.raiz)
         return erro(conn, 404, "Indisponível neste console.");
     if (post && strcmp(uri, "/api/sistema/bios") == 0)
