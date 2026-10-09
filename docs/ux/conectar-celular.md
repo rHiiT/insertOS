@@ -230,8 +230,7 @@ Adicionado em 2026-10-08 (alpha.4). Fica no topo da aba Ajustes e no painel do j
  "bios":{"estado":"original|embutida|diferente","opcao":"auto|builtin|official|"},
  "atualizacao":{"etapa":"nada|recebendo|preparando|confirmar|pronta|erro","feito":<bytes>,"total":<bytes>,
                 "atual":"v…","nova":"v…","erro":"…"},
- "ajustes":{"tema":"escuro|claro","imagem":"pixel|cheia","desempenho":"economia|equilibrado|maximo",
-            "jogos":{"GBA/Jogo.gba":"maximo"}}}
+ "ajustes":{"tema":"escuro|claro","imagem":"pixel|cheia"}}
 ```
 
 `bios` e `atualizacao` só aparecem com `--raiz` (o cartão; `/mnt/SDCARD` no aparelho). Sem ela, as rotas da BIOS e da atualização respondem 404 "Indisponível neste console.": no PC tudo escreve só dentro da pasta passada em `--raiz`.
@@ -250,12 +249,10 @@ O celular grava **nos mesmos arquivos e no mesmo formato** que o console usa:
 |---|---|---|
 | Tema (Escuro, Claro) | estado do launcher (`.tmp_update/config/insertLauncher.state`) | linha `tema<TAB>escuro\|claro`; as outras linhas ficam como estão |
 | Imagem do jogo (Pixel perfect, Tela cheia) | o mesmo estado | linha `imagem<TAB>pixel\|cheia` (como o `gravar_imagem` do menu rápido) |
-| Desempenho geral (Economia, Equilibrado, Máximo) | `insertLauncher.state.desempenho` | linha `*<TAB><perfil>` (como o `gravar_escolha` do menu rápido; o `desempenho.sh qual` lê igual) |
-| Desempenho do jogo (painel do jogo) | o mesmo arquivo | linha `<caminho da ROM><TAB><perfil>`; "Igual ao geral" apaga a linha (o "Perfil por jogo: Não") |
 
-- Rotas: `POST /api/sistema/ajustes` com `tema`, `imagem` e/ou `desempenho`; `POST /api/sistema/desempenho` com `jogo` (id da página, "GBA/Jogo.gba") e `perfil` (vazio = geral). Valor fora da lista: 400; jogo que não existe, com `..`, oculto ou com caractere de controle: 404. Ambas devolvem `{"ajustes":{…}}`.
-- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e imagem mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças. No painel do jogo, **Desempenho** fica logo abaixo da capa: "Igual ao geral (Equilibrado)", Economia, Equilibrado, Máximo.
-- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `imagem` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. O desempenho geral vale na hora (o servidor roda `desempenho.sh aplicar`, como o menu rápido); o de um jogo vale ao abrir o jogo (o `runtime.sh` já aplica).
+- Rotas: `POST /api/sistema/ajustes` com `tema` e/ou `imagem`. Valor fora da lista: 400. Devolve `{"ajustes":{…}}`. (Os perfis de desempenho saíram na alpha.7: o processador fica na economia fixa.)
+- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e imagem mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças.
+- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `imagem` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. 
 
 ### BIOS do GBA
 

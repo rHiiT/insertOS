@@ -100,7 +100,7 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 12. Bateria: quanto tempo dura jogando? E parada na biblioteca?
 13. Ao inserir o cartucho: a tela com os controles aparece e fica até o jogo abrir (sem o aviso CARREGANDO)? X/Y e L2/R2 não fazem mais nada no jogo?
 14. Segurar o MENU (biblioteca e jogo): a tela de atalhos aparece e some ao soltar? Um toque curto no jogo ainda salva e volta?
-15. MENU + A (biblioteca e jogo): o menu rápido abre? No jogo, nenhum botão apertado com o painel aberto chega ao jogo? Troque o perfil de desempenho e o brilho; feche com B. Lista completa em [docs/ux/menu-rapido.md](ux/menu-rapido.md).
+15. MENU + A (biblioteca e jogo): o menu rápido abre? No jogo, nenhum botão apertado com o painel aberto chega ao jogo? Troque o brilho; feche com B. Lista completa em [docs/ux/menu-rapido.md](ux/menu-rapido.md).
 16. Página do celular: o relógio do console ficou certo? Adicione uma rede Wi-Fi pela página e veja se o console conecta com o Wi-Fi ligado. Aba Fotos mostra os screenshots do MENU + R1?
 
 17. Ícones: aparecem desenhados (não mais quadrados)?

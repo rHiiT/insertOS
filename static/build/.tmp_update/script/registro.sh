@@ -6,11 +6,11 @@
 # Como comando:                 registro.sh <origem> <evento> [chave=valor ...]
 #
 # Valor so com digitos vira numero; o resto, texto (escapado; byte que nao e
-# UTF-8 valido vira U+FFFD). As chaves resultado=... e ms=... saem dos dados
+# UTF-8 valido vira U+FFFD; controle e tirado). As chaves resultado=... e ms=... saem dos dados
 # e vao para o topo do evento, como na biblioteca. Para medir:
 #   t0=$(registro_ms); ...; registro runtime jogo_fechado ms=$(($(registro_ms) - t0))
 #
-# Custo: tres processos curtos por evento (date, awk, wc), entao so em
+# Custo: dois processos curtos por evento (date, wc), entao so em
 # eventos (abrir jogo, ligar Wi-Fi...), nunca num laco. Falhou: segue calado.
 #
 # INSERT_REGISTRO troca o arquivo (vazio desliga); INSERT_REGISTRO_MAX, o
@@ -26,50 +26,114 @@ registro_ms() {
     echo $((_reg_s * 1000 + ${_reg_c:-0} * 10))
 }
 
+# Texto JSON de $1 em $_reg_e: escapa barra e aspas, no maximo 256 bytes. So
+# expansao do shell: o awk do firmware nao rodava o registro (os eventos com
+# campos alem de ms= se perdiam).
+_reg_esc() {
+    _reg_r=$1
+    [ ${#_reg_r} -gt 256 ] && _reg_r=$(printf '%.256s' "$_reg_r")
+    _reg_e=""
+    while :; do
+        case $_reg_r in
+        *[\\\"]*)
+            _reg_pre=${_reg_r%%[\\\"]*}
+            _reg_c=${_reg_r#"$_reg_pre"}
+            _reg_c=${_reg_c%"${_reg_c#?}"}
+            _reg_e="$_reg_e$_reg_pre\\$_reg_c"
+            _reg_r=${_reg_r#"$_reg_pre$_reg_c"}
+            ;;
+        *)
+            _reg_e="$_reg_e$_reg_r"
+            break
+            ;;
+        esac
+    done
+}
+
+# Bytes que nao sao UTF-8 valido viram U+FFFD (sobrelongos e surrogates
+# incluidos). Sem awk que rode, fica so o ASCII: perder acento no registro
+# e melhor que perder o evento.
+_reg_utf8() {
+    _reg_v=$(printf '%s' "$1" | LC_ALL=C awk '
+        BEGIN { for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i }
+        {
+            n = length($0); o = ""
+            for (i = 1; i <= n; i++) {
+                c = substr($0, i, 1); b = ord[c]
+                if (b < 128) { o = o c; continue }
+                k = b >= 194 && b <= 223 ? 1 : b >= 224 && b <= 239 ? 2 : b >= 240 && b <= 244 ? 3 : 0
+                ok = k > 0 && i + k <= n
+                for (j = 1; ok && j <= k; j++) ok = ord[substr($0, i + j, 1)] >= 128 && ord[substr($0, i + j, 1)] < 192
+                if (ok && k > 1) {
+                    j = ord[substr($0, i + 1, 1)]
+                    if ((b == 224 && j < 160) || (b == 237 && j >= 160) || (b == 240 && j < 144) || (b == 244 && j >= 144)) ok = 0
+                }
+                if (!ok) { o = o "\\ufffd"; continue }
+                o = o substr($0, i, k + 1); i += k
+            }
+            printf "%s", o
+        }' 2> /dev/null)
+    [ -n "$_reg_v" ] || _reg_v=$(printf '%s' "$1" | tr -cd '\040-\176')
+}
+
 registro() {
     _reg_arq=${INSERT_REGISTRO-/mnt/SDCARD/.tmp_update/logs/uso.jsonl}
     [ -n "$_reg_arq" ] && [ $# -ge 2 ] || return 0
     _reg_t=$(date -u +%Y-%m-%dT%H:%M:%SZ 2> /dev/null)
-    _reg_linha=$(LC_ALL=C awk -v t="${_reg_t:-1970-01-01T00:00:00Z}" -v mono="$(registro_ms)" '
-        BEGIN {
-            for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
-            linha = "{\"t\":\"" t "\",\"mono\":" mono ",\"origem\":" texto(ARGV[1]) ",\"evento\":" texto(ARGV[2]) ",\"dados\":{"
-            n = 0; topo = ""
-            for (a = 3; a < ARGC; a++) {
-                k = index(ARGV[a], "=")
-                if (k < 2) continue
-                chave = substr(ARGV[a], 1, k - 1); valor = substr(ARGV[a], k + 1)
-                if (chave == "resultado") { topo = topo ",\"resultado\":" texto(valor); continue }
-                if (chave == "ms") { if (valor ~ /^[0-9]+$/) ms = valor; continue }
-                linha = linha (n++ ? "," : "") texto(chave) ":" (valor ~ /^-?[0-9]+$/ && length(valor) < 16 ? valor : texto(valor))
-            }
-            linha = linha "}" topo
-            if (ms != "") linha = linha ",\"ms\":" ms
-            print linha "}"
-            exit
-        }
-        # String JSON: escapa aspas, barra e controle; UTF-8 invalido vira U+FFFD
-        function texto(s,    o, i, n, c, b, k, j, ok) {
-            o = "\""; n = length(s)
-            if (n > 256) { s = substr(s, 1, 256); n = 256 }
-            for (i = 1; i <= n; i++) {
-                c = substr(s, i, 1); b = ord[c]
-                if (c == "\"" || c == "\\") { o = o "\\" c; continue }
-                if (b < 32) { o = o (b == 10 ? "\\n" : b == 9 ? "\\t" : sprintf("\\u%04x", b)); continue }
-                if (b < 128) { o = o c; continue }
-                k = b >= 194 && b <= 223 ? 1 : b >= 224 && b <= 239 ? 2 : b >= 240 && b <= 244 ? 3 : 0
-                ok = k > 0 && i + k <= n
-                for (j = 1; ok && j <= k; j++) ok = ord[substr(s, i + j, 1)] >= 128 && ord[substr(s, i + j, 1)] < 192
-                # sobrelongos e surrogates (E0 80-9F, ED A0-BF, F0 80-8F, F4 90+)
-                if (ok && k > 1) {
-                    j = ord[substr(s, i + 1, 1)]
-                    if ((b == 224 && j < 160) || (b == 237 && j >= 160) || (b == 240 && j < 144) || (b == 244 && j >= 144)) ok = 0
-                }
-                if (!ok) { o = o "\\ufffd"; continue }
-                o = o substr(s, i, k + 1); i += k
-            }
-            return o "\""
-        }' "$@" 2> /dev/null) || return 0
+    _reg_mono=$(registro_ms)
+    _reg_esc "$1"
+    _reg_origem=$_reg_e
+    _reg_esc "$2"
+    _reg_evento=$_reg_e
+    shift 2
+    _reg_dados="" _reg_topo="" _reg_ms=""
+    for _reg_a in "$@"; do
+        case $_reg_a in
+        ?*=*) ;; # chave nao vazia
+        *) continue ;;
+        esac
+        _reg_k=${_reg_a%%=*}
+        _reg_v=${_reg_a#*=}
+        case $_reg_k in
+        resultado)
+            _reg_esc "$_reg_v"
+            _reg_topo="$_reg_topo,\"resultado\":\"$_reg_e\""
+            continue
+            ;;
+        ms)
+            case $_reg_v in
+            '' | *[!0-9]*) ;;
+            *) _reg_ms=$_reg_v ;;
+            esac
+            continue
+            ;;
+        esac
+        _reg_esc "$_reg_k"
+        _reg_k=$_reg_e
+        _reg_n=${_reg_v#-}
+        case $_reg_n in
+        '' | *[!0-9]*) _reg_num=0 ;;
+        *) [ ${#_reg_v} -lt 16 ] && _reg_num=1 || _reg_num=0 ;;
+        esac
+        if [ $_reg_num -eq 1 ]; then
+            _reg_val=$_reg_v
+        else
+            _reg_esc "$_reg_v"
+            _reg_val="\"$_reg_e\""
+        fi
+        _reg_dados="$_reg_dados${_reg_dados:+,}\"$_reg_k\":$_reg_val"
+    done
+    _reg_linha="{\"t\":\"${_reg_t:-1970-01-01T00:00:00Z}\",\"mono\":$_reg_mono,\"origem\":\"$_reg_origem\",\"evento\":\"$_reg_evento\",\"dados\":{$_reg_dados}$_reg_topo${_reg_ms:+,\"ms\":$_reg_ms}}"
+    # Controle (tab, quebra de linha...) nao cabe em JSON sem escape: sai
+    case $_reg_linha in
+    *[[:cntrl:]]*) _reg_linha=$(printf '%s' "$_reg_linha" | tr -d '\001-\037') ;;
+    esac
+    case $_reg_linha in
+    *[!\ -~]*)
+        _reg_utf8 "$_reg_linha"
+        _reg_linha=$_reg_v
+        ;;
+    esac
     [ -n "$_reg_linha" ] || return 0
     mkdir -p "${_reg_arq%/*}" 2> /dev/null
     # stderr antes do >>: o aviso de "nao deu para criar" tambem some

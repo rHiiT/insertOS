@@ -1,18 +1,11 @@
 // Menu rapido (MENU + A). Ver menu_rapido.h e docs/ux/menu-rapido.md.
 //
-// Desempenho: tres perfis do processador (economia, equilibrado, maximo).
-// Os valores de cada um (governor e frequencia maxima) moram so no
-// desempenho.sh, que tambem os aplica ao abrir um jogo e ao voltar a
-// biblioteca (runtime.sh); a tela grava a escolha e chama o script para
-// valer na hora. Escolhas em "<estado>.desempenho", uma por linha:
-// "<chave><TAB><perfil>", chave "*" para o perfil geral ou o caminho da ROM
-// para um jogo com perfil proprio ("Perfil por jogo", como no SteamOS).
+// O processador fica sempre no perfil de economia (desempenho.sh, aplicado
+// pelo runtime.sh ao abrir um jogo e ao voltar a biblioteca): sem escolha aqui.
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "interface.h"
 #include "keymap.h"
@@ -21,21 +14,9 @@
 #include "sistema.h"
 #include "wifi.h"
 
-#define DESEMPENHO_SCRIPT "/mnt/SDCARD/.tmp_update/script/desempenho.sh"
-#define ESCOLHA_GERAL "*"
 #define MR_ACORDAR 500 // ms: na biblioteca, redesenha enquanto o Wi-Fi liga e a bateria muda
 
-typedef enum { PERFIL_ECONOMIA,
-               PERFIL_EQUILIBRADO,
-               PERFIL_MAXIMO,
-               NUM_PERFIS } perfil_t;
-static const char *PERFIL_CHAVE[NUM_PERFIS] = {"economia", "equilibrado", "maximo"};
-static const char *PERFIL_ROTULO[NUM_PERFIS] = {"Economia", "Equilibrado", "Máximo"};
-#define PERFIL_PADRAO PERFIL_EQUILIBRADO // o que o Onion ja fazia: ondemand ate o maximo de fabrica
-
-typedef enum { MR_DESEMPENHO,
-               MR_POR_JOGO,
-               MR_BRILHO,
+typedef enum { MR_BRILHO,
                MR_VOLUME,
                MR_IMAGEM,
                MR_WIFI,
@@ -45,121 +26,12 @@ typedef enum { MR_DESEMPENHO,
 static bool aberto, no_jogo, menu_segurado;
 static item_mr_t itens[NUM_ITENS];
 static int num_itens, sel;
-static char arq_estado[MAX_CAMINHO], arq_desempenho[MAX_CAMINHO + 16], rom[MAX_CAMINHO];
+static char arq_estado[MAX_CAMINHO];
 static int brilho, volume;
-static perfil_t perfil_geral, perfil_jogo;
-static bool por_jogo; // o jogo tem perfil proprio
 static bool carregando;
 static Uint32 carga_lida;
 static SDL_TimerID timer;
 static long long aberto_desde; // registro de uso: quanto tempo ficou aberto
-
-// ------------------------------------------------------------ desempenho
-
-// Perfil gravado para `chave`, ou -1 se nao ha (ou se a linha e invalida).
-static int ler_escolha(const char *chave)
-{
-    FILE *f = fopen(arq_desempenho, "r");
-    if (!f)
-        return -1;
-    char linha[MAX_CAMINHO + 32];
-    size_t n = strlen(chave);
-    int achado = -1;
-    while (fgets(linha, sizeof(linha), f)) {
-        linha[strcspn(linha, "\r\n")] = '\0';
-        if (strncmp(linha, chave, n) != 0 || linha[n] != '\t')
-            continue;
-        for (int p = 0; p < NUM_PERFIS; p++)
-            if (strcmp(linha + n + 1, PERFIL_CHAVE[p]) == 0)
-                achado = p;
-    }
-    fclose(f);
-    return achado;
-}
-
-// Troca (perfil >= 0) ou apaga (perfil < 0) a linha de `chave`. Arquivo
-// novo inteiro e rename: um desligamento no meio nao deixa o antigo pela metade.
-static void gravar_escolha(const char *chave, int perfil)
-{
-    char tmp[sizeof(arq_desempenho) + 8];
-    snprintf(tmp, sizeof(tmp), "%s.novo", arq_desempenho);
-    FILE *ent = fopen(arq_desempenho, "r"), *sai = fopen(tmp, "w");
-    if (!sai) {
-        if (ent)
-            fclose(ent);
-        return;
-    }
-    char linha[MAX_CAMINHO + 32];
-    size_t n = strlen(chave);
-    while (ent && fgets(linha, sizeof(linha), ent)) {
-        linha[strcspn(linha, "\r\n")] = '\0';
-        if (!linha[0] || (strncmp(linha, chave, n) == 0 && linha[n] == '\t'))
-            continue;
-        fprintf(sai, "%s\n", linha);
-    }
-    if (ent)
-        fclose(ent);
-    if (perfil >= 0)
-        fprintf(sai, "%s\t%s\n", chave, PERFIL_CHAVE[perfil]);
-    if (fclose(sai) == 0)
-        rename(tmp, arq_desempenho);
-    else
-        remove(tmp);
-}
-
-// Aplica no processador agora. INSERT_DESEMPENHO troca o script (simulador,
-// com INSERT_CPUFREQ numa pasta falsa); sem o script, nada acontece.
-static void aplicar_perfil(perfil_t p)
-{
-    const char *script = getenv("INSERT_DESEMPENHO");
-    if (!script)
-        script = DESEMPENHO_SCRIPT;
-    if (access(script, R_OK) != 0)
-        return;
-    fflush(NULL);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl("/bin/sh", "sh", script, "perfil", PERFIL_CHAVE[p], (char *)NULL);
-        _exit(127);
-    }
-    if (pid > 0)
-        waitpid(pid, NULL, 0); // so escreve dois arquivos do cpufreq
-}
-
-static perfil_t perfil_atual(void) { return por_jogo ? perfil_jogo : perfil_geral; }
-
-static void mudar_perfil(int dir, bool circular)
-{
-    int p = (int)perfil_atual() + dir;
-    if (circular)
-        p = (p + NUM_PERFIS) % NUM_PERFIS;
-    if (p < 0 || p >= NUM_PERFIS || p == (int)perfil_atual())
-        return;
-    if (por_jogo) {
-        perfil_jogo = p;
-        gravar_escolha(rom, p);
-    }
-    else {
-        perfil_geral = p;
-        gravar_escolha(ESCOLHA_GERAL, p);
-    }
-    aplicar_perfil(p);
-}
-
-// Perfil por jogo: ligar copia o perfil geral para o jogo (nada muda ate a
-// pessoa escolher outro); desligar apaga o do jogo e volta ao geral.
-static void alternar_por_jogo(void)
-{
-    por_jogo = !por_jogo;
-    if (por_jogo) {
-        perfil_jogo = perfil_geral;
-        gravar_escolha(rom, perfil_jogo);
-    }
-    else {
-        gravar_escolha(rom, -1);
-        aplicar_perfil(perfil_geral);
-    }
-}
 
 // ----------------------------------------------------------------- imagem
 
@@ -210,26 +82,17 @@ static Uint32 acordar(Uint32 intervalo, void *param)
 void menu_rapido_abrir(const char *estado, bool jogo, const char *caminho_rom)
 {
     snprintf(arq_estado, sizeof(arq_estado), "%s", estado ? estado : "");
-    snprintf(arq_desempenho, sizeof(arq_desempenho), "%s.desempenho", arq_estado);
-    snprintf(rom, sizeof(rom), "%s", caminho_rom ? caminho_rom : "");
+    (void)caminho_rom; // sem perfil por jogo, o menu nao precisa saber qual e o jogo
     no_jogo = jogo;
     menu_segurado = true; // quem abre e o MENU + A
 
-    int p = arq_estado[0] ? ler_escolha(ESCOLHA_GERAL) : -1;
-    perfil_geral = p >= 0 ? p : PERFIL_PADRAO;
-    p = rom[0] ? ler_escolha(rom) : -1;
-    por_jogo = p >= 0;
-    perfil_jogo = por_jogo ? (perfil_t)p : perfil_geral;
     sistema_ler(&brilho, &volume);
     carregando = sistema_carregando();
     carga_lida = SDL_GetTicks();
 
-    // Itens: o perfil por jogo so com um jogo aberto; os ajustes do RetroArch
-    // (o antigo MENU + A da biblioteca) so na biblioteca, por ultimo e discretos
+    // Itens: os ajustes do RetroArch (o antigo MENU + A da biblioteca) so na
+    // biblioteca, por ultimo e discretos
     num_itens = 0;
-    itens[num_itens++] = MR_DESEMPENHO;
-    if (no_jogo && rom[0])
-        itens[num_itens++] = MR_POR_JOGO;
     itens[num_itens++] = MR_BRILHO;
     itens[num_itens++] = MR_VOLUME;
     itens[num_itens++] = MR_IMAGEM;
@@ -250,10 +113,10 @@ bool menu_rapido_aberto(void) { return aberto; }
 
 void menu_rapido_fechar(void)
 {
-    if (aberto) // como ficou ao fechar; o perfil aplicado o desempenho.sh tambem registra
+    if (aberto) // como ficou ao fechar
         registro_resultado(REG_LAUNCHER, "menu_rapido", NULL, registro_fim(aberto_desde),
-                           "no_jogo=%d perfil=%s por_jogo=%d brilho=%d volume=%d imagem_cheia=%d", no_jogo,
-                           PERFIL_CHAVE[perfil_atual()], por_jogo, brilho, volume, imagem_cheia);
+                           "no_jogo=%d brilho=%d volume=%d imagem_cheia=%d", no_jogo, brilho, volume,
+                           imagem_cheia);
     if (timer) {
         SDL_RemoveTimer(timer);
         timer = NULL;
@@ -274,16 +137,10 @@ void menu_rapido_volume(int passo)
             sel = i; // o painel mostra o que o botao mudou
 }
 
-// Esquerda/direita (dir = -1/+1) ou A (dir = 0: alterna, ou o proximo perfil em volta)
+// Esquerda/direita (dir = -1/+1) ou A (dir = 0: alterna)
 static void ajustar(item_mr_t it, int dir)
 {
     switch (it) {
-    case MR_DESEMPENHO:
-        mudar_perfil(dir ? dir : 1, dir == 0);
-        break;
-    case MR_POR_JOGO:
-        alternar_por_jogo();
-        break;
     case MR_BRILHO:
         if (dir && brilho + dir >= 0 && brilho + dir <= SISTEMA_BRILHO_MAX) {
             brilho += dir;
@@ -421,20 +278,6 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
         texto(fonte_body, ">", focado ? COR_TEXTO : COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, ">"), y + h / 2,
               false);
         return;
-    case MR_DESEMPENHO:
-        desenhar_icone(IC_DESEMPENHO, xi + 12, c1, COR_TEXTO);
-        texto(fonte_body, "Desempenho", COR_TEXTO, xl, c1, false);
-        if (no_jogo && rom[0]) {
-            const char *alcance = por_jogo ? "Este jogo" : "Geral";
-            texto(fonte_body, alcance, COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, alcance), c1, false);
-        }
-        escolha(PERFIL_ROTULO[perfil_atual()], xl, c2, focado);
-        return;
-    case MR_POR_JOGO:
-        desenhar_icone(IC_CONTROLE, xi + 12, c1, COR_TEXTO);
-        texto(fonte_body, "Perfil por jogo", COR_TEXTO, xl, c1, false);
-        escolha(por_jogo ? "Sim" : "Não", xl, c2, focado);
-        return;
     case MR_BRILHO:
     case MR_VOLUME: {
         bool b = it == MR_BRILHO;
@@ -447,7 +290,7 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
     }
     case MR_IMAGEM:
         desenhar_icone(IC_BORDAS, xi + 12, c1, COR_TEXTO);
-        // No jogo o aviso fica ao lado: o RetroArch so le a imagem ao abrir o jogo
+        // No jogo o rotulo curto da lugar ao aviso: o RetroArch so le o fundo ao abrir o jogo
         texto(fonte_body, "Imagem do jogo", COR_TEXTO, xl, c1, false);
         if (no_jogo)
             texto(fonte_body, "Ao reabrir", COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, "Ao reabrir"), c1, false);

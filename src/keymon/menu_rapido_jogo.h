@@ -2,7 +2,7 @@
 #define KEYMON_MENU_RAPIDO_JOGO_H__
 
 // Menu rapido no jogo (docs/ux/menu-rapido.md): MENU + A abre o painel de
-// desempenho, brilho, volume, imagem do jogo e Wi-Fi por cima do jogo.
+// brilho, volume, imagem do jogo e Wi-Fi por cima do jogo.
 //
 // Como a tela de atalhos (atalhos_jogo.h), o jogo fica pausado (PAUSE pela
 // rede: o som para) e parado (SIGSTOP: ninguem troca o buffer de video por
