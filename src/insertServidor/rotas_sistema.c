@@ -309,21 +309,21 @@ static void espaco(long long *livre, long long *total)
 //
 // Os mesmos arquivos do console, no mesmo formato:
 // - estado do launcher (--estado): linhas "tema\t<escuro|claro>" e
-//   "bordas\t<desfoque|pretas>" entre as outras (carregar_estado). O launcher
+//   "imagem\t<pixel|cheia>" entre as outras (carregar_estado). O launcher
 //   grava o que tem na memoria ao abrir o Conectar e rele ao fechar.
 
-static void ler_aparencia(char *tema, size_t nt, char *bordas, size_t nb)
+static void ler_aparencia(char *tema, size_t nt, char *imagem, size_t nb)
 {
     snprintf(tema, nt, "escuro");
-    snprintf(bordas, nb, "desfoque");
+    snprintf(imagem, nb, "pixel");
     FILE *f = fopen(sis.estado, "r");
     char linha[MAX_CAMINHO + 16];
     while (f && fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         if (strncmp(linha, "tema\t", 5) == 0) // como o launcher: o que nao e "claro" e escuro
             snprintf(tema, nt, "%s", strcmp(linha + 5, "claro") == 0 ? "claro" : "escuro");
-        else if (strncmp(linha, "bordas\t", 7) == 0)
-            snprintf(bordas, nb, "%s", strcmp(linha + 7, "pretas") == 0 ? "pretas" : "desfoque");
+        else if (strncmp(linha, "imagem\t", 7) == 0)
+            snprintf(imagem, nb, "%s", strcmp(linha + 7, "cheia") == 0 ? "cheia" : "pixel");
     }
     if (f)
         fclose(f);
@@ -364,28 +364,28 @@ static bool gravar_aparencia(const char *chave, const char *valor)
 
 static void ajustes_json(texto_t *b)
 {
-    char tema[16], bordas[16];
-    ler_aparencia(tema, sizeof(tema), bordas, sizeof(bordas));
-    tput(b, "\"ajustes\":{\"tema\":\"%s\",\"bordas\":\"%s\"}", tema, bordas);
+    char tema[16], imagem[16];
+    ler_aparencia(tema, sizeof(tema), imagem, sizeof(imagem));
+    tput(b, "\"ajustes\":{\"tema\":\"%s\",\"imagem\":\"%s\"}", tema, imagem);
 }
 
 static int api_ajustes(struct mg_connection *conn)
 {
-    char corpo[256], tema[16], bordas[16];
+    char corpo[256], tema[16], imagem[16];
     if (!ler_corpo(conn, corpo, sizeof(corpo)))
         return erro(conn, 400, "Pedido inválido.");
-    bool t = campo(corpo, "tema", tema, sizeof(tema)), b = campo(corpo, "bordas", bordas, sizeof(bordas));
+    bool t = campo(corpo, "tema", tema, sizeof(tema)), b = campo(corpo, "imagem", imagem, sizeof(imagem));
     if (!t && !b)
         return erro(conn, 400, "Pedido inválido.");
     if ((t && strcmp(tema, "escuro") != 0 && strcmp(tema, "claro") != 0) ||
-        (b && strcmp(bordas, "desfoque") != 0 && strcmp(bordas, "pretas") != 0))
+        (b && strcmp(imagem, "pixel") != 0 && strcmp(imagem, "cheia") != 0))
         return erro(conn, 400, "Ajuste inválido.");
     pthread_mutex_lock(&trava);
-    bool feito = (!t || gravar_aparencia("tema", tema)) && (!b || gravar_aparencia("bordas", bordas));
+    bool feito = (!t || gravar_aparencia("tema", tema)) && (!b || gravar_aparencia("imagem", imagem));
     if (feito && t)
         registrar_evento(false, "Tema: %s", tema);
     if (feito && b)
-        registrar_evento(false, "Bordas do jogo: %s", bordas);
+        registrar_evento(false, "Imagem do jogo: %s", imagem);
     pthread_mutex_unlock(&trava);
     if (!feito)
         return erro(conn, 500, "Não deu para gravar o ajuste no cartão.");

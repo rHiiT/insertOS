@@ -245,12 +245,12 @@ body { padding-top: env(safe-area-inset-top); }
         <button type="button" class="cortado" data-valor="escuro">Escuro</button>
         <button type="button" class="cortado" data-valor="claro">Claro</button>
       </div>
-      <label id="rot-bordas">Bordas do jogo</label>
-      <div class="seg" role="group" aria-labelledby="rot-bordas" data-ajuste="bordas">
-        <button type="button" class="cortado" data-valor="desfoque">Desfoque</button>
-        <button type="button" class="cortado" data-valor="pretas">Pretas</button>
+      <label id="rot-imagem">Imagem do jogo</label>
+      <div class="seg" role="group" aria-labelledby="rot-imagem" data-ajuste="imagem">
+        <button type="button" class="cortado" data-valor="pixel">Pixel perfect</button>
+        <button type="button" class="cortado" data-valor="cheia">Tela cheia</button>
       </div>
-      <p class="sec" id="dica-bordas"></p>
+      <p class="sec" id="dica-imagem"></p>
 
       <h2>Atualizar o insertOS</h2>
       <div id="atu"></div>
@@ -1376,10 +1376,10 @@ $("#backup-arquivo").addEventListener("change", async e => {
 /* sistema: estado do console, ajustes espelhados, BIOS e atualizacao
  *
  * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS,
- * atualizacao e os ajustes que o launcher le (tema e bordas). Os ajustes gravam nos mesmos arquivos do console. */
+ * atualizacao e os ajustes que o launcher le (tema e imagem). Os ajustes gravam nos mesmos arquivos do console. */
 
 let sis = null;
-const DICA_BORDAS = { desfoque: "Pinta as laterais do jogo com as cores da capa.", pretas: "Deixa as laterais do jogo pretas." };
+const DICA_IMAGEM = { pixel: "Escala inteira, sem filtro: pixels nítidos, com margem em volta.", cheia: "Amplia ao máximo sem distorcer a proporção; os pixels ficam levemente suavizados." };
 const POUCO_ESPACO = 512 << 20; // abaixo disso, o estado do console avisa
 const RESERVA = 32 << 20;       // sobra no cartao para saves e capturas
 
@@ -1424,7 +1424,7 @@ function desenharSistema() {
   const a = sis.ajustes;
   for (const grupo of $$("[data-ajuste]"))
     for (const b of $$("button", grupo)) b.setAttribute("aria-pressed", b.dataset.valor === a[grupo.dataset.ajuste]);
-  $("#dica-bordas").textContent = DICA_BORDAS[a.bordas];
+  $("#dica-imagem").textContent = DICA_IMAGEM[a.imagem];
 
   if (sis.bios) {
     const b = sis.bios;
@@ -1441,7 +1441,7 @@ function desenharSistema() {
   desenharAtualizacao(sis.atualizacao);
 }
 
-// Tema e bordas: o toque grava na hora (o launcher le ao fechar)
+// Tema e imagem: o toque grava na hora (o launcher le ao fechar)
 for (const grupo of $$("[data-ajuste]")) {
   for (const b of $$("button", grupo)) b.addEventListener("click", async () => {
     if (b.getAttribute("aria-pressed") === "true") return;

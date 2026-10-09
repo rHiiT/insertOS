@@ -1,6 +1,6 @@
 // Rotas do sistema na pagina "Conectar celular": estado do console (versao,
 // bateria, espaco), BIOS do GBA, atualizar o insertOS por um zip, ajustes
-// espelhados do launcher (tema, bordas) e os arquivos da pagina
+// espelhados do launcher (tema, imagem) e os arquivos da pagina
 // instalavel (manifest e icones). Ver docs/ux/conectar-celular.md.
 //
 // Opcoes proprias (o resto da linha de comando e do insertServidor.c):

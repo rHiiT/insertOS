@@ -26,7 +26,7 @@ Filosofia "Desacelerar" (README): nada de salvar/carregar estado, acelerar ou tu
 | Bateria (topo, não é item) | sim | sim | porcentagem; "Carregando" na tomada; ícone de alerta abaixo de 10% |
 | Brilho | sim | sim | 0 a 10, barra de 10 segmentos |
 | Volume | sim | sim (VOL± também mexem na barra) | 0 a 20, barra de 20 segmentos |
-| Bordas do jogo | sim | sim, com o aviso "Ao reabrir" | Desfoque / Pretas (o mesmo estado dos Ajustes) |
+| Imagem do jogo | sim | sim, com o aviso "Ao reabrir" | Pixel perfect / Tela cheia (o mesmo estado dos Ajustes) |
 | Wi-Fi | sim | sim | Ligado / Desligado ("Ligando..." enquanto o script trabalha); com rede, o nome dela ao lado |
 | Ajustes do RetroArch | sim, último item, discreto (sem ícone, texto secundário) | — | A abre o RetroArch sem jogo |
 
@@ -52,9 +52,9 @@ Porcentagem do batmon (`/tmp/percBat`) e "Carregando" com a mesma consulta do ke
 
 **Sem estimativa de tempo restante.** O console só sabe a porcentagem: o Mini Plus não informa corrente nem taxa de descarga, e a porcentagem anda em degraus. O batmon guarda o histórico num SQLite e o Battery Monitor do Onion estima pela inclinação da sessão atual, mas só depois de um bom tempo de sessão, e o consumo muda muito com o perfil, o brilho e o Wi-Fi. Um número inventado seria pior que nenhum. Fica para quando houver base (ex.: medir no aparelho quanto cada perfil gasta por hora).
 
-### Bordas do jogo e Wi-Fi
+### Imagem do jogo e Wi-Fi
 
-Bordas: o mesmo estado dos Ajustes (`bordas` no estado do launcher; ver [imagem-do-jogo.md](imagem-do-jogo.md)). O RetroArch só lê o fundo ao abrir o jogo: no jogo, a troca vale ao reabrir o cartucho, e o item diz isso ("Ao reabrir").
+Imagem: o mesmo estado dos Ajustes (`imagem` no estado do launcher; ver [imagem-do-jogo.md](imagem-do-jogo.md)). O RetroArch só lê a escala e o fundo ao abrir o jogo: no jogo, a troca vale ao reabrir o cartucho, e o item diz isso ("Ao reabrir").
 
 Wi-Fi: o mesmo interruptor dos Ajustes › Wi-Fi (`insert_wifi.sh ligar|desligar`, sem esperar o script; ver [wifi.md](wifi.md)). Escolher rede continua nos Ajustes.
 
@@ -108,7 +108,7 @@ Riscos (só o aparelho mostra):
 4. **Volume:** ←/→ muda o som na hora (biblioteca não tem som: confira no jogo seguinte); VOL± depois continua do valor novo.
 5. **Desempenho na biblioteca:** por telnet/ssh, `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor scaling_max_freq` mostra `ondemand` e 800000 (ou o degrau abaixo), no boot, no jogo e de volta à biblioteca.
 6. **Ajustes do RetroArch:** o último item abre o RetroArch sem jogo, como o antigo MENU + A; sair dele volta à biblioteca.
-7. **Bordas e Wi-Fi na biblioteca:** trocam como nos Ajustes (abrir os Ajustes mostra o mesmo valor); Wi-Fi mostra "Ligando..." e depois "Ligado".
+7. **Imagem e Wi-Fi na biblioteca:** trocam como nos Ajustes (abrir os Ajustes mostra o mesmo valor); Wi-Fi mostra "Ligando..." e depois "Ligado".
 8. **No jogo (GB, GBC, GBA e PICO-8):** MENU + A pausa o jogo (som e imagem param) e o painel aparece sobre a imagem do jogo escurecida, sem tela preta antes. Anotar quanto tempo leva.
 9. Com o painel aberto, apertar A, B, direcional, START e SELECT várias vezes: ao fechar, **nada disso pode ter chegado ao jogo** (personagem parado, sem menu do jogo aberto).
 10. Fechar com B, com MENU + A e com POWER: o jogo volta exatamente como estava (sem lixo na tela, sem a imagem do painel piscando) e continua com som. Depois do POWER, um novo toque no POWER suspende.
@@ -117,7 +117,7 @@ Riscos (só o aparelho mostra):
 13. **Volume no jogo:** com o painel aberto o som fica mudo; mudar o volume e fechar: o som volta no volume novo. VOL± com o painel aberto mexem na barra.
 14. **Brilho no jogo** muda na hora, com o painel aberto.
 16. Abrir o painel várias vezes seguidas (20x) no mesmo jogo: sem travar, sem vazamento (o `free` não pode cair a cada vez).
-17. **Bordas no jogo:** trocar para Pretas, voltar à biblioteca, reabrir o cartucho: bordas pretas.
+17. **Imagem no jogo:** trocar para Tela cheia, voltar à biblioteca, reabrir o cartucho: a imagem ocupa a altura toda (GB) ou a largura toda (GBA).
 18. **Wi-Fi no jogo:** ligar pelo painel, fechar; o jogo continua normal; nos Ajustes o Wi-Fi está ligado.
 19. **Bateria:** na tomada aparece "Carregando" e o ícone de raio; fora dela, só a porcentagem.
 20. **PICO-8:** com Economia, conferir que o jogo roda (o `cpufreq.sh` do Fake8 põe `performance`, mas o teto de 800 MHz segue).

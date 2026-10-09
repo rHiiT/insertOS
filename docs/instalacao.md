@@ -90,7 +90,7 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 2. Biblioteca: abre rápido? Carrossel, troca de sistema e salto de letra fluidos?
 3. Conectar celular: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre? Na segunda vez, o celular entra sozinho na rede?
 4. Envio de um jogo de cada sistema pelo celular; ao fechar Conectar, os jogos aparecem.
-5. Jogar GB, GBC, GBA e PICO-8: imagem nítida (pixel perfect), bordas com o fundo desfocado, som, desempenho.
+5. Jogar GB, GBC, GBA e PICO-8: imagem nítida (pixel perfect) e, em Ajustes › Imagem do jogo, tela cheia; bordas com o fundo do launcher, som, desempenho.
 6. MENU no jogo volta à biblioteca; inserir o cartucho de novo continua de onde parou.
 7. POWER: toque suspende e acorda; segurar desliga salvando.
 8. Brilho (MENU + ↑/↓), volume e screenshot.

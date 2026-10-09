@@ -71,9 +71,10 @@ extern SDL_Surface *screen; // tela de desenho (640x480); apresentar() manda par
 extern jogo_t jogos[MAX_JOGOS];
 extern int num_jogos;
 extern molde_t moldes[NUM_SISTEMAS];
-// Bordas em volta do jogo: fundo desfocado da capa (true, o padrao) ou pretas.
-// Ajustes e menu rapido trocam; o estado guarda ("bordas\t<desfoque|pretas>").
-extern bool bordas_desfoque;
+// Imagem do jogo: tela cheia (true, maior tamanho sem distorcer) ou pixel
+// perfect (escala inteira, o padrao). Ajustes e menu rapido trocam; o estado
+// guarda ("imagem\t<pixel|cheia>").
+extern bool imagem_cheia;
 
 SDL_Color cor_sdl(Uint32 rgb);
 Uint32 mapear(SDL_Surface *s, Uint32 rgb);
