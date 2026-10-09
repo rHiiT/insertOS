@@ -282,7 +282,6 @@ escanear() {
             }
         }' < /tmp/insert_wifi_bruto | sort -n -r | cut -f 2- > $redes.tmp
     mv -f $redes.tmp $redes
-    log "lista (awk): $(wc -l < $redes) redes"
     busca=0
 }
 
