@@ -6,6 +6,9 @@ VERSION=0.1.0-alpha.6
 # Versao do Onion de que o insertOS partiu (mostrada em Ajustes > Sobre)
 ONION_BASE=4.4.0-beta-20260120
 RA_SUBVERSION=1.22.2-1
+# Unicos cores que o insertOS usa (GB/GBC, GBA com troca para mGBA, PICO-8).
+# Os outros ficam no repositorio mas nao entram no build.
+CORES_INSTALADOS=gambatte gpsp mgba fake08
 
 ###########################################################
 
@@ -73,6 +76,8 @@ $(CACHE)/.setup:
 	@mkdir -p $(BUILD_DIR) $(DIST_DIR) $(RELEASE_DIR)
 	@rsync -a --exclude='.gitkeep' $(STATIC_BUILD)/ $(BUILD_DIR)
 	@rsync -a --exclude='.gitkeep' $(STATIC_DIST)/ $(DIST_DIR)
+# Pasta de BIOS vazia: a pessoa coloca a sua (o insertOS nao distribui nenhuma)
+	@mkdir -p $(DIST_DIR)/BIOS
 # Copy shared libraries
 	@cp -R $(ROOT_DIR)/lib/. $(DIST_DIR)/miyoo/app/.tmp_update/lib
 # Set version number
@@ -198,6 +203,11 @@ external: $(CACHE)/.setup $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo
 # Add RetroArch
 	@cp $(THIRD_PARTY_DIR)/RetroArch-patch/bin/* $(BUILD_DIR)/RetroArch/
 	@echo $(RA_SUBVERSION) > $(BUILD_DIR)/RetroArch/onion_ra_version.txt
+# Overlays prontos do Onion nao sao usados: o fundo do jogo e gerado pelo launcher
+	@rm -rf $(BUILD_DIR)/RetroArch/.retroarch/overlay
+# Enxuga os cores antes do cache de extensoes, para ele listar so os que ficam
+	@find $(BUILD_DIR)/RetroArch/.retroarch/cores -maxdepth 1 -type f \
+		$(foreach c,$(CORES_INSTALADOS),! -name '$(c)_libretro.*') -delete
 	@$(BUILD_DIR)/.tmp_update/script/build_ext_cache.sh $(BUILD_DIR)/RetroArch/.retroarch
 # SearchFilter
 	@$(ECHO) $(COLOR_BLUE)"\n-- Build SearchFilter"$(COLOR_NORMAL)
@@ -213,6 +223,12 @@ external: $(CACHE)/.setup $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo
 
 dist: build
 	@$(ECHO) $(PRINT_RECIPE)
+# Binarios e bibliotecas do Onion sem chamador no insertOS (ScummVM, AdvanceMENU
+# e as bibliotecas do leitor de PDF): nenhum script, binario ou cache os usa
+	@rm -rf $(BIN_DIR)/scummvm $(BIN_DIR)/adv
+	@rm -f $(BUILD_DIR)/.tmp_update/lib/libpoppler* $(BUILD_DIR)/.tmp_update/lib/libjbig2dec* \
+		$(BUILD_DIR)/.tmp_update/lib/libopenjp2* $(BUILD_DIR)/.tmp_update/lib/liblcms2* \
+		$(BUILD_DIR)/.tmp_update/lib/libgumbo*
 # Package configs
 	@cp -R $(TEMP_DIR)/configs/Saves/CurrentProfile/ $(TEMP_DIR)/configs/Saves/GuestProfile
 	@echo -n "Packaging configs..."
@@ -229,7 +245,7 @@ dist: build
 	@echo $(RA_SUBVERSION) > $(DIST_DIR)/RetroArch/ra_package_version.txt
 # Package Onion core
 	@echo -n "Packaging Onion..."
-	@cd $(BUILD_DIR) && 7z a -mtm=off $(DIST_DIR)/miyoo/app/.tmp_update/onion.pak . -x!RetroArch -bsp1 -bso0
+	@cd $(BUILD_DIR) && 7z a -mtm=off $(DIST_DIR)/miyoo/app/.tmp_update/onion.pak . -x!RetroArch -x!App/PackageManager -bsp1 -bso0
 	@echo " DONE"
 # Versao fora do onion.pak (um 7z): o Conectar celular a le antes de instalar
 # uma atualizacao enviada pelo celular (src/insertServidor/rotas_sistema.c)
