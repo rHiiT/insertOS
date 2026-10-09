@@ -70,7 +70,7 @@ De onde vem cada linha:
 
 ### Ao inserir o cartucho
 
-Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o nome do console no topo. Ela some sozinha em 2 s (`CONTROLES_JOGO_TEMPO`; uma barra entre as ações encolhe até o jogo abrir).
+Depois da animação de inserir, a tela mostra o mapa do sistema (acima) com o nome do console no topo. Ela some sozinha em 2 s (`CONTROLES_JOGO_TEMPO`; uma barra entre as ações enche, como um loading, até o jogo abrir).
 
 | Atalho | Ação |
 |---|---|
@@ -123,7 +123,7 @@ Painel à direita, por cima da biblioteca (qualquer tela, menos Conectar celular
 | A ou → em Wi-Fi, Conectar celular, Buscar capas, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perfect, padrão, ou tela cheia; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles**, **Armazenamento** (espaço de cada jogo, saves e capturas; ver [armazenamento.md](armazenamento.md)) e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Imagem do jogo: "Escala inteira: pixels nítidos."). A ajuda cabe numa linha (até 40 caracteres).
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perfect, padrão, ou tela cheia; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Cartuchos** (o modelo de cartucho de cada sistema; abre uma lista: ↑/↓ escolhe o sistema, ←/→ troca o modelo, com prévia; padrão GB em todos; guardado no estado como `cartucho_<sistema><TAB><modelo>`), **Armazenamento** (espaço de cada jogo, saves e capturas; ver [armazenamento.md](armazenamento.md)), **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Imagem do jogo: "Escala inteira: pixels nítidos."). A ajuda cabe numa linha (até 40 caracteres).
 
 ### Controles
 

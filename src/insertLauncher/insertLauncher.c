@@ -67,7 +67,11 @@ static int pilha[NUM_SISTEMAS][MAX_JOGOS];
 static int tam_pilha[NUM_SISTEMAS];
 static int foco_pilha[NUM_SISTEMAS];
 
-molde_t moldes[NUM_SISTEMAS];
+molde_t moldes[NUM_SISTEMAS]; // o cartucho que cada sistema usa agora (copia de um dos estilos)
+// Os quatro modelos de cartucho, na ordem de SISTEMAS (GB, GBC, GBA, PICO-8), e
+// qual cada sistema usa. O padrao e o do GB para todos; Ajustes > Cartuchos troca.
+static molde_t estilos[NUM_SISTEMAS];
+static int estilo_cartucho[NUM_SISTEMAS];
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
@@ -226,7 +230,8 @@ static int visiveis(void)
 // ------------------------------------------------------------------ estado
 
 // Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>"
-// "tema\t<escuro|claro>" e "imagem\t<pixel|cheia>".
+// "tema\t<escuro|claro>", "imagem\t<pixel|cheia>" e, por sistema,
+// "cartucho_<sistema>\t<estilo>" (o estilo e a chave de um sistema: gb, gbc...).
 static int carregar_estado(const char *arquivo)
 {
     int sistema = -1;
@@ -240,6 +245,15 @@ static int carregar_estado(const char *arquivo)
         char *tab = strchr(linha, '\t');
         if (tab && strncmp(linha, "imagem\t", 7) == 0) {
             imagem_cheia = strcmp(tab + 1, "cheia") == 0;
+            continue;
+        }
+        if (tab && strncmp(linha, "cartucho_", 9) == 0) {
+            for (int s = 0; s < NUM_SISTEMAS; s++)
+                if (strlen(SISTEMAS[s].chave) == (size_t)(tab - linha - 9) &&
+                    strncmp(linha + 9, SISTEMAS[s].chave, tab - linha - 9) == 0)
+                    for (int e = 0; e < NUM_SISTEMAS; e++)
+                        if (strcmp(tab + 1, SISTEMAS[e].chave) == 0)
+                            estilo_cartucho[s] = e;
             continue;
         }
         if (tab && strncmp(linha, "bordas\t", 7) == 0) // estado antigo: a linha some ao salvar
@@ -272,6 +286,8 @@ static void salvar_estado(const char *arquivo, int sistema)
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
     fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        fprintf(f, "cartucho_%s\t%s\n", SISTEMAS[s].chave, SISTEMAS[estilo_cartucho[s]].chave);
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -645,6 +661,14 @@ static void colar_capa(SDL_Surface *cartucho, SDL_Rect lb, SDL_Surface *capa)
     SDL_FreeSurface(s);
 }
 
+// Cada sistema passa a usar o modelo de cartucho escolhido (as superficies sao
+// compartilhadas: quem as libera e aplicar_tema, so nos estilos).
+static void usar_estilos(void)
+{
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        moldes[s] = estilos[estilo_cartucho[s]];
+}
+
 // Retangulos do label, iguais a res/cartuchos.json (gerado por tools/gerar_cartuchos.py).
 static void carregar_moldes(const char *res)
 {
@@ -655,13 +679,14 @@ static void carregar_moldes(const char *res)
     for (int s = 0; s < NUM_SISTEMAS; s++) {
         char nome[64];
         snprintf(nome, sizeof(nome), "cartucho-%s.png", SISTEMAS[s].chave);
-        moldes[s].foco = carregar_png(res, nome);
+        estilos[s].foco = carregar_png(res, nome);
         snprintf(nome, sizeof(nome), "cartucho-%s-vizinho.png", SISTEMAS[s].chave);
-        moldes[s].vizinho = carregar_png(res, nome);
-        moldes[s].foco_sombra = NULL; // feita em aplicar_tema: depende da cor do tema
-        moldes[s].label_foco = LABEL_FOCO[s];
-        moldes[s].label_vizinho = LABEL_VIZINHO[s];
+        estilos[s].vizinho = carregar_png(res, nome);
+        estilos[s].foco_sombra = NULL; // feita em aplicar_tema: depende da cor do tema
+        estilos[s].label_foco = LABEL_FOCO[s];
+        estilos[s].label_vizinho = LABEL_VIZINHO[s];
     }
+    usar_estilos();
 }
 
 SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa)
@@ -845,13 +870,14 @@ static void aplicar_tema(const tema_t *novo)
 {
     tema = novo;
     for (int s = 0; s < NUM_SISTEMAS; s++) {
-        if (moldes[s].foco_sombra)
-            SDL_FreeSurface(moldes[s].foco_sombra);
-        moldes[s].foco_sombra = copiar(moldes[s].foco);
-        tingir(moldes[s].foco_sombra, COR_SOMBRA, 1);
+        if (estilos[s].foco_sombra)
+            SDL_FreeSurface(estilos[s].foco_sombra);
+        estilos[s].foco_sombra = copiar(estilos[s].foco);
+        tingir(estilos[s].foco_sombra, COR_SOMBRA, 1);
         for (int i = 0; i < JANELA_CACHE; i++)
             liberar_cache(&cache[s][i]);
     }
+    usar_estilos();
 
     // Fundo com a grade de pontos (cor da borda), desenhado uma vez: a cada
     // quadro so se copia esta superficie.
@@ -1161,6 +1187,7 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e imagem trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_IMAGEM,
+               AJ_CARTUCHOS,
                AJ_WIFI,
                AJ_CONECTAR,
                AJ_CAPAS,
@@ -1168,9 +1195,10 @@ typedef enum { AJ_TEMA,
                AJ_ARMAZENAMENTO,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Wi-Fi", "Conectar celular",
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Cartuchos", "Wi-Fi", "Conectar celular",
                                                   "Buscar capas", "Controles", "Armazenamento", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CAPAS, IC_WIFI, IC_CELULAR,
+                                                   IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
 // jogo" com o valor "Pixel perfect" sozinho nao explicava.
@@ -1184,6 +1212,8 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_IMAGEM:
         return imagem_cheia ? "Amplia ao máximo, sem distorcer."
                             : "Escala inteira: pixels nítidos.";
+    case AJ_CARTUCHOS:
+        return "Modelo do cartucho de cada sistema.";
     case AJ_WIFI:
         return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
@@ -1241,6 +1271,38 @@ static void desenhar_ajustes(int selecionado)
     }
     bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM;
     desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
+}
+
+// ------------------------------------------------------------ cartuchos
+//
+// Ajustes > Cartuchos: o modelo de cartucho de cada sistema. O padrao e o do
+// GB em todos; esquerda/direita trocam o modelo do sistema selecionado.
+
+#define CARTUCHOS_LARGURA 330 // lista; a previa fica a direita
+
+static void desenhar_cartuchos(int selecionado)
+{
+    desenhar_fundo();
+    desenhar_topo("Cartuchos", NULL);
+    for (int i = 0; i < NUM_SISTEMAS; i++) {
+        int y = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_1), cy = y + AJUSTES_LINHA / 2;
+        if (i == selecionado)
+            faixa_foco(MARGEM, y, CARTUCHOS_LARGURA, AJUSTES_LINHA);
+        texto(fonte_body, SISTEMAS[i].rotulo, COR_TEXTO, MARGEM + PILULA_PADDING, cy, false);
+        char valor[32];
+        snprintf(valor, sizeof(valor), "< %s >", SISTEMAS[estilo_cartucho[i]].rotulo);
+        texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
+              MARGEM + CARTUCHOS_LARGURA - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+    }
+    // Previa do modelo escolhido para o sistema selecionado, com o label vazio
+    const molde_t *m = &estilos[estilo_cartucho[selecionado]];
+    SDL_Surface *previa = copiar(m->vizinho);
+    SDL_FillRect(previa, (SDL_Rect *)&m->label_vizinho, mapear(previa, COR_DESTAQUE));
+    SDL_Rect onde = {MARGEM + CARTUCHOS_LARGURA + (640 - 2 * MARGEM - CARTUCHOS_LARGURA - previa->w) / 2,
+                     240 - previa->h / 2, 0, 0};
+    SDL_BlitSurface(previa, NULL, screen, &onde);
+    SDL_FreeSurface(previa);
+    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
 // ------------------------------------------------------------- controles
@@ -2511,6 +2573,7 @@ int main(int argc, char **argv)
     // Controles e Sobre abrem por cima dos Ajustes (AJ_CONTROLES/AJ_SOBRE); B volta. -1: nenhuma.
     int ajuste_tela = -1;
     int controles_pagina = 0; // Ajustes > Controles: atalhos ou o mapa de um sistema
+    int cartucho_sel = 0;     // Ajustes > Cartuchos: o sistema selecionado
     // Conectar celular abre dos Ajustes ou da biblioteca vazia (A) e volta para la.
     bool em_conectar = false;
     // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
@@ -2642,6 +2705,22 @@ int main(int argc, char **argv)
                 if (em_ajustes && ajuste_tela >= 0) {
                     if (k == BTN_B)
                         ajuste_tela = -1;
+                    else if (ajuste_tela == AJ_CARTUCHOS) {
+                        if (k == BTN_UP && cartucho_sel > 0)
+                            cartucho_sel--;
+                        else if (k == BTN_DOWN && cartucho_sel < NUM_SISTEMAS - 1)
+                            cartucho_sel++;
+                        else if (k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) {
+                            int e = estilo_cartucho[cartucho_sel];
+                            estilo_cartucho[cartucho_sel] = (e + (k == BTN_LEFT ? NUM_SISTEMAS - 1 : 1)) % NUM_SISTEMAS;
+                            usar_estilos();
+                            esvaziar_cache(); // os cartuchos compostos mudam de molde
+                            registro_evento(REG_LAUNCHER, "cartucho_trocado", "sistema=%s estilo=%s",
+                                            SISTEMAS[cartucho_sel].chave,
+                                            SISTEMAS[estilo_cartucho[cartucho_sel]].chave);
+                            salvar_estado(arq_estado, sistema);
+                        }
+                    }
                     else if (ajuste_tela == AJ_CONTROLES && (k == BTN_L1 || k == BTN_LEFT))
                         controles_pagina = (controles_pagina + CONTROLES_PAGINAS - 1) % CONTROLES_PAGINAS;
                     else if (ajuste_tela == AJ_CONTROLES && (k == BTN_R1 || k == BTN_RIGHT))
@@ -2663,6 +2742,10 @@ int main(int argc, char **argv)
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
                         registro_evento(REG_LAUNCHER, "tema_trocado", "tema=%s", tema == &TEMA_CLARO ? "claro" : "escuro");
                         salvar_estado(arq_estado, sistema); // o bootScreen (desligar, abrir, salvar) le o tema daqui
+                    }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CARTUCHOS) {
+                        cartucho_sel = sistema; // abre no sistema que esta na tela
+                        ajuste_tela = AJ_CARTUCHOS;
                     }
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_WIFI) {
                         wifi_abrir();
@@ -2877,6 +2960,10 @@ int main(int argc, char **argv)
         else if (em_ajustes && ajuste_tela == AJ_WIFI) {
             reg_tela("wifi");
             wifi_desenhar();
+        }
+        else if (em_ajustes && ajuste_tela == AJ_CARTUCHOS) {
+            reg_tela("cartuchos");
+            desenhar_cartuchos(cartucho_sel);
         }
         else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
             reg_tela("armazenamento");
