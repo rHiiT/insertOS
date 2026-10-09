@@ -37,7 +37,7 @@ typedef enum { MR_DESEMPENHO,
                MR_POR_JOGO,
                MR_BRILHO,
                MR_VOLUME,
-               MR_BORDAS,
+               MR_IMAGEM,
                MR_WIFI,
                MR_AJUSTES_RA,
                NUM_ITENS } item_mr_t;
@@ -161,11 +161,11 @@ static void alternar_por_jogo(void)
     }
 }
 
-// ----------------------------------------------------------------- bordas
+// ----------------------------------------------------------------- imagem
 
 // No jogo, o launcher (que grava o estado) nao esta aberto: a troca vai
-// direto para a linha "bordas" do estado, sem mexer nas outras.
-static void gravar_bordas(void)
+// direto para a linha "imagem" do estado, sem mexer nas outras.
+static void gravar_imagem(void)
 {
     char tmp[sizeof(arq_estado) + 8], linha[MAX_CAMINHO + 16];
     snprintf(tmp, sizeof(tmp), "%s.novo", arq_estado);
@@ -177,10 +177,10 @@ static void gravar_bordas(void)
     }
     bool gravou = false;
     while (ent && fgets(linha, sizeof(linha), ent)) {
-        if (strncmp(linha, "bordas\t", 7) == 0) {
+        if (strncmp(linha, "imagem\t", 7) == 0) {
             if (gravou)
                 continue;
-            snprintf(linha, sizeof(linha), "bordas\t%s\n", bordas_desfoque ? "desfoque" : "pretas");
+            snprintf(linha, sizeof(linha), "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
             gravou = true;
         }
         fputs(linha, sai);
@@ -188,7 +188,7 @@ static void gravar_bordas(void)
     if (ent)
         fclose(ent);
     if (!gravou)
-        fprintf(sai, "bordas\t%s\n", bordas_desfoque ? "desfoque" : "pretas");
+        fprintf(sai, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
     if (fclose(sai) == 0)
         rename(tmp, arq_estado);
     else
@@ -232,7 +232,7 @@ void menu_rapido_abrir(const char *estado, bool jogo, const char *caminho_rom)
         itens[num_itens++] = MR_POR_JOGO;
     itens[num_itens++] = MR_BRILHO;
     itens[num_itens++] = MR_VOLUME;
-    itens[num_itens++] = MR_BORDAS;
+    itens[num_itens++] = MR_IMAGEM;
     itens[num_itens++] = MR_WIFI;
     if (!no_jogo)
         itens[num_itens++] = MR_AJUSTES_RA;
@@ -252,8 +252,8 @@ void menu_rapido_fechar(void)
 {
     if (aberto) // como ficou ao fechar; o perfil aplicado o desempenho.sh tambem registra
         registro_resultado(REG_LAUNCHER, "menu_rapido", NULL, registro_fim(aberto_desde),
-                           "no_jogo=%d perfil=%s por_jogo=%d brilho=%d volume=%d bordas_desfoque=%d", no_jogo,
-                           PERFIL_CHAVE[perfil_atual()], por_jogo, brilho, volume, bordas_desfoque);
+                           "no_jogo=%d perfil=%s por_jogo=%d brilho=%d volume=%d imagem_cheia=%d", no_jogo,
+                           PERFIL_CHAVE[perfil_atual()], por_jogo, brilho, volume, imagem_cheia);
     if (timer) {
         SDL_RemoveTimer(timer);
         timer = NULL;
@@ -294,10 +294,10 @@ static void ajustar(item_mr_t it, int dir)
         if (dir && volume + dir >= 0 && volume + dir <= SISTEMA_VOLUME_MAX)
             menu_rapido_volume(dir);
         break;
-    case MR_BORDAS:
-        bordas_desfoque = !bordas_desfoque;
+    case MR_IMAGEM:
+        imagem_cheia = !imagem_cheia;
         if (no_jogo)
-            gravar_bordas(); // na biblioteca o launcher grava o estado ao sair
+            gravar_imagem(); // na biblioteca o launcher grava o estado ao sair
         break;
     case MR_WIFI: {
         bool ligado, mudando;
@@ -445,13 +445,13 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
         barra(xl, c2, xr - xl, b ? brilho : volume, b ? SISTEMA_BRILHO_MAX : SISTEMA_VOLUME_MAX);
         return;
     }
-    case MR_BORDAS:
+    case MR_IMAGEM:
         desenhar_icone(IC_BORDAS, xi + 12, c1, COR_TEXTO);
-        // No jogo o rotulo curto da lugar ao aviso: o RetroArch so le o fundo ao abrir o jogo
-        texto(fonte_body, no_jogo ? "Bordas" : "Bordas do jogo", COR_TEXTO, xl, c1, false);
+        // No jogo o aviso fica ao lado: o RetroArch so le a imagem ao abrir o jogo
+        texto(fonte_body, "Imagem do jogo", COR_TEXTO, xl, c1, false);
         if (no_jogo)
             texto(fonte_body, "Ao reabrir", COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, "Ao reabrir"), c1, false);
-        escolha(bordas_desfoque ? "Desfoque" : "Pretas", xl, c2, focado);
+        escolha(imagem_cheia ? "Tela cheia" : "Pixel perfect", xl, c2, focado);
         return;
     case MR_WIFI: {
         bool ligado, mudando;

@@ -550,21 +550,29 @@ force_retroarch_cfg() {
     # Enable network commands in RetroArch
     # insertOS: jogo como no console original, sem hotkeys do RetroArch.
     # Reaplicado a cada jogo porque o MENU+A da biblioteca abre os ajustes do RA.
-    # Imagem pixel perfect: escala inteira, sem filtro, proporcao do core
-    # (GB/GBC/PICO-8 em 3x, GBA em 2x). As bordas recebem o fundo desfocado que
-    # o launcher gera ao inserir o cartucho (/tmp/insert_fundo.cfg, overlay);
-    # sem ele (bordas pretas nos Ajustes), nenhum overlay.
+    # Imagem pixel perfect (padrao): escala inteira, sem filtro, proporcao do
+    # core (GB/GBC/PICO-8 em 3x, GBA em 2x). Tela cheia (Ajustes > Imagem do
+    # jogo; o launcher cria /tmp/insert_cheia ao inserir o cartucho): maior
+    # tamanho que cabe sem distorcer, com filtro bilinear. As bordas recebem o
+    # fundo do launcher (/tmp/insert_fundo.cfg, overlay); sem ele, nenhum.
     if [ -f /tmp/insert_fundo.cfg ]; then
         overlay=/tmp/insert_fundo.cfg
     else
         overlay=""
     fi
+    if [ -f /tmp/insert_cheia ]; then
+        escala_inteira=false
+        filtro_ipu=1
+    else
+        escala_inteira=true
+        filtro_ipu=2
+    fi
     cat > /tmp/onion_ra_patch.cfg <<- EOM
 network_cmd_enable = "true"
-video_scale_integer = "true"
+video_scale_integer = "$escala_inteira"
 video_scale_integer_overscale = "false"
 video_smooth = "false"
-video_dingux_ipu_filter_type = "2"
+video_dingux_ipu_filter_type = "$filtro_ipu"
 aspect_ratio_index = "22"
 input_overlay = "$overlay"
 input_overlay_enable = "true"

@@ -74,8 +74,9 @@ static SDL_Surface *video;
 static SDL_Surface *tela_hw;       // so no aparelho: ver apresentar
 const tema_t *tema = &TEMA_ESCURO; // escuro e o padrao
 static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito em aplicar_tema
-// Bordas em volta do jogo: fundo desfocado da capa (padrao) ou pretas. Ver gerar_fundo_jogo.
-bool bordas_desfoque = true;
+// Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
+// tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
+bool imagem_cheia = false;
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -224,7 +225,7 @@ static int visiveis(void)
 // ------------------------------------------------------------------ estado
 
 // Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>"
-// "tema\t<escuro|claro>" e "bordas\t<desfoque|pretas>".
+// "tema\t<escuro|claro>" e "imagem\t<pixel|cheia>".
 static int carregar_estado(const char *arquivo)
 {
     int sistema = -1;
@@ -236,10 +237,12 @@ static int carregar_estado(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
-        if (tab && strncmp(linha, "bordas\t", 7) == 0) {
-            bordas_desfoque = strcmp(tab + 1, "pretas") != 0;
+        if (tab && strncmp(linha, "imagem\t", 7) == 0) {
+            imagem_cheia = strcmp(tab + 1, "cheia") == 0;
             continue;
         }
+        if (tab && strncmp(linha, "bordas\t", 7) == 0) // estado antigo: a linha some ao salvar
+            continue;
         if (tab && strncmp(linha, "tema\t", 5) == 0) {
             tema = strcmp(tab + 1, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
             continue;
@@ -267,7 +270,7 @@ static void salvar_estado(const char *arquivo, int sistema)
         return;
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
-    fprintf(f, "bordas\t%s\n", bordas_desfoque ? "desfoque" : "pretas");
+    fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -862,7 +865,7 @@ static void aplicar_tema(const tema_t *novo)
         }
 }
 
-// O celular (Conectar celular > Ajustes) muda o tema e as bordas direto no
+// O celular (Conectar celular > Ajustes) muda o tema e a imagem direto no
 // estado: o launcher grava o seu ao abrir a tela e rele estas duas linhas ao
 // fechar, sem mexer no foco das pilhas.
 static void reler_aparencia(const char *arquivo)
@@ -874,8 +877,8 @@ static void reler_aparencia(const char *arquivo)
     char linha[MAX_CAMINHO + 16];
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
-        if (strncmp(linha, "bordas\t", 7) == 0)
-            bordas_desfoque = strcmp(linha + 7, "pretas") != 0;
+        if (strncmp(linha, "imagem\t", 7) == 0)
+            imagem_cheia = strcmp(linha + 7, "cheia") == 0;
         else if (strncmp(linha, "tema\t", 5) == 0)
             novo = strcmp(linha + 5, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
     }
@@ -1154,21 +1157,21 @@ static void desenhar_vazio(void)
     desenhar_acoes("X", "Ajustes", 0, "A", "Conectar celular");
 }
 
-// Ajustes: lista de itens. Tema e bordas trocam na hora; os demais abrem uma tela.
+// Ajustes: lista de itens. Tema e imagem trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
-               AJ_BORDAS,
+               AJ_IMAGEM,
                AJ_WIFI,
                AJ_CONECTAR,
                AJ_CAPAS,
                AJ_CONTROLES,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Bordas do jogo", "Wi-Fi", "Conectar celular",
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Wi-Fi", "Conectar celular",
                                                   "Buscar capas", "Controles", "Sobre"};
 static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_SOBRE};
 
-// O que o item faz, numa linha de ajuda sob o item selecionado. "Bordas do
-// jogo" com o icone de moldura e o valor "Desfoque" sozinhos nao explicavam.
+// O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
+// jogo" com o valor "Pixel perfect" sozinho nao explicava.
 // Uma linha so (ate 40 caracteres): com 6 itens, uma ajuda de 2 linhas
 // empurrava o ultimo para baixo das acoes.
 static const char *ajuste_ajuda(ajuste_t i)
@@ -1176,9 +1179,9 @@ static const char *ajuste_ajuda(ajuste_t i)
     switch (i) {
     case AJ_TEMA:
         return "Cores da interface: escuro ou claro.";
-    case AJ_BORDAS:
-        return bordas_desfoque ? "Pinta as laterais com as cores da capa."
-                               : "Deixa as laterais do jogo pretas.";
+    case AJ_IMAGEM:
+        return imagem_cheia ? "Amplia ao máximo, sem distorcer."
+                            : "Escala inteira: pixels nítidos.";
     case AJ_WIFI:
         return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
@@ -1207,8 +1210,8 @@ static void desenhar_ajustes(int selecionado)
         desenhar_icone(ic, x + 12, cy, COR_TEXTO);
         texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x_rotulo, cy, false);
         char valor[64];
-        if (i == AJ_BORDAS)
-            snprintf(valor, sizeof(valor), "< %s >", bordas_desfoque ? "Desfoque" : "Pretas");
+        if (i == AJ_IMAGEM)
+            snprintf(valor, sizeof(valor), "< %s >", imagem_cheia ? "Tela cheia" : "Pixel perfect");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         else if (i == AJ_WIFI) {
@@ -1232,7 +1235,7 @@ static void desenhar_ajustes(int selecionado)
             y += n * AJUDA_LINHA + ESPACO_2;
         }
     }
-    bool abre = selecionado != AJ_TEMA && selecionado != AJ_BORDAS;
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM;
     desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
 }
 
@@ -1972,6 +1975,28 @@ static const SDL_Rect AREA_JOGO[NUM_SISTEMAS] = {
     {128, 48, 384, 384},
 };
 
+// Resolucao nativa do core, para a tela cheia: a imagem cresce ate encostar
+// num dos lados da tela, mantendo a proporcao (GB 533x480, GBA 640x427, PICO-8 480x480).
+static const SDL_Rect NATIVO_JOGO[NUM_SISTEMAS] = {
+    {0, 0, 160, 144},
+    {0, 0, 160, 144},
+    {0, 0, 240, 160},
+    {0, 0, 128, 128},
+};
+
+static SDL_Rect area_do_jogo(int sistema)
+{
+    if (!imagem_cheia)
+        return AREA_JOGO[sistema];
+    SDL_Rect n = NATIVO_JOGO[sistema], a;
+    bool pela_largura = 640 * n.h < 480 * n.w; // 640/w < 480/h
+    a.w = pela_largura ? 640 : (480 * n.w + n.h / 2) / n.h;
+    a.h = pela_largura ? (640 * n.h + n.w / 2) / n.w : 480;
+    a.x = (640 - a.w) / 2;
+    a.y = (480 - a.h) / 2;
+    return a;
+}
+
 static Uint32 crc_png(Uint32 crc, const Uint8 *p, size_t n)
 {
     static Uint32 tabela[256];
@@ -2064,25 +2089,33 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
     return ok;
 }
 
-// Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo; com
-// bordas pretas, apaga os dois. Pasta: INSERT_FUNDO ou /tmp.
+// Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo e,
+// na tela cheia, o marcador insert_cheia que o runtime.sh le. Sem jogo, apaga
+// tudo. Pasta: INSERT_FUNDO ou /tmp.
 static void gerar_fundo_jogo(const jogo_t *j)
 {
     const char *pasta = getenv("INSERT_FUNDO");
-    char png[MAX_CAMINHO], cfg[MAX_CAMINHO];
+    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO];
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
+    snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
     remove(png);
     remove(cfg);
-    if (!bordas_desfoque || !j)
+    remove(cheia);
+    if (!j)
         return;
+    if (imagem_cheia) {
+        FILE *m = fopen(cheia, "w");
+        if (m)
+            fclose(m);
+    }
 
     // Copia fundo_grade (fundo do launcher) para RGBA, com um buraco
     // transparente onde o jogo aparece.
     Uint8 *rgba = malloc(640 * 480 * 4);
     if (!rgba)
         return;
-    SDL_Rect area = AREA_JOGO[j->sistema];
+    SDL_Rect area = area_do_jogo(j->sistema);
     SDL_LockSurface(fundo_grade);
     for (int y = 0; y < 480; y++) {
         Uint32 *linha = (Uint32 *)((Uint8 *)fundo_grade->pixels + y * fundo_grade->pitch);
@@ -2278,7 +2311,7 @@ static int modo_menu_rapido(int argc, char **argv)
         return 1;
     }
     carregar_icones(res);
-    carregar_estado(arq_estado); // tema e bordas (sem jogos carregados, o resto nao conta)
+    carregar_estado(arq_estado); // tema e imagem (sem jogos carregados, o resto nao conta)
 
     // Atras do painel: o jogo (o que esta no fb) ou, no PC, a imagem dada
     SDL_Surface *fundo = superficie_32(640, 480);
@@ -2595,9 +2628,9 @@ int main(int argc, char **argv)
                         ajuste_sel--;
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
-                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_BORDAS) {
-                        bordas_desfoque = !bordas_desfoque;
-                        registro_evento(REG_LAUNCHER, "bordas_trocadas", "desfoque=%d", bordas_desfoque);
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
+                        imagem_cheia = !imagem_cheia;
+                        registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d", imagem_cheia);
                     }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
@@ -2610,7 +2643,7 @@ int main(int argc, char **argv)
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CAPAS)
                         sgdb_abrir_lote();
                     else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_CONECTAR) {
-                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e imagem
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }
@@ -2703,7 +2736,7 @@ int main(int argc, char **argv)
                 }
                 if (vazio) {
                     if (k == BTN_A) {
-                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e bordas
+                        salvar_estado(arq_estado, sistema); // o celular le e muda tema e imagem
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
                     }

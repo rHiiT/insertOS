@@ -1,7 +1,7 @@
 // Menu rapido (docs/ux/menu-rapido.md), como o botao "..." do Steam Deck:
 // MENU + A abre um painel a direita, por cima da tela atual, com o que se
 // muda no meio do jogo sem sair dele: desempenho (perfil geral ou so deste
-// jogo), brilho, volume, bordas do jogo e Wi-Fi, e a bateria no topo.
+// jogo), brilho, volume, imagem do jogo e Wi-Fi, e a bateria no topo.
 // Cima/baixo escolhe, esquerda/direita ajusta, B ou MENU + A fecham.
 //
 // Na biblioteca o launcher desenha o painel sobre a tela dele. No jogo o
@@ -19,7 +19,7 @@ typedef enum { MR_SEGUE,
                MR_FECHOU,
                MR_RETROARCH } mr_resultado_t; // RETROARCH: abrir os ajustes do RetroArch (so na biblioteca)
 
-// `arq_estado`: estado do launcher (tema e bordas) e, ao lado dele,
+// `arq_estado`: estado do launcher (tema e imagem) e, ao lado dele,
 // "<estado>.desempenho" com os perfis. `no_jogo`: aberto por cima de um
 // jogo; `rom` e o jogo (NULL ou "" sem jogo, como nos ajustes do RetroArch).
 // Abre com o MENU segurado (quem abre e o MENU + A).

@@ -16,13 +16,25 @@ O GBA não cabe em 3× (720 px > 640). Em 2× a imagem tem cerca de 53×36 mm (a
 
 Configuração do RetroArch, reaplicada a cada jogo pelo `force_retroarch_cfg` do `runtime.sh`: `video_scale_integer = true`, `video_smooth = false`, `video_dingux_ipu_filter_type = 2` (vizinho mais próximo), `aspect_ratio_index = 22` (proporção do core). O override do gpSP tinha `aspect_ratio_index = 23` (viewport 640×480, GBA esticado) e passou a 22.
 
-## Bordas: desfoque estático
+## Tela cheia
 
-As bordas que sobram em volta do jogo recebem um fundo desfocado com as cores da capa, em vez de preto (Ajustes › Bordas do jogo: Desfoque, padrão, ou Pretas).
+Ajustes › Imagem do jogo (ou MENU + A, ou a página do celular) alterna **Pixel perfect** (padrão, acima) e **Tela cheia**: a imagem cresce até encostar num dos lados da tela de 640×480, mantendo a proporção do core, sem escala inteira.
+
+| Sistema | Área na tela cheia (l×a) |
+|---|---|
+| GB / GBC | 533×480 (faixas de 53 px nas laterais) |
+| GBA | 640×427 (faixas de 26 px em cima e embaixo) |
+| PICO-8 | 480×480 |
+
+No RetroArch: `video_scale_integer = false` e `video_dingux_ipu_filter_type = 1` (bilinear: com escala fracionária o vizinho mais próximo deixa colunas de pixels de larguras diferentes). `aspect_ratio_index = 22` continua. O launcher grava o estado `imagem<TAB>pixel|cheia` e, ao inserir o cartucho, cria `/tmp/insert_cheia` quando a tela cheia está ligada; o `force_retroarch_cfg` do `runtime.sh` lê esse marcador. A troca vale ao reabrir o cartucho.
+
+## Bordas: fundo do launcher
+
+As faixas que sobram em volta do jogo (nos dois modos) recebem o fundo do tema do launcher (cor + grade de pontos), em vez de preto.
 
 - O launcher gera o fundo **uma vez, ao inserir o cartucho** (`gerar_fundo_jogo`): a capa (a mesma do cartucho) é reduzida a 8×6 cores pela média de cada área, ampliada de forma suave para 640×480 e misturada 45% com preto. Sem capa, degradê da cor do label gerado até a cor do sistema.
 - O resultado vai para `/tmp/insert_fundo.png` (PNG RGBA sem compressão, ~1,2 MB na memória) com um buraco transparente exatamente na área do jogo, e `/tmp/insert_fundo.cfg`, overlay do RetroArch. Custo zero durante o jogo.
-- Bordas pretas: o launcher apaga os dois arquivos e o `runtime.sh` aplica `input_overlay = ""`.
+- Sem jogo (ajustes do RetroArch): o launcher apaga os dois arquivos e o `runtime.sh` aplica `input_overlay = ""`. O buraco do overlay segue a área do modo escolhido (`area_do_jogo`).
 
 Desfoque ao vivo (fundo acompanhando a cena) exigiria mexer no driver de vídeo do RetroArch ou um frontend próprio; fica para o marco do motor próprio.
 

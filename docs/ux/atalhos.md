@@ -11,7 +11,7 @@
 | VOL+ / VOL− | Volume | `keymon.c`, `HW_BTN_VOLUME_*` |
 | MENU + ↑ / ↓ | Brilho + / − | `keymon.c`, `HW_BTN_UP` / `HW_BTN_DOWN` |
 | MENU + R1 | Screenshot | `keymon.c`, `HW_BTN_R1` |
-| MENU + A | Menu rápido: desempenho, brilho, volume, bordas do jogo, Wi-Fi e bateria (abaixo) | biblioteca: `insertLauncher/menu_rapido.c`; jogo: `keymon/menu_rapido_jogo.h` |
+| MENU + A | Menu rápido: desempenho, brilho, volume, imagem do jogo, Wi-Fi e bateria (abaixo) | biblioteca: `insertLauncher/menu_rapido.c`; jogo: `keymon/menu_rapido_jogo.h` |
 | MENU (segurar, sozinho) | Mostra a tela de atalhos; soltar fecha | biblioteca: `insertLauncher/atalhos.c`; jogo: `keymon/atalhos_jogo.h` |
 
 No jogo, o `keymon` segura a entrada enquanto o MENU está apertado (`keyinput_disable`, em `menuButtonAction.h`): o botão do atalho não chega ao jogo.
@@ -108,7 +108,7 @@ Painel à direita, por cima da biblioteca (qualquer tela, menos Conectar celular
 | Atalho | Ação |
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
-| ← / → | Ajusta o item: perfil de desempenho, brilho, volume, bordas, Wi-Fi |
+| ← / → | Ajusta o item: perfil de desempenho, brilho, volume, imagem do jogo, Wi-Fi |
 | A | Alterna o item (perfil seguinte, Sim/Não, Ligado/Desligado); em Ajustes do RetroArch (só na biblioteca), abre |
 | VOL+ / VOL− | Volume (no jogo, a barra do painel acompanha) |
 | B ou MENU + A | Fecha (no jogo, o jogo continua de onde estava) |
@@ -123,7 +123,7 @@ Painel à direita, por cima da biblioteca (qualquer tela, menos Conectar celular
 | A ou → em Wi-Fi, Conectar celular, Buscar capas, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Bordas do jogo** (desfoque, padrão, ou pretas; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Bordas do jogo: "Pinta as laterais com as cores da capa."). A ajuda cabe numa linha (até 40 caracteres).
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perfect, padrão, ou tela cheia; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Imagem do jogo: "Escala inteira: pixels nítidos."). A ajuda cabe numa linha (até 40 caracteres).
 
 ### Controles
 

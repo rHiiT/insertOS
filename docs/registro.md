@@ -55,10 +55,10 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `jogo_inserido` | `sistema`, `nome`, `arquivo`, `capa` (a que o cartucho mostra: `jogo`, `cartao`, `gerada`), `escolha` (`auto` ou a escolhida nas Opções), `na_biblioteca_ms` | `ok`; ms do A até o launcher sair (inclui o mapa dos controles) |
 | `insercao_cancelada` | `sistema`, `nome`, `etapa`: `animacao` ou `controles` (B) | |
 | `tema_trocado` | `tema`: `claro` ou `escuro` | |
-| `bordas_trocadas` | `desfoque`: 0 ou 1 | |
+| `imagem_trocada` | `cheia`: 0 ou 1 | |
 | `capa_trocada` | `sistema`, `nome`, `capa` (Opções do jogo) | |
 | `jogo_apagado` | `sistema`, `nome`, `saves` (apagou os saves junto) | |
-| `menu_rapido` | `no_jogo`, `perfil`, `por_jogo`, `brilho`, `volume`, `bordas_desfoque` (como ficou ao fechar) | ms aberto |
+| `menu_rapido` | `no_jogo`, `perfil`, `por_jogo`, `brilho`, `volume`, `imagem_cheia` (como ficou ao fechar) | ms aberto |
 | `capa_aplicada` | `sistema`, `nome`, `fonte`: `steamgriddb` | |
 | `capa_busca` | `pedido` (`busca`, `grades`, `previa`, `imagem`, `lote`, `aplicar`), `curl`, `http`, `termo` ou `nome` | só falhas: `sem_chave`, `sem_internet`, `chave_recusada`, `sem_curl`, `falha`, `resposta`, `nada_encontrado`, `sem_formato`, `gravar` |
 | `capas_lote` | `jogos`, `feitos`, `aplicadas`, `sem_capa` (Ajustes › Buscar capas) | `ok`, `erro` ou `parado`; ms do lote |

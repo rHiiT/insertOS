@@ -39,7 +39,7 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
 | **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
 | **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
-| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e bordas), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
@@ -230,7 +230,7 @@ Adicionado em 2026-10-08 (alpha.4). Fica no topo da aba Ajustes e no painel do j
  "bios":{"estado":"original|embutida|diferente","opcao":"auto|builtin|official|"},
  "atualizacao":{"etapa":"nada|recebendo|preparando|confirmar|pronta|erro","feito":<bytes>,"total":<bytes>,
                 "atual":"v…","nova":"v…","erro":"…"},
- "ajustes":{"tema":"escuro|claro","bordas":"desfoque|pretas","desempenho":"economia|equilibrado|maximo",
+ "ajustes":{"tema":"escuro|claro","imagem":"pixel|cheia","desempenho":"economia|equilibrado|maximo",
             "jogos":{"GBA/Jogo.gba":"maximo"}}}
 ```
 
@@ -249,13 +249,13 @@ O celular grava **nos mesmos arquivos e no mesmo formato** que o console usa:
 | Ajuste | Onde | Formato |
 |---|---|---|
 | Tema (Escuro, Claro) | estado do launcher (`.tmp_update/config/insertLauncher.state`) | linha `tema<TAB>escuro\|claro`; as outras linhas ficam como estão |
-| Bordas do jogo (Desfoque, Pretas) | o mesmo estado | linha `bordas<TAB>desfoque\|pretas` (como o `gravar_bordas` do menu rápido) |
+| Imagem do jogo (Pixel perfect, Tela cheia) | o mesmo estado | linha `imagem<TAB>pixel\|cheia` (como o `gravar_imagem` do menu rápido) |
 | Desempenho geral (Economia, Equilibrado, Máximo) | `insertLauncher.state.desempenho` | linha `*<TAB><perfil>` (como o `gravar_escolha` do menu rápido; o `desempenho.sh qual` lê igual) |
 | Desempenho do jogo (painel do jogo) | o mesmo arquivo | linha `<caminho da ROM><TAB><perfil>`; "Igual ao geral" apaga a linha (o "Perfil por jogo: Não") |
 
-- Rotas: `POST /api/sistema/ajustes` com `tema`, `bordas` e/ou `desempenho`; `POST /api/sistema/desempenho` com `jogo` (id da página, "GBA/Jogo.gba") e `perfil` (vazio = geral). Valor fora da lista: 400; jogo que não existe, com `..`, oculto ou com caractere de controle: 404. Ambas devolvem `{"ajustes":{…}}`.
-- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e bordas mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças. No painel do jogo, **Desempenho** fica logo abaixo da capa: "Igual ao geral (Equilibrado)", Economia, Equilibrado, Máximo.
-- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `bordas` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. O desempenho geral vale na hora (o servidor roda `desempenho.sh aplicar`, como o menu rápido); o de um jogo vale ao abrir o jogo (o `runtime.sh` já aplica).
+- Rotas: `POST /api/sistema/ajustes` com `tema`, `imagem` e/ou `desempenho`; `POST /api/sistema/desempenho` com `jogo` (id da página, "GBA/Jogo.gba") e `perfil` (vazio = geral). Valor fora da lista: 400; jogo que não existe, com `..`, oculto ou com caractere de controle: 404. Ambas devolvem `{"ajustes":{…}}`.
+- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e imagem mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças. No painel do jogo, **Desempenho** fica logo abaixo da capa: "Igual ao geral (Equilibrado)", Economia, Equilibrado, Máximo.
+- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `imagem` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. O desempenho geral vale na hora (o servidor roda `desempenho.sh aplicar`, como o menu rápido); o de um jogo vale ao abrir o jogo (o `runtime.sh` já aplica).
 
 ### BIOS do GBA
 
