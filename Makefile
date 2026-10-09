@@ -153,6 +153,7 @@ core: $(CACHE)/.setup
 	@cd $(SRC_DIR)/cpuclock && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/insertLauncher && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/insertServidor && BUILD_DIR=$(BIN_DIR) make
+	@cd $(SRC_DIR)/insertMotor && BUILD_DIR=$(BIN_DIR) make
 
 # Build dependencies for installer
 	@mkdir -p $(INSTALLER_DIR)/bin

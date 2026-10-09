@@ -288,6 +288,16 @@ Sem limite (`INSERT_SEM_LIMITE=1`, GBA): 3427 q/s, 0,29 ms de CPU por quadro.
 - **PC:** com o motor rodando (áudio SDL "dummy" e sem áudio) e também depois de `SIGSTOP`/`SIGCONT`, `SIGTERM` fez o motor sair com 0 em menos de 0,1 s com `.srm` e `.state.auto` gravados. O `keymon` compila na toolchain do Miyoo; o encadeamento todo só se vê no aparelho.
 - **Fora do 3b (marco 6):** o motor ainda não é iniciado por nenhum `launch.sh`; a tela de atalhos continua pausando o RA pela rede (`retroarch_pause`), e o painel do menu rápido no jogo usa o RA. No motor isso vira `SIGSTOP`/`SIGCONT` e silenciar o áudio.
 
+## Marco 6: troca por sistema
+
+- **Escolha:** `static/build/.tmp_update/config/motor_cores.conf` lista os cores que abrem no insertMotor, um nome por linha, sem `_libretro` (`gambatte`, `gpsp`, `mgba`, `fake08`). O padrão é a lista **vazia**: tudo segue no RetroArch até alguém ligar um core à mão no cartão. Tirar o core da lista volta ao RA; saves e estados valem nos dois (marco 3a).
+- **Lançamento:** `script/motor.sh` define `motor_se_ativo <core> <rom>`. Os `launch.sh` de GB, GBC, GBA e PICO-8 chamam a função logo antes da linha do RetroArch. Se o core está na lista, o binário `bin/insertMotor` existe e o `.so` do core existe, o processo vira o motor (`exec`) e o `launch.sh` termina ali; senão a função volta sem fazer nada. Match por linha inteira (`grep -qx`): `mgbax` não liga `mgba`. No GBA o nome é `${default_core}`, então o gpSP e o mGBA seguem a lógica de troca que o `launch.sh` já tinha.
+- **Registro de uso:** o `registro_jogo` do `runtime.sh` continua achando o core pela linha `cores/..._libretro.so` do RA, que não mudou.
+- **Build:** a raiz passou a compilar `src/insertMotor` para `build/.tmp_update/bin/insertMotor` junto com o launcher e o servidor.
+- **keymon:** `jogo_pid()` (RetroArch, `ra32` ou `insertMotor`) vale na tela de atalhos (`atalhos_jogo.h`) e no menu rápido (`menu_rapido_jogo.h`), que pausam com `SIGSTOP` e voltam com `SIGCONT`. O `retroarch_pause()` por UDP que vem antes cai no vazio com o motor (ninguém escuta a porta 55355) e o `msleep` que o segue só atrasa a pausa. O motor trata mais de 250 ms sem despejo de áudio como pausa.
+- **PC:** `motor.sh` com lista só de comentários volta ao RA; com `mgba` abre o motor (30 quadros, saída 0); `mgbax` e binário ausente voltam ao RA. As quatro `launch.sh` passam em `sh -n`; o `keymon` compila na toolchain sem avisos.
+- **Fora do marco 6, ainda no RA:** o painel do menu rápido que mexe em opções do RA, o GameSwitcher (`retroarch_save`/`retroarch_load`, `killall retroarch`), o `retroarch_toggleMenu` e o ajuste de governor que o RA faz ao abrir. Antes de ligar o motor num sistema, conferir no aparelho o que o menu rápido e o MENU+A fazem com o motor.
+
 ### Falta para o marco 3 (o que sobrou)
 
 - **Risco novo do áudio para o marco 3:** gravar o estado e a SRAM leva tempo (zlib nível 6 de um estado de centenas de KiB no A7); se for feito no laço, o buffer esvazia. Gravar fora do caminho do áudio, ou realinhar como na pausa (o motor já trata mais de 250 ms sem despejo como pausa).

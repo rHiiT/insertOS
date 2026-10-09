@@ -65,5 +65,8 @@ if [ "$default_core" != "gpsp" ]; then
     echo "core = \"${default_core}_libretro\"" > "$romcfgpath"
 fi
 
+. /mnt/SDCARD/.tmp_update/script/motor.sh
+motor_se_ativo ${default_core} "$1"
+
 cd /mnt/SDCARD/RetroArch
 HOME=/mnt/SDCARD/RetroArch ./retroarch -v -L .retroarch/cores/${default_core}_libretro.so "$1"
