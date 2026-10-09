@@ -11,7 +11,7 @@ INCLUDES = -I$(LIBRETRO) -I$(LAUNCHER)
 LIBRETRO = ../../include/libretro
 # keymap.h (botoes do Miyoo) e simulador.h (janela e controle no PC)
 LAUNCHER = ../insertLauncher
-LDLIBS = -lSDL -ldl -lm
+LDLIBS = -lSDL -ldl -lm -lz
 
 # No aparelho (toolchain com CROSS_COMPILE) o som sai pelo OSS do Onion
 # (saida_oss.c), que precisa do MI_AO; no PC, pelo SDL (saida_sdl.c).

@@ -258,9 +258,30 @@ Sem limite (`INSERT_SEM_LIMITE=1`, GBA): 3427 q/s, 0,29 ms de CPU por quadro.
 - O comportamento depois da tela de atalhos e do modo de espera (`SIGSTOP` com o `audioserver` parado junto).
 - CPU por quadro do gpSP (dynarec), do Gambatte e do fake-08 com o som ligado.
 
-### Falta para o marco 3 (saves)
+## Marco 3a: saves compatíveis com o RA
 
-- `.srm`/`.rtc` crus nas pastas do RA (os caminhos já estão no log), `.state.auto` RASTATE + RZIP (seção (b)), carregar ao abrir e gravar ao sair, gravação segura em `.tmp` + renomear.
-- `SIGTERM` (e o MENU) gravando antes de sair; `check_isInsertMotor` no keymon (ver o plano).
-- zlib no toolchain (`-lz` do sysroot ou embutido).
+`src/insertMotor/saves.c` (+ `.h`). Ao abrir, depois do `retro_load_game`, o motor copia `.srm` e `.rtc` para a memória do core (arquivo maior que o buffer é truncado, como o RA) e carrega o `.state.auto`; ao sair (fim do laço), grava a SRAM e o estado. Toda gravação vai para `<arquivo>.tmp`, `fsync` e `rename`. O `libretro.h` não mudou; o motor passou a linkar `-lz` (o sysroot do Miyoo tem; o `insertServidor` já usa).
+
+- **Leitura do estado:** RZIP (zlib por pedaço), RASTATE cru, ou o formato antigo (arquivo inteiro é do core). Procura o bloco `MEM ` e pula `ACHV`/`RPLY`/desconhecidos. Arquivo cortado ou lixo: o core recusa, o jogo abre do zero e o estado ruim é sobrescrito na saída (o RA também sobrescreve).
+- **Gravação do estado:** RASTATE v1 só com `MEM ` e `END `, em RZIP nível 6, pedaços de 128 KiB (`compress2`).
+- **Como o RA do insertOS:** `autosave_interval = 0`, então a SRAM só é gravada ao sair, igual ao RA. Energia cortada com o jogo aberto perde o progresso desde a abertura, nos dois.
+- **Variáveis novas:** `INSERT_SEM_SAVES=1` (não lê nem grava; usar em medição) e `INSERT_SO_SAVES=1` (abre, carrega, grava de volta e sai sem rodar quadros; gancho de teste).
+
+### Conferido no PC (RA 1.22.2 do apt, mGBA 0.10.5, o mesmo `library_name` `mGBA`)
+
+| Teste | Resultado |
+|---|---|
+| RA grava `.srm` e `.state.auto`; motor carrega e regrava | `.srm` **idêntico byte a byte**; estado com os mesmos blocos (`MEM ` 528 448 bytes, `END `) e pedaço de 131 072 |
+| Payload `MEM ` do estado regravado × o do RA | 12 bytes diferentes, todos nos primeiros 400 bytes (cabeçalho do mGBA). Duas execuções do próprio RA já diferem em 4 bytes (693, 694, 109537, 109538), então são carimbos de tempo/contadores |
+| RA abre o estado gravado pelo motor | `Carregando automaticamente ponto de save ... succeeded`, 528 472 bytes |
+| Estado em RASTATE cru, formato antigo (só o core), lixo, RZIP cortado | os dois primeiros carregam; os dois últimos são recusados sem travar |
+| Corrida normal de 120 quadros em pasta vazia | cria `saves/mGBA/` e `states/mGBA/`; o `.state.auto` sai com **12 758 bytes, igual ao do RA** na mesma cena; nenhum `.tmp` sobra |
+| ASan + UBSan nos casos acima | limpo |
+| ARM (`make with-toolchain`) | compila sem avisos, com `-lz` |
+
+**Não conferido:** Gambatte e fake-08 (não há ROM de GB nem de PICO-8 aqui; o `.rtc` do Gambatte só foi lido pelo caminho comum), e o tempo de gravar no Cortex-A7. O estado de 528 KiB do mGBA comprime em ~12 KiB no PC; o do gpSP no aparelho está por medir (ver o risco do áudio abaixo).
+
+### Falta para o marco 3 (o que sobrou depois do 3a)
+
+- `SIGTERM` (e o MENU) gravando antes de sair; `check_isInsertMotor` no keymon (marco 3b). Hoje só o fim normal do laço (MENU/Esc no PC, `SDL_QUIT`) grava.
 - **Risco novo do áudio para o marco 3:** gravar o estado e a SRAM leva tempo (zlib nível 6 de um estado de centenas de KiB no A7); se for feito no laço, o buffer esvazia. Gravar fora do caminho do áudio, ou realinhar como na pausa (o motor já trata mais de 250 ms sem despejo como pausa).

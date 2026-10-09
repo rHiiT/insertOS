@@ -26,6 +26,7 @@ typedef struct {
     char pasta_saves[MOTOR_CAMINHO];    // <base>/saves/<core>
     char pasta_estados[MOTOR_CAMINHO];  // <base>/states/<core>
     char arquivo_srm[MOTOR_CAMINHO];    // <pasta_saves>/<jogo>.srm
+    char arquivo_rtc[MOTOR_CAMINHO];    // <pasta_saves>/<jogo>.rtc (relogio do cartucho, Gambatte)
     char arquivo_estado[MOTOR_CAMINHO]; // <pasta_estados>/<jogo>.state.auto
 } ambiente_t;
 
