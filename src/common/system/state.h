@@ -46,6 +46,17 @@ bool check_isRetroArch(void)
     return rc;
 }
 
+// insertMotor: o frontend libretro proprio do insertOS (src/insertMotor), no
+// lugar do RetroArch. Conta como jogo para o keymon.
+bool check_isInsertMotor(void)
+{
+    pid_t pid = process_searchpid("insertMotor");
+    if (!pid)
+        return false;
+    system_state_pid = pid;
+    return true;
+}
+
 bool check_isLauncher(void)
 {
     pid_t pid;
@@ -101,7 +112,7 @@ void system_state_update(void)
 {
     if (check_isGameSwitcher())
         system_state = MODE_SWITCHER;
-    else if (check_isRetroArch())
+    else if (check_isRetroArch() || check_isInsertMotor())
         system_state = MODE_GAME;
     else if (check_isLauncher())
         system_state = MODE_LAUNCHER;

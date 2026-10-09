@@ -4,7 +4,8 @@
 // cheia, em escala inteira e sem filtro, com som. O ritmo vem do audio, como
 // o RetroArch do insertOS (audio.c); sem audio, do timing.fps do core.
 // Sem turbo, fast-forward, rewind, hotkeys ou menu: MENU (Esc no PC)
-// encerra. Ao abrir carrega a SRAM (.srm/.rtc) e o estado automatico
+// encerra, e SIGTERM/SIGINT tambem (o keymon manda SIGTERM ao desligar e ao
+// voltar a biblioteca: o motor termina o quadro, grava e sai). Ao abrir carrega a SRAM (.srm/.rtc) e o estado automatico
 // (.state.auto) do RetroArch; ao sair grava os dois no mesmo formato
 // (saves.c, docs/motor/levantamento.md).
 //
@@ -29,6 +30,7 @@
 //   simulador do launcher (src/insertLauncher/simulador.h)
 
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +47,13 @@
 #include "video.h"
 
 static core_t core;
+static volatile sig_atomic_t terminar; // SIGTERM/SIGINT: sai no fim do quadro e grava
+
+static void ao_terminar(int sinal)
+{
+    (void)sinal;
+    terminar = 1;
+}
 
 static long long agora_us(void)
 {
@@ -308,7 +317,14 @@ int main(int argc, char **argv)
     geral = m;
     bool sair = false;
 
-    while (!sair) {
+    // Sem SA_RESTART: a escrita bloqueante no audio acorda e o laco ve a flag.
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = ao_terminar;
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+
+    while (!sair && !terminar) {
         SDL_Event ev;
         sim_repetir();
         avancar_roteiro();
@@ -360,6 +376,8 @@ int main(int argc, char **argv)
             medicao_zerar(&m);
         }
 
+        if (terminar)
+            break;
         if (limite_quadros && ++total >= limite_quadros)
             break;
         // Com som, o quadro ja esperou o dispositivo dentro do retro_run.
