@@ -296,7 +296,7 @@ Sem limite (`INSERT_SEM_LIMITE=1`, GBA): 3427 q/s, 0,29 ms de CPU por quadro.
 - **Build:** a raiz passou a compilar `src/insertMotor` para `build/.tmp_update/bin/insertMotor` junto com o launcher e o servidor.
 - **keymon:** `jogo_pid()` (RetroArch, `ra32` ou `insertMotor`) vale na tela de atalhos (`atalhos_jogo.h`) e no menu rápido (`menu_rapido_jogo.h`), que pausam com `SIGSTOP` e voltam com `SIGCONT`. O `retroarch_pause()` por UDP que vem antes cai no vazio com o motor (ninguém escuta a porta 55355) e o `msleep` que o segue só atrasa a pausa. O motor trata mais de 250 ms sem despejo de áudio como pausa.
 - **PC:** `motor.sh` com lista só de comentários volta ao RA; com `mgba` abre o motor (30 quadros, saída 0); `mgbax` e binário ausente voltam ao RA. As quatro `launch.sh` passam em `sh -n`; o `keymon` compila na toolchain sem avisos.
-- **Fora do marco 6, ainda no RA:** o painel do menu rápido que mexe em opções do RA, o GameSwitcher (`retroarch_save`/`retroarch_load`, `killall retroarch`), o `retroarch_toggleMenu` e o ajuste de governor que o RA faz ao abrir. Antes de ligar o motor num sistema, conferir no aparelho o que o menu rápido e o MENU+A fazem com o motor.
+- **Fora do marco 6, ainda no RA:** o painel do menu rápido que mexe em opções do RA, o `retroarch_toggleMenu` e o ajuste de governor que o RA faz ao abrir. Antes de ligar o motor num sistema, conferir no aparelho o que o menu rápido e o MENU+A fazem com o motor. O GameSwitcher não conta: saiu do insertOS em 2026-10-07 (o `runtime.sh` não o abre mais), então `retroarch_save`/`retroarch_load`/`killall retroarch` do `gs_popMenu.h` e do `gs_overlay.h` não rodam.
 
 ### Falta para o marco 3 (o que sobrou)
 
