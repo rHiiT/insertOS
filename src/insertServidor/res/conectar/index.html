@@ -25,12 +25,21 @@
   --texto: #fafafa; --texto-2: #a1a1aa; --acao: #fafafa; --acao-texto: #09090b;
   --sucesso: #4ade80; --perigo: #f87171; --canto: 2px;
 }
+/* O tema do console (data-tema, vindo de /api/sistema) manda; antes de a pagina
+   saber, segue o do celular */
+:root[data-tema="escuro"] { color-scheme: dark; }
+:root[data-tema="claro"] { color-scheme: light; }
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-tema]) {
     --fundo: #fafafa; --superficie: #ffffff; --borda: #d4d4d8; --destaque: #f4f4f5;
     --texto: #09090b; --texto-2: #52525b; --acao: #18181b; --acao-texto: #fafafa;
     --sucesso: #16a34a; --perigo: #dc2626;
   }
+}
+:root[data-tema="claro"] {
+  --fundo: #fafafa; --superficie: #ffffff; --borda: #d4d4d8; --destaque: #f4f4f5;
+  --texto: #09090b; --texto-2: #52525b; --acao: #18181b; --acao-texto: #fafafa;
+  --sucesso: #16a34a; --perigo: #dc2626;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -98,6 +107,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 #mudancas { position: sticky; top: 0; z-index: 1; margin: 0 0 8px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #busca { margin: 4px 0 4px; }
+#fora { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; background: var(--perigo); color: #09090b; font-size: 14px; }
 #caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
 .fila { background: var(--superficie); margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
 .fechar { margin-top: 24px; } /* longe do Apagar jogo */
@@ -168,6 +178,7 @@ body { padding-top: env(safe-area-inset-top); }
 <body>
 <main>
   <header><h1>insertOS</h1><small id="estado"></small></header>
+  <p id="fora" class="cortado" role="alert" hidden>Console desconectado. Tentando reconectar… Se a tela Conectar celular foi fechada, abra de novo e escaneie o código.</p>
 
   <!-- Entrada: PIN do console. Pelo QR code ele ja vem na URL. -->
   <section id="entrar" hidden>
@@ -435,13 +446,45 @@ async function api(caminho, corpo) {
   let r;
   try { r = await fetch(caminho, opcoes); }
   catch (e) {
-    if (entrou) sessaoCaiu();
+    if (entrou) consoleFora();
     throw new Error("Sem conexão com o console.");
   }
+  if (entrou) consoleVoltou();
   if (r.status === 401) { if (entrou) sessaoCaiu(); else mostrarEntrada(); throw new Error(await r.text()); }
   if (!r.ok) throw new Error(await r.text());
   return r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.text();
 }
+
+// ------------------------------------------------- console no ar?
+// Sem resposta nao e o fim da conversa: o Wi-Fi pode ter piscado. Mostra o
+// banner e tenta de novo (3 s) ate o console voltar; se voltar com outro PIN,
+// o 401 leva a pessoa para a tela de entrada. Com tudo certo, olha o console de
+// 5 em 5 s (e ao voltar para a aba) para perceber a queda sem esperar um toque,
+// e de quebra acompanha o tema.
+let foraDoAr = false, vigia = null;
+function consoleFora() {
+  if (foraDoAr) return;
+  foraDoAr = true;
+  $("#fora").hidden = false;
+  agendarVigia(3000);
+}
+function consoleVoltou() {
+  if (!foraDoAr) return;
+  foraDoAr = false;
+  $("#fora").hidden = true;
+  carregar();
+}
+function agendarVigia(ms) {
+  clearTimeout(vigia);
+  if (entrou) vigia = setTimeout(vigiar, ms);
+}
+async function vigiar() {
+  if (!entrou) return;
+  if (document.hidden && !foraDoAr) { agendarVigia(5000); return; }
+  try { aplicarTema((await api("/api/sistema")).ajustes.tema); } catch (e) { /* api() ja mostrou o banner */ }
+  agendarVigia(foraDoAr ? 3000 : 5000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && entrou) { clearTimeout(vigia); vigiar(); } });
 
 function mostrarEntrada() {
   $("#app").hidden = true;
@@ -452,6 +495,9 @@ function mostrarEntrada() {
 // Ja tinha entrado e a sessao acabou: explica, em vez de so pedir o PIN.
 function sessaoCaiu() {
   entrou = false;
+  clearTimeout(vigia);
+  foraDoAr = false;
+  $("#fora").hidden = true;
   cancelarEnvios();
   $("#aviso").hidden = true;
   $("#erro-pin").textContent = "";
@@ -467,6 +513,7 @@ function abrirApp() {
   $("#app").hidden = false;
   carregar();
   acertarRelogio();
+  agendarVigia(0); // ja acerta o tema; depois, de 5 em 5 s
 }
 
 // Ao entrar, a hora e o fuso do celular vao para o console, que se acerta
@@ -1341,8 +1388,16 @@ function tamanhoCartao(n) {
   return tamanho(n);
 }
 
+// Tema do console (escuro/claro) vale para a pagina e para a barra do navegador
+function aplicarTema(tema) {
+  if (tema !== "claro" && tema !== "escuro") return;
+  document.documentElement.dataset.tema = tema;
+  for (const m of $$('meta[name="theme-color"]')) { m.removeAttribute("media"); m.content = tema === "claro" ? "#fafafa" : "#09090b"; }
+}
+
 async function carregarSistema() {
   try { sis = await api("/api/sistema"); } catch (e) { return null; }
+  aplicarTema(sis.ajustes.tema);
   desenharSistema();
   return sis;
 }
@@ -1393,7 +1448,7 @@ for (const grupo of $$("[data-ajuste]")) {
     const chave = grupo.dataset.ajuste;
     try {
       const r = await api("/api/sistema/ajustes", { [chave]: b.dataset.valor });
-      if (sis) { sis.ajustes = r.ajustes; desenharSistema(); }
+      if (sis) { sis.ajustes = r.ajustes; aplicarTema(r.ajustes.tema); desenharSistema(); }
       mudou();
       aviso("Ajuste salvo.");
     } catch (err) { avisoErro(err.message); }
