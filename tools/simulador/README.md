@@ -40,7 +40,7 @@ Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada bo
 |---|---|---|
 | `INSERT_ESCALA` | `2` | Ampliação inteira da janela (640×480 × escala) |
 | `INSERT_CONTROLE` | `1` | Lê o primeiro controle conectado |
-| `INSERT_SAVES` | `~/.local/share/insertos-simulador/saves` | Pasta de saves/estados que "Apagar jogo e saves" limpa (no aparelho, `/mnt/SDCARD/Saves/CurrentProfile`) |
+| `INSERT_SAVES` | `~/.local/share/insertos-simulador/saves` | Pasta de saves/estados que "Só o save" e "Jogo e save" limpam (no aparelho, `/mnt/SDCARD/Saves/CurrentProfile`) |
 | `INSERT_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `INSERT_BATERIA=7` |
 | `INSERT_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
 | `INSERT_PORTA` | `8080` | Porta do servidor da página do celular |
