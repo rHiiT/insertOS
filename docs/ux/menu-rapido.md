@@ -11,7 +11,7 @@
 ## Fluxo
 
 1. **MENU + A** abre o painel. Na biblioteca, em qualquer tela do launcher, menos Conectar celular (o Wi-Fi está no hotspot) e o mapa dos controles antes do jogo. No jogo, o jogo pausa (som e imagem param) e o painel aparece por cima da imagem dele.
-2. **↑ / ↓** escolhe o item; **← / →** ajusta; **A** alterna (perfil seguinte, Sim/Não, Ligado/Desligado) ou abre (Ajustes do RetroArch).
+2. **↑ / ↓** escolhe o item; **← / →** ajusta; **A** alterna (Desfoque/Pretas, Ligado/Desligado) ou abre (Ajustes do RetroArch).
 3. Tudo vale na hora: não há "salvar" nem "cancelar", como nos Ajustes.
 4. **B** ou **MENU + A** fecham. No jogo, a imagem volta exatamente como estava e o jogo continua. **POWER** no jogo também fecha o painel (o toque seguinte suspende).
 
@@ -24,45 +24,21 @@ Filosofia "Desacelerar" (README): nada de salvar/carregar estado, acelerar ou tu
 | Item | Biblioteca | Jogo | Valores |
 |---|---|---|---|
 | Bateria (topo, não é item) | sim | sim | porcentagem; "Carregando" na tomada; ícone de alerta abaixo de 10% |
-| Desempenho | perfil geral | perfil geral ou o do jogo ("Geral" / "Este jogo" ao lado do rótulo) | Economia, Equilibrado (padrão), Máximo |
-| Perfil por jogo | — | sim, quando há um jogo (não nos ajustes do RetroArch sem jogo) | Não (padrão) / Sim |
 | Brilho | sim | sim | 0 a 10, barra de 10 segmentos |
 | Volume | sim | sim (VOL± também mexem na barra) | 0 a 20, barra de 20 segmentos |
 | Bordas do jogo | sim | sim, com o aviso "Ao reabrir" | Desfoque / Pretas (o mesmo estado dos Ajustes) |
 | Wi-Fi | sim | sim | Ligado / Desligado ("Ligando..." enquanto o script trabalha); com rede, o nome dela ao lado |
 | Ajustes do RetroArch | sim, último item, discreto (sem ícone, texto secundário) | — | A abre o RetroArch sem jogo |
 
-### Desempenho: perfis
+### Desempenho: economia fixa
 
-O processador é um SigmaStar SSD202D, dois núcleos Cortex-A7 de até 1,2 GHz ([CNX Software](https://www.cnx-software.com/2021/12/03/portable-game-console-runs-retroarch-on-sigmastar-ssd202d-processor/)). O perfil muda o cpufreq do kernel: o governor e a frequência máxima (`scaling_max_freq`) de `/sys/devices/system/cpu/cpu0/cpufreq` (os dois núcleos dividem o mesmo relógio).
+Não há perfis para escolher. O processador (SigmaStar SSD202D, dois Cortex-A7 de até 1,2 GHz) fica sempre em `ondemand` com teto de **800 MHz** (`scaling_max_freq`), o que sobra para GB, GBC, GBA e PICO-8 e poupa bateria. Antes o padrão ia até o máximo de fábrica e ficava em 1,0–1,1 GHz com o launcher aberto.
 
-| Perfil | Governor | Frequência máxima | Para quê |
-|---|---|---|---|
-| Economia | `ondemand` | 800 MHz (o kernel arredonda para o degrau da tabela até 800 MHz) | Bateria: GB, GBC, PICO-8 e a maior parte do GBA sobram |
-| Equilibrado (padrão) | `ondemand` | máximo de fábrica (`cpuinfo_max_freq`, 1,2 GHz) | O que o Onion já fazia: o `runtime.sh` voltava ao `ondemand` depois de cada jogo |
-| Máximo | `performance` | máximo de fábrica (`cpuinfo_max_freq`, 1,2 GHz) | Jogo de GBA pesado que engasga: o relógio fica no topo o tempo todo |
-
-De onde vêm os valores, e por que o Máximo para em 1,2 GHz:
-
-- **1,2 GHz é o de fábrica.** O próprio RetroArch do Onion diz que abaixo de 1200 MHz é underclock ("If set below 1200, the emulator runs at a lower clock than stock", `static/build/RetroArch/RetroArch_Dingux_forMiyooMini.txt`), e o 1,2 GHz é o da ficha do SSD202D.
-- **O Onion passa disso, mas fora do cpufreq.** O `cpuclock` (`src/cpuclock/cpuclock.c`) escreve direto no PLL e aceita de 100 a 2400 MHz; o Onion usa 1500 (NDS, PICO-8 oficial), 1600 (gravador de tela, lutro, Beetle PCE no Mini) e 1900 (Beetle PCE no Mini Plus). O mesmo texto do RetroArch avisa que o Mini fica instável perto de 1700 e o Mini Plus perto de 2000, e que o aparelho pode travar a ponto de exigir tirar a bateria (Mini) ou segurar o POWER (Mini Plus). Seguro, no sentido de "o Onion nunca passa disso para os nossos sistemas", é o padrão: nenhum dos cores do insertOS (Gambatte, gpSP, fake-08) tem `cpuclock.txt`. O insertOS não faz overclock: o script nunca escreve acima de `cpuinfo_max_freq`.
-- **A tabela de degraus do kernel ainda não foi lida no aparelho.** O script não depende dela: lê `cpuinfo_max_freq` e `cpuinfo_min_freq` na hora, e o kernel escolhe o degrau. O diagnóstico (abaixo) grava `scaling_available_frequencies` e `scaling_available_governors` no primeiro boot; com eles, a Economia pode mirar um degrau exato.
-- **Governor ausente:** se o kernel não tiver o governor do perfil, fica o atual e só o teto muda.
-- **PICO-8 (fake-08):** o `launch.sh` do Fake8 roda o `cpufreq.sh`, que põe o governor em `performance`. O teto do perfil continua valendo (na Economia, `performance` até 800 MHz).
-- **Suspender:** o `system_powersave` do keymon troca o governor e volta ao anterior ao acordar; o teto do perfil não é tocado.
-
-Quando o perfil vale:
-
-| Momento | Quem aplica | Perfil |
-|---|---|---|
-| Boot | `runtime.sh` (`main`, depois do `init_system`) | geral |
-| Abrir um jogo | `runtime.sh` (`launch_game`, antes do `cmd_to_run.sh`) | o do jogo, se houver; senão o geral |
-| Voltar à biblioteca | `runtime.sh` (`launch_game_postprocess`, no lugar do `echo ondemand`) | geral |
-| Trocar no painel | o launcher chama o script na hora | o que foi escolhido |
-
-Os valores moram só em `static/build/.tmp_update/script/desempenho.sh` (`aplicar [rom]`, `perfil <nome>`, `qual [rom]`). As escolhas ficam no cartão, em `.tmp_update/config/insertLauncher.state.desempenho`, uma linha `<chave><TAB><perfil>`: `*` é o geral, o resto é o caminho da ROM (o mesmo `rompath` que o `runtime.sh` grava em `/tmp/insert_jogo_atual` ao abrir o jogo). Sem o arquivo, vale o Equilibrado.
-
-Perfil por jogo, como no SteamOS: **Sim** copia o perfil geral para o jogo (nada muda até a pessoa escolher outro); daí em diante, o Desempenho mexe só neste jogo ("Este jogo"). **Não** apaga o perfil do jogo e volta ao geral na hora. Sem perfil por jogo, mexer no Desempenho no meio de um jogo muda o geral (vale para todos).
+- **Quem aplica:** o `runtime.sh` chama `desempenho.sh aplicar` no boot, ao abrir um jogo e ao voltar à biblioteca (apps e emuladores mexem no governor). Os valores moram só em `static/build/.tmp_update/script/desempenho.sh`.
+- **Nunca acima do máximo de fábrica** (`cpuinfo_max_freq`, 1,2 GHz): nada de overclock (o `cpuclock` do Onion mexe direto no PLL e passa disso).
+- **Governor ausente:** se o kernel não tiver `ondemand`, fica o atual e só o teto muda.
+- **PICO-8 (fake-08):** o `launch.sh` do Fake8 roda o `cpufreq.sh`, que põe o governor em `performance`; o teto de 800 MHz continua valendo.
+- **Suspender:** o `system_powersave` do keymon troca o governor e volta ao anterior ao acordar; o teto não é tocado.
 
 ### Brilho e volume
 
@@ -118,7 +94,7 @@ Riscos (só o aparelho mostra):
 4. **Tempo para abrir:** carregar o launcher, a fonte e os ícones leva um instante com o jogo pausado (o jogo para na hora; o painel aparece depois).
 5. **Memória:** o painel ocupa alguns MB com o jogo carregado (128 MB no total; o RetroArch com GBA fica bem abaixo disso).
 6. **keymon parado:** enquanto o painel está aberto, o keymon só repassa botões (sem checar bateria baixa ou hibernação), como na suspensão.
-7. **Perfil Economia em GBA pesado:** 800 MHz pode engasgar algum jogo; por isso o padrão é o Equilibrado e o perfil por jogo existe.
+7. **Economia em GBA pesado:** 800 MHz pode engasgar algum jogo; sem perfil para trocar, o teto sobe se a medida no aparelho mostrar o problema.
 
 ## Diagnóstico do aparelho
 
@@ -130,7 +106,7 @@ Riscos (só o aparelho mostra):
 2. Segurar o MENU sozinho ainda abre a tela de atalhos (0,6 s); MENU segurado + A com a tela de atalhos aberta troca pelo painel; com o painel aberto, segurar o MENU não abre os atalhos.
 3. **Brilho:** ←/→ muda a luz na hora, de 0 a 10; ao fechar e reabrir, o valor continua; MENU + ↑/↓ depois continua do valor novo.
 4. **Volume:** ←/→ muda o som na hora (biblioteca não tem som: confira no jogo seguinte); VOL± depois continua do valor novo.
-5. **Desempenho na biblioteca:** trocar para Máximo e, por telnet/ssh, `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor scaling_max_freq` mostra `performance` e o máximo; Economia mostra `ondemand` e 800000 (ou o degrau abaixo); Equilibrado, `ondemand` e o máximo.
+5. **Desempenho na biblioteca:** por telnet/ssh, `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor scaling_max_freq` mostra `ondemand` e 800000 (ou o degrau abaixo), no boot, no jogo e de volta à biblioteca.
 6. **Ajustes do RetroArch:** o último item abre o RetroArch sem jogo, como o antigo MENU + A; sair dele volta à biblioteca.
 7. **Bordas e Wi-Fi na biblioteca:** trocam como nos Ajustes (abrir os Ajustes mostra o mesmo valor); Wi-Fi mostra "Ligando..." e depois "Ligado".
 8. **No jogo (GB, GBC, GBA e PICO-8):** MENU + A pausa o jogo (som e imagem param) e o painel aparece sobre a imagem do jogo escurecida, sem tela preta antes. Anotar quanto tempo leva.
@@ -140,12 +116,11 @@ Riscos (só o aparelho mostra):
 12. Soltar o MENU logo depois do A (o jeito comum) e usar o painel: tudo responde; ao fechar, o toque curto no MENU continua salvando e voltando.
 13. **Volume no jogo:** com o painel aberto o som fica mudo; mudar o volume e fechar: o som volta no volume novo. VOL± com o painel aberto mexem na barra.
 14. **Brilho no jogo** muda na hora, com o painel aberto.
-15. **Perfil por jogo:** num jogo, Sim; trocar para Máximo ("Este jogo" ao lado); sair para a biblioteca e conferir no sysfs que voltou ao geral; reabrir o jogo e conferir que está no Máximo; em outro jogo, vale o geral. Não apaga o perfil do jogo.
 16. Abrir o painel várias vezes seguidas (20x) no mesmo jogo: sem travar, sem vazamento (o `free` não pode cair a cada vez).
 17. **Bordas no jogo:** trocar para Pretas, voltar à biblioteca, reabrir o cartucho: bordas pretas.
 18. **Wi-Fi no jogo:** ligar pelo painel, fechar; o jogo continua normal; nos Ajustes o Wi-Fi está ligado.
 19. **Bateria:** na tomada aparece "Carregando" e o ícone de raio; fora dela, só a porcentagem.
 20. **PICO-8:** com Economia, conferir que o jogo roda (o `cpufreq.sh` do Fake8 põe `performance`, mas o teto de 800 MHz segue).
-21. Nos ajustes do RetroArch sem jogo, MENU + A abre o painel sem o "Perfil por jogo".
+21. Nos ajustes do RetroArch sem jogo, MENU + A abre o painel normalmente.
 22. **Diagnóstico:** depois do boot, `.tmp_update/logs/diagnostico.txt` existe com todas as seções; o boot não ficou mais lento.
 23. Desligar (POWER segurado) e suspender com o jogo aberto continuam iguais (com o painel fechado).

@@ -241,15 +241,6 @@ body { padding-top: env(safe-area-inset-top); }
       </div>
       <p class="sec" id="dica-bordas"></p>
 
-      <h2>Desempenho</h2>
-      <div class="seg" role="group" aria-label="Desempenho" data-ajuste="desempenho">
-        <button type="button" class="cortado" data-valor="economia">Economia</button>
-        <button type="button" class="cortado" data-valor="equilibrado">Equilibrado</button>
-        <button type="button" class="cortado" data-valor="maximo">Máximo</button>
-      </div>
-      <p class="sec" id="dica-desempenho"></p>
-      <p class="sec">Vale para todos os jogos. Um jogo pode ter o seu: toque nele na aba Jogos.</p>
-
       <h2>Atualizar o insertOS</h2>
       <div id="atu"></div>
       <input type="file" id="arq-atu" accept=".zip,application/zip">
@@ -686,7 +677,6 @@ function detalhe(sis, j) {
     } catch (err) { avisoErro(err.message); }
   };
   detalheBiblioteca(d, sis, j); // biblioteca-saves: nome, horas, versoes, manual, nota e ocultar
-  desempenhoDoJogo(d, j); // sistema
   return d;
 }
 
@@ -1339,16 +1329,9 @@ $("#backup-arquivo").addEventListener("change", async e => {
 /* sistema: estado do console, ajustes espelhados, BIOS e atualizacao
  *
  * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS,
- * atualizacao e os ajustes que o launcher le (tema, bordas, desempenho geral
- * e por jogo). Os ajustes gravam nos mesmos arquivos do console. */
+ * atualizacao e os ajustes que o launcher le (tema e bordas). Os ajustes gravam nos mesmos arquivos do console. */
 
 let sis = null;
-const PERFIS = { economia: "Economia", equilibrado: "Equilibrado", maximo: "Máximo" };
-const DICA_PERFIL = {
-  economia: "Gasta menos bateria. Sobra para GB, GBC, PICO-8 e quase todo GBA.",
-  equilibrado: "O padrão: acelera só quando o jogo pede.",
-  maximo: "Processador no máximo o tempo todo, para um GBA pesado que engasga. Gasta mais bateria.",
-};
 const DICA_BORDAS = { desfoque: "Pinta as laterais do jogo com as cores da capa.", pretas: "Deixa as laterais do jogo pretas." };
 const POUCO_ESPACO = 512 << 20; // abaixo disso, o estado do console avisa
 const RESERVA = 32 << 20;       // sobra no cartao para saves e capturas
@@ -1387,7 +1370,6 @@ function desenharSistema() {
   for (const grupo of $$("[data-ajuste]"))
     for (const b of $$("button", grupo)) b.setAttribute("aria-pressed", b.dataset.valor === a[grupo.dataset.ajuste]);
   $("#dica-bordas").textContent = DICA_BORDAS[a.bordas];
-  $("#dica-desempenho").textContent = DICA_PERFIL[a.desempenho];
 
   if (sis.bios) {
     const b = sis.bios;
@@ -1404,7 +1386,7 @@ function desenharSistema() {
   desenharAtualizacao(sis.atualizacao);
 }
 
-// Tema, bordas e desempenho geral: o toque grava na hora (o launcher le ao fechar)
+// Tema e bordas: o toque grava na hora (o launcher le ao fechar)
 for (const grupo of $$("[data-ajuste]")) {
   for (const b of $$("button", grupo)) b.addEventListener("click", async () => {
     if (b.getAttribute("aria-pressed") === "true") return;
@@ -1412,35 +1394,10 @@ for (const grupo of $$("[data-ajuste]")) {
     try {
       const r = await api("/api/sistema/ajustes", { [chave]: b.dataset.valor });
       if (sis) { sis.ajustes = r.ajustes; desenharSistema(); }
-      if (chave !== "desempenho") mudou();
-      aviso(chave === "desempenho" ? `Desempenho: ${PERFIS[b.dataset.valor]}.` : "Ajuste salvo.");
+      mudou();
+      aviso("Ajuste salvo.");
     } catch (err) { avisoErro(err.message); }
   });
-}
-
-// Perfil proprio do jogo, no painel dele (o "Perfil por jogo" do menu rapido)
-async function desempenhoDoJogo(d, j) {
-  const bloco = document.createElement("div");
-  bloco.innerHTML = '<h2>Desempenho</h2><select class="cortado" aria-label="Desempenho deste jogo"></select><p class="sec"></p>';
-  const sel = $("select", bloco), dica = $("p", bloco);
-  const capa = $(".capa", d);
-  if (capa) capa.after(bloco); else d.prepend(bloco);
-  if (!sis && !(await carregarSistema())) { bloco.hidden = true; return; }
-  const preencher = () => {
-    const geral = sis.ajustes.desempenho, proprio = sis.ajustes.jogos[j.id] || "";
-    sel.replaceChildren(new Option(`Igual ao geral (${PERFIS[geral]})`, "", false, !proprio),
-      ...Object.entries(PERFIS).map(([k, r]) => new Option(r, k, false, k === proprio)));
-    dica.textContent = proprio ? `${DICA_PERFIL[proprio]} Só neste jogo.` : "Segue o desempenho dos Ajustes.";
-  };
-  preencher();
-  sel.onchange = async () => {
-    try {
-      const r = await api("/api/sistema/desempenho", { jogo: j.id, perfil: sel.value });
-      sis.ajustes = r.ajustes;
-      aviso(sel.value ? `${j.nome}: ${PERFIS[sel.value]}.` : `${j.nome} segue o geral.`);
-    } catch (err) { avisoErro(err.message); }
-    preencher();
-  };
 }
 
 // Aba Enviar: a fila cabe no cartao? Sem resposta, segue (o servidor recusa

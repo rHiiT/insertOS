@@ -108,8 +108,8 @@ Painel à direita, por cima da biblioteca (qualquer tela, menos Conectar celular
 | Atalho | Ação |
 |---|---|
 | ↑ / ↓ | Item anterior / próximo |
-| ← / → | Ajusta o item: perfil de desempenho, brilho, volume, bordas, Wi-Fi |
-| A | Alterna o item (perfil seguinte, Sim/Não, Ligado/Desligado); em Ajustes do RetroArch (só na biblioteca), abre |
+| ← / → | Ajusta o item: brilho, volume, bordas, Wi-Fi |
+| A | Alterna o item (Desfoque/Pretas, Ligado/Desligado); em Ajustes do RetroArch (só na biblioteca), abre |
 | VOL+ / VOL− | Volume (no jogo, a barra do painel acompanha) |
 | B ou MENU + A | Fecha (no jogo, o jogo continua de onde estava) |
 | POWER | No jogo, fecha o painel (o próximo toque suspende) |
