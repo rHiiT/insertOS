@@ -130,7 +130,7 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define CARROSSEL_PASSO 248    // distancia entre cartuchos (vizinhos em x = 72 e 568)
 #define AJUSTES_TOPO 64        // primeira linha da lista de Ajustes
 #define AJUSTES_LINHA 44       // altura de uma linha de lista (Opcoes, Wi-Fi, confirmacoes)
-#define AJUSTES_ITEM 36        // item do menu de Ajustes: 8 itens, separados por ESPACO_1, + ajuda cabem acima das acoes
+#define AJUSTES_ITEM 32        // item do menu de Ajustes: 9 itens, separados por ESPACO_1, + ajuda cabem acima das acoes
 #define AJUDA_LINHA 26         // linha de ajuda sob o item selecionado nos Ajustes
 #define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
 #define OPCOES_LISTA_X 330     // ...e lista a direita

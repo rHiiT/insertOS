@@ -31,6 +31,7 @@
 #include <SDL/SDL_image.h>
 #include <SDL/SDL_ttf.h>
 
+#include "armazenamento.h"
 #include "atalhos.h"
 #include "biblioteca.h"
 #include "controles_jogo.h"
@@ -1191,12 +1192,13 @@ typedef enum { AJ_TEMA,
                AJ_CONECTAR,
                AJ_CAPAS,
                AJ_CONTROLES,
+               AJ_ARMAZENAMENTO,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Cartuchos", "Wi-Fi",
-                                                  "Conectar celular",
-                                                  "Buscar capas", "Controles", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CAPAS, IC_WIFI, IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_SOBRE};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Cartuchos", "Wi-Fi", "Conectar celular",
+                                                  "Buscar capas", "Controles", "Armazenamento", "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CAPAS, IC_WIFI, IC_CELULAR,
+                                                   IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
 // jogo" com o valor "Pixel perfect" sozinho nao explicava.
@@ -1218,6 +1220,8 @@ static const char *ajuste_ajuda(ajuste_t i)
         return "Envie jogos e capas pelo celular.";
     case AJ_CAPAS:
         return "Busca no SteamGridDB os jogos sem capa.";
+    case AJ_ARMAZENAMENTO:
+        return "Espaço de cada jogo, saves e capturas.";
     case AJ_CONTROLES:
         return "Botões e atalhos do console.";
     default:
@@ -2693,6 +2697,11 @@ int main(int argc, char **argv)
                         ajuste_tela = -1;
                     continue;
                 }
+                if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
+                    if (!armazenamento_tecla(k))
+                        ajuste_tela = -1;
+                    continue;
+                }
                 if (em_ajustes && ajuste_tela >= 0) {
                     if (k == BTN_B)
                         ajuste_tela = -1;
@@ -2748,6 +2757,10 @@ int main(int argc, char **argv)
                         salvar_estado(arq_estado, sistema); // o celular le e muda tema e imagem
                         conectar_abrir(arq_estado, arq_recentes);
                         em_conectar = true;
+                    }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_ARMAZENAMENTO) {
+                        armazenamento_abrir(argv[1]);
+                        ajuste_tela = AJ_ARMAZENAMENTO;
                     }
                     else if ((k == BTN_RIGHT || k == BTN_A) && (ajuste_sel == AJ_CONTROLES || ajuste_sel == AJ_SOBRE)) {
                         if (ajuste_sel == AJ_SOBRE)
@@ -2951,6 +2964,10 @@ int main(int argc, char **argv)
         else if (em_ajustes && ajuste_tela == AJ_CARTUCHOS) {
             reg_tela("cartuchos");
             desenhar_cartuchos(cartucho_sel);
+        }
+        else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
+            reg_tela("armazenamento");
+            armazenamento_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
             reg_tela("controles");
