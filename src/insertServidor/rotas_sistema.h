@@ -4,8 +4,8 @@
 // instalavel (manifest e icones). Ver docs/ux/conectar-celular.md.
 //
 // Opcoes proprias (o resto da linha de comando e do insertServidor.c):
-//   --raiz <pasta>  raiz do cartao (/mnt/SDCARD no aparelho). Sem ela, BIOS e
-//                   atualizacao ficam desligadas: no PC tudo vai para uma
+//   --raiz <pasta>  raiz do cartao (/mnt/SDCARD no aparelho). Sem ela, a BIOS
+//                   fica desligada: no PC tudo vai para uma
 //                   pasta de teste, nunca para fora dela.
 //   --estado, --roms, --web: as mesmas do servidor.
 #ifndef INSERT_ROTAS_SISTEMA_H
@@ -21,8 +21,8 @@
 extern pthread_mutex_t trava;
 void registrar_evento(bool muda, const char *fmt, ...);
 
-// Le as opcoes e limpa sobras de uma sessao anterior (atualizacao pela
-// metade, BIOS chegando).
+// Le as opcoes e limpa sobras de uma sessao anterior (BIOS
+// chegando).
 void rotas_sistema_iniciar(int argc, char **argv);
 
 // Atende o pedido se a rota for deste modulo: devolve o status HTTP ou 0 se
