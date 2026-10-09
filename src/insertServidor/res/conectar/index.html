@@ -144,7 +144,7 @@ h3.sub { font-size: 14px; font-weight: normal; margin: 16px 0 4px; color: var(--
 .arquivo-linha > .botao, .arquivo-linha > button { flex: none; padding: 8px 12px; }
 #manual-ver img { image-rendering: auto; }
 /* fim biblioteca-saves */
-/* sistema: estado do console, ajustes espelhados, BIOS e atualizacao */
+/* sistema: estado do console, ajustes espelhados e BIOS */
 /* Aberta da tela inicial (iPhone), a pagina vai ate o topo: desce da barra de status */
 body { padding-top: env(safe-area-inset-top); }
 .console { background: var(--superficie); padding: 12px 16px 16px; margin: 8px 0 0; }
@@ -157,8 +157,6 @@ body { padding-top: env(safe-area-inset-top); }
 .seg { display: flex; gap: 8px; }
 .seg > button { flex: 1; min-width: 0; padding: 8px 4px; }
 .seg > button[aria-pressed=true] { background: var(--acao); color: var(--acao-texto); }
-.atu { background: var(--superficie); padding: 12px 16px 16px; margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
-.atu p:first-child { margin-top: 0; }
 .versoes { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #bios-enviar { margin: 0; color: inherit; } /* o label global tem margem e cor de rotulo */
 .estado-bios { display: flex; align-items: center; gap: 8px; }
@@ -218,7 +216,7 @@ body { padding-top: env(safe-area-inset-top); }
     </section>
 
     <section data-painel="ajustes" hidden>
-      <!-- sistema: estado do console, ajustes espelhados, atualizacao e BIOS -->
+      <!-- sistema: estado do console, ajustes espelhados e BIOS -->
       <section class="console cortado" aria-labelledby="console-titulo">
         <h2 id="console-titulo">Console</h2>
         <dl>
@@ -243,10 +241,6 @@ body { padding-top: env(safe-area-inset-top); }
         <button type="button" class="cortado" data-valor="cheia">Tela cheia</button>
       </div>
       <p class="sec" id="dica-imagem"></p>
-
-      <h2>Atualizar o insertOS</h2>
-      <div id="atu"></div>
-      <input type="file" id="arq-atu" accept=".zip,application/zip">
 
       <h2>BIOS do GBA</h2>
       <p class="estado-bios"><span class="ponto" id="bios-ponto"></span><span id="bios-estado">…</span></p>
@@ -1295,10 +1289,10 @@ $("#backup-arquivo").addEventListener("change", async e => {
   } catch (err) { avisoErro(err.message); }
 });
 /* fim biblioteca-saves */
-/* sistema: estado do console, ajustes espelhados, BIOS e atualizacao
+/* sistema: estado do console, ajustes espelhados e BIOS
  *
- * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS,
- * atualizacao e os ajustes que o launcher le (tema e imagem). Os ajustes gravam nos mesmos arquivos do console. */
+ * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS
+ * e os ajustes que o launcher le (tema e imagem). Os ajustes gravam nos mesmos arquivos do console. */
 
 let sis = null;
 const DICA_IMAGEM = { pixel: "Escala inteira, sem filtro: pixels nítidos, com margem em volta.", cheia: "Amplia ao máximo sem distorcer a proporção; os pixels ficam levemente suavizados." };
@@ -1337,7 +1331,7 @@ function desenharSistema() {
     caixa.classList.toggle("pouco", sis.livre < POUCO_ESPACO);
     caixa.hidden = false;
     pouco.hidden = sis.livre >= POUCO_ESPACO;
-    pouco.textContent = `Pouco espaço no cartão. Apague jogos que não usa para caber outros e as atualizações.`;
+    pouco.textContent = `Pouco espaço no cartão. Apague jogos que não usa para caber outros.`;
   } else {
     $("#sis-cartao").textContent = "—";
     caixa.hidden = pouco.hidden = true;
@@ -1360,7 +1354,6 @@ function desenharSistema() {
     $("#bios-enviar span").textContent = b.estado === "original" ? "Trocar BIOS" : "Enviar BIOS";
     $("#bios-opcao").hidden = !(b.opcao === "builtin" && b.estado === "original");
   }
-  desenharAtualizacao(sis.atualizacao);
 }
 
 // Tema e imagem: o toque grava na hora (o launcher le ao fechar)
@@ -1412,157 +1405,6 @@ $("#bios-remover").addEventListener("click", async () => {
   carregarSistema();
 });
 
-// ------------------------------------------------------ atualizacao
-//
-// Enviar (barra do envio) → o console confere e prepara (barra da
-// preparacao, consultada a cada segundo) → versao atual e nova com
-// "Instalar ao reiniciar" → pronta: reinicie o console. Nada muda no sistema
-// ate o "Instalar ao reiniciar", e a troca so acontece no boot.
-
-const atu = { xhr: null, enviado: 0, total: 0, pct: -1, timer: null };
-
-function botao(texto, classe, acao) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "cortado " + (classe || "");
-  b.textContent = texto;
-  b.onclick = acao;
-  return b;
-}
-
-function desenharAtualizacao(a) {
-  const c = $("#atu");
-  clearTimeout(atu.timer);
-  if (!a) { c.innerHTML = '<p class="sec">Indisponível neste console.</p>'; return; }
-  const caixa = document.createElement("div");
-  caixa.className = "atu cortado";
-  const p = (texto, classe) => {
-    const e = document.createElement("p");
-    e.textContent = texto;
-    if (classe) e.className = classe;
-    caixa.append(e);
-    return e;
-  };
-  const barra = pct => {
-    const b = document.createElement("div");
-    b.className = "barra";
-    b.setAttribute("role", "progressbar");
-    b.setAttribute("aria-label", "Progresso da atualização");
-    b.setAttribute("aria-valuemin", "0");
-    b.setAttribute("aria-valuemax", "100");
-    b.setAttribute("aria-valuenow", Math.round(pct));
-    b.innerHTML = "<div></div>";
-    b.firstChild.style.width = pct + "%";
-    caixa.append(b);
-  };
-  const linha = (...botoes) => {
-    const l = document.createElement("div");
-    l.className = "linha";
-    l.append(...botoes);
-    caixa.append(l);
-  };
-  if (atu.xhr) {
-    const pct = atu.total ? (100 * atu.enviado) / atu.total : 0;
-    p(`Enviando o zip… ${Math.floor(pct)}% de ${tamanhoCartao(atu.total)}`);
-    barra(pct);
-    p("Deixe esta página e o Conectar celular abertos até terminar.", "sec");
-    linha(botao("Cancelar", "", () => atu.xhr && atu.xhr.abort()));
-  } else if (a.etapa === "recebendo" || a.etapa === "preparando") {
-    const pct = a.total ? (100 * a.feito) / a.total : 0;
-    p(a.etapa === "recebendo" ? "Recebendo o zip…" : `Conferindo e preparando… ${Math.floor(pct)}%`);
-    barra(pct);
-    p("O console confere cada arquivo antes de mudar qualquer coisa. Nada muda até você confirmar.", "sec");
-    if (a.etapa === "preparando") linha(botao("Cancelar", "", cancelarAtualizacao));
-    atu.timer = setTimeout(atualizarAtualizacao, 1000);
-  } else if (a.etapa === "confirmar") {
-    p(`Agora: ${a.atual || "—"}`, "versoes");
-    p(`Nova:  ${a.nova}`, "versoes");
-    p(a.atual === a.nova ? "É a mesma versão do console. Instalar de novo repara o sistema."
-      : "Ao reiniciar, o console instala a versão nova. Jogos, saves e ajustes continuam.");
-    p("A instalação leva alguns minutos: deixe o console ligado, de preferência na tomada.", "sec");
-    linha(botao("Instalar ao reiniciar", "primario", instalarAtualizacao));
-    linha(botao("Cancelar", "", cancelarAtualizacao));
-  } else if (a.etapa === "pronta") {
-    p(a.nova ? `insertOS ${a.nova} pronto para instalar.` : "Atualização pronta para instalar.");
-    p("Feche o Conectar celular e reinicie o console: segure POWER para desligar e ligue de novo. A instalação começa sozinha e leva alguns minutos.");
-    linha(botao("Desfazer", "", cancelarAtualizacao));
-  } else {
-    if (a.etapa === "erro") p(a.erro, "erro").setAttribute("role", "alert");
-    p("Baixe no celular o zip da versão nova (insertOS-v….zip) e envie aqui. O console confere o arquivo e instala ao reiniciar; jogos, saves e ajustes continuam.",
-      a.etapa === "erro" ? "sec" : "");
-    linha(botao(a.etapa === "erro" ? "Escolher outro zip" : "Escolher zip", "primario", () => $("#arq-atu").click()));
-  }
-  c.replaceChildren(caixa);
-}
-
-async function atualizarAtualizacao() {
-  try {
-    const r = await api("/api/sistema/atualizacao");
-    if (sis) sis.atualizacao = r.atualizacao;
-    desenharAtualizacao(r.atualizacao);
-  } catch (e) { /* sessao caiu: api() ja levou ao PIN */ }
-}
-
-$("#arq-atu").addEventListener("change", async e => {
-  const arq = e.target.files[0];
-  e.target.value = "";
-  if (!arq) return;
-  if (!/\.zip$/i.test(arq.name)) return avisoErro("Escolha o arquivo .zip da versão nova (insertOS-v….zip).");
-  const s = await carregarSistema();
-  // O zip e o que sai dele ficam no cartao ao mesmo tempo
-  const precisa = 2 * arq.size + (64 << 20);
-  if (s && s.livre >= 0 && s.livre < precisa)
-    return avisoErro(`Falta espaço no cartão: a atualização precisa de cerca de ${tamanhoCartao(precisa)} livres e há ${tamanhoCartao(s.livre)}. Apague alguns jogos e tente de novo.`);
-  enviarAtualizacao(arq);
-});
-
-function enviarAtualizacao(arq) {
-  const fd = new FormData();
-  fd.append("zip", arq, arq.name);
-  const x = new XMLHttpRequest();
-  Object.assign(atu, { xhr: x, enviado: 0, total: arq.size, pct: -1 });
-  x.open("POST", "/api/sistema/atualizacao");
-  x.upload.onprogress = ev => {
-    if (!ev.lengthComputable) return;
-    atu.enviado = (ev.loaded * arq.size) / ev.total;
-    // Redesenha a cada 1%, nao a cada pedaco
-    const pct = Math.floor((100 * atu.enviado) / arq.size);
-    if (pct !== atu.pct) { atu.pct = pct; desenharAtualizacao(sis && sis.atualizacao); }
-  };
-  const fim = () => { atu.xhr = null; };
-  x.onload = () => {
-    fim();
-    if (x.status === 401) { if (entrou) sessaoCaiu(); return; }
-    if (x.status !== 200) { avisoErro(x.responseText); atualizarAtualizacao(); return; }
-    const r = JSON.parse(x.responseText);
-    if (sis) sis.atualizacao = r.atualizacao;
-    desenharAtualizacao(r.atualizacao);
-  };
-  x.onabort = () => { fim(); aviso("Envio cancelado."); atualizarAtualizacao(); };
-  x.onerror = () => { fim(); avisoErro("A conexão com o console caiu no meio do envio."); if (entrou) sessaoCaiu(); };
-  desenharAtualizacao(sis && sis.atualizacao);
-  x.send(fd);
-}
-
-async function instalarAtualizacao() {
-  try {
-    const r = await api("/api/sistema/atualizacao/instalar", {});
-    if (sis) sis.atualizacao = r.atualizacao;
-    desenharAtualizacao(r.atualizacao);
-    aviso("Pronto. Reinicie o console para instalar.");
-  } catch (err) { avisoErro(err.message); atualizarAtualizacao(); }
-}
-
-async function cancelarAtualizacao() {
-  const pronta = sis && sis.atualizacao && sis.atualizacao.etapa === "pronta";
-  if (pronta && !confirm("Desfazer a atualização? O console continua na versão atual.")) return;
-  try {
-    const r = await api("/api/sistema/atualizacao/cancelar", {});
-    if (sis) sis.atualizacao = r.atualizacao;
-    desenharAtualizacao(r.atualizacao);
-    aviso(pronta ? "Atualização desfeita." : "Atualização cancelada.");
-  } catch (err) { avisoErro(err.message); atualizarAtualizacao(); }
-}
 /* /sistema */
 
 // ------------------------------------------------------------ inicio

@@ -39,7 +39,7 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
 | **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
 | **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
-| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo) e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-e-bios)). Depois, chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
@@ -192,19 +192,17 @@ A página só guarda a chave; a busca de capas saiu dela. Na rede do console nã
 - `POST /api/sgdb` com `chave=<texto>` grava (só letras, números, `-` e `_`; arquivo com permissão 600); com `chave=` vazia, remove. O campo da página é obrigatório: remover só pelo botão **Remover**.
 - Saíram (2026-10-07): a busca no painel do jogo, as capas automáticas com **Parar** e as rotas `/api/sgdb/buscar`, `/api/sgdb/grades`, `/api/sgdb/imagem`, que chamavam o `curl`. O pacote de certificados `.tmp_update/etc/ssl/cacert.pem` continua no cartão para a busca pelo console.
 
-## Sistema: estado, ajustes, BIOS e atualização
+## Sistema: estado, ajustes e BIOS
 
 Adicionado em 2026-10-08 (alpha.4). Fica no topo da aba Ajustes e no painel do jogo. Rotas em `src/insertServidor/rotas_sistema.c`; `GET /api/sistema` traz tudo de uma vez:
 
 ```
 {"versao":"v0.1.0-alpha.3","bateria":87,"carregando":false,"livre":<bytes>,"total":<bytes>,
  "bios":{"estado":"original|embutida|diferente","opcao":"auto|builtin|official|"},
- "atualizacao":{"etapa":"nada|recebendo|preparando|confirmar|pronta|erro","feito":<bytes>,"total":<bytes>,
-                "atual":"v…","nova":"v…","erro":"…"},
  "ajustes":{"tema":"escuro|claro","imagem":"pixel|cheia"}}
 ```
 
-`bios` e `atualizacao` só aparecem com `--raiz` (o cartão; `/mnt/SDCARD` no aparelho). Sem ela, as rotas da BIOS e da atualização respondem 404 "Indisponível neste console.": no PC tudo escreve só dentro da pasta passada em `--raiz`.
+`bios` só aparece com `--raiz` (o cartão; `/mnt/SDCARD` no aparelho). Sem ela, as rotas da BIOS respondem 404 "Indisponível neste console.": no PC tudo escreve só dentro da pasta passada em `--raiz`.
 
 ### Estado do console
 
@@ -231,34 +229,11 @@ O celular grava **nos mesmos arquivos e no mesmo formato** que o console usa:
 - **Enviar BIOS** (`POST /api/sistema/bios`, multipart): o corpo maior que 24 KB é recusado sem chegar ao cartão (413). O arquivo chega como `BIOS/.gba_bios.bin.parcial`, e só vira `gba_bios.bin` se tiver **16 KB** e o **MD5 `a860e8c0b6d573d191e4ec7db1b1e4f6`** (o mesmo dos `.info` do RetroArch).
 - **Hash errado: recusa** (decidido). Uma BIOS modificada ou de outro aparelho pode travar jogos sem aviso, e quem envia quase sempre quer a original. Mensagem: "Este arquivo tem o tamanho certo, mas não é a BIOS original do GBA (o código de conferência MD5 não bate). Uma BIOS modificada pode travar jogos, então o console continua com a embutida." Tamanho errado: "Este arquivo não é a BIOS do GBA: ela tem 16 KB e ele tem 120 KB." (a página já confere o tamanho antes de mandar).
 - Estado: "Usando a BIOS original." (ponto verde), "Usando a embutida do emulador." ou, com um `gba_bios.bin` que não é o original posto à mão, "O cartão tem um gba_bios.bin que não é o original. Envie o original ou remova." **Remover** (`POST /api/sistema/bios/remover`, pede confirmação) volta à embutida.
-- O insertOS **nunca distribui a BIOS**: a atualização pelo celular recusa um zip que traga `BIOS/gba_bios.bin`, e nenhuma BIOS entra no repositório (o teste usa `INSERT_BIOS_MD5` com um arquivo qualquer de 16 KB).
+- O insertOS **nunca distribui a BIOS**: nenhuma BIOS entra no repositório (o teste usa `INSERT_BIOS_MD5` com um arquivo qualquer de 16 KB).
 
-### Atualizar o insertOS pelo celular
+### Atualizar o insertOS pelo celular (removido)
 
-A pessoa baixa no celular o `insertOS-v….zip` da página de versões e envia em Ajustes › Atualizar o insertOS. O console confere tudo antes de mudar qualquer coisa, mostra a versão atual e a nova e só instala ao reiniciar, pelo mesmo instalador de quando o zip é extraído por cima no computador (modo atualização: mantém jogos, saves e ajustes).
-
-| Etapa | A página mostra |
-|---|---|
-| Nada | Texto curto e **Escolher zip**. Antes de enviar, confere a extensão e o espaço (cerca de 2× o zip + 64 MB): "Falta espaço no cartão: a atualização precisa de cerca de 900 MB livres e há 300 MB. Apague alguns jogos e tente de novo." |
-| Enviando | "Enviando o zip… 45% de 403 MB", barra, "Deixe esta página e o Conectar celular abertos até terminar." e **Cancelar**. O console mostra "Recebendo atualização do insertOS" |
-| Preparando | "Conferindo e preparando… 60%", barra e **Cancelar**; "Nada muda até você confirmar." |
-| Confirmar | "Agora: v0.1.0-alpha.3 / Nova: v0.1.0-alpha.4", "Ao reiniciar, o console instala a versão nova. Jogos, saves e ajustes continuam." (mesma versão: "Instalar de novo repara o sistema."), **Instalar ao reiniciar** e **Cancelar** |
-| Pronta | "insertOS v0.1.0-alpha.4 pronto para instalar. Feche o Conectar celular e reinicie o console: segure POWER para desligar e ligue de novo." e **Desfazer** (pede confirmação). O console mostra "Atualização pronta: reinicie o console". Reabrir o Conectar antes de reiniciar mostra esta etapa de novo |
-| Erro | O motivo (fica), e **Escolher outro zip** |
-
-Rotas: `POST /api/sistema/atualizacao` (multipart, um zip), `GET /api/sistema/atualizacao` (a página consulta a cada segundo na preparação), `POST /api/sistema/atualizacao/instalar`, `POST /api/sistema/atualizacao/cancelar` (na preparação, no confirmar, no erro e na pronta).
-
-**Como o cartão nunca fica pela metade:**
-
-1. O zip chega em `<raiz>/.insertOS-atualizacao/pacote.zip.parcial` e só ganha o nome final inteiro. Recusado antes de receber se passar de 1 GB ou não couber (507).
-2. **Preparar** (uma thread, com progresso): lê a lista central do zip e recusa, com o motivo, zip que não é zip ou chegou cortado; zip64, em partes ou com senha; compressão que não seja stored/deflate; caminho com `..`, absoluto, com `\`, `//` ou caracteres proibidos no FAT32; link simbólico ou arquivo especial; arquivos sobrepostos (a zip bomba sem recursão); mais de 4096 arquivos; arquivo em `Roms/`, `Saves/` ou `Screenshots/` (sem diferenciar maiúsculas, como o FAT32); `BIOS/gba_bios.bin`; e zip sem `miyoo/app/MainUI`, `miyoo/app/.tmp_update/install.sh` e `miyoo/app/.tmp_update/onion.pak` ("Este zip não é uma atualização do insertOS"). **Limite descompactado** de 1,5 GB (o release tem ~470 MB) e o espaço livre (+64 MB). Extrai tudo para `.insertOS-atualizacao/novo/` com o zlib (deflate cru), sem nunca escrever mais que o tamanho declarado de cada arquivo, arquivo novo com `O_EXCL|O_NOFOLLOW` (repetido = erro), conferindo o CRC32. O `.tmp_update/` da raiz do zip (o começo de uma instalação do zero) fica de fora: o `runtime.sh` atual continua o mesmo.
-3. **Versão**: `miyoo/app/.tmp_update/version.txt` do zip (o Makefile põe ali desde a alpha.4; o `install.sh` o apaga ao fim) ou, nos zips até a alpha.3, de dentro do `onion.pak` (um 7z), com o `7z` do sistema instalado (`.tmp_update/bin/7z`; nunca um binário do zip recebido): `7z e -so onion.pak .tmp_update/onionVersion/version.txt`. SemVer com pré-release (`alpha.10` > `alpha.9`; a final vem depois das pré). Versão anterior à instalada: recusa ("Para voltar a uma versão antiga, instale pelo computador."); a mesma: aceita (repara).
-4. **Instalar ao reiniciar**: pede bateria de pelo menos 20% ou o console na tomada. Move os arquivos já prontos com `rename()` (no mesmo cartão, não copia nada), numa ordem em que um corte de energia no meio deixa o sistema atual funcionando: primeiro o que não dispara nada (`RetroArch/retroarch.pak`, temas, `BIOS/…`, `miyoo354/app/MainUI`); depois a pasta `miyoo/app/.tmp_update` inteira, num rename só (uma sobra de tentativa anterior sai antes); `sync`; por último o `miyoo/app/MainUI`, **a marca de "atualização pronta"**: o `check_installer` do `runtime.sh` só roda o instalador quando a pasta e esse script existem. Se o MainUI estiver montado (bind mount do MainUI de fábrica), o `rename` falha com EBUSY e nada é escrito por cima; a pasta sai e "Nada mudou".
-5. No próximo boot o `runtime.sh` acha o instalador e o `install.sh` roda em modo atualização (há `onionVersion`), como ao extrair o zip por cima.
-
-Ao subir, o servidor apaga sobras de uma sessão anterior (zip ou preparação pela metade, BIOS chegando); uma atualização já no lugar fica. **Desfazer** tira primeiro a marca (`miyoo/app/MainUI`), depois o resto (`miyoo/app/.tmp_update`, `miyoo354/app/MainUI`, `RetroArch/retroarch.pak` e `ra_package_version.txt`).
-
-Extração: zlib do sistema, ligado dinamicamente (`-lz`). A toolchain tem os cabeçalhos e o cartão tem a `libz.so.1` em `miyoo/lib` (que o `curl` e a `libpng` já usam; o `insert_conectar.sh` põe essa pasta no `LD_LIBRARY_PATH`). Escolhido em vez do `7z`/`unzip` do aparelho para controlar cada caminho (o p7zip antigo já teve falhas com links), os limites e o progresso. O `7z` só lê a versão dos zips antigos.
+> Saiu da página na alpha.7 (decidido em 2026-10-09): os testes são internos e técnicos, então o zip do release vai direto no cartão (o `runtime.sh` instala no boot, como sempre). Saíram as rotas `/api/sistema/atualizacao*` e o leitor de zip do servidor. Uma atualização feita pelo próprio console fica como ideia futura (ver o vault).
 
 ### Página na tela inicial (PWA)
 

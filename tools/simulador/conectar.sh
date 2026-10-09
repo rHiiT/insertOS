@@ -42,8 +42,8 @@ ip=$(hostname -I 2> /dev/null | awk '{print $1}')
 # Pedidos do celular no terminal do simulador (metodo, caminho, status).
 # Relogio: sem --relogio e com INSERT_RELOGIO_ARQ, o servidor nunca mexe no
 # relogio do PC; so anota em relogio.txt o que faria. Redes Wi-Fi, fuso,
-# registros e capturas de tela ficam na pasta de dados do simulador. BIOS e
-# atualizacao escrevem so no cartao falso ($INSERT_DADOS/cartao).
+# registros e capturas de tela ficam na pasta de dados do simulador. A BIOS
+# escreve so no cartao falso ($INSERT_DADOS/cartao).
 mkdir -p "$INSERT_DADOS/logs" "$INSERT_DADOS/Screenshots" "$INSERT_DADOS/cartao"
 INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
     "$INSERT_SERVIDOR" --roms "$INSERT_ROMS" --web "$INSERT_RAIZ/src/insertServidor/res/conectar" \
