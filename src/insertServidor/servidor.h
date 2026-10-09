@@ -17,7 +17,7 @@
 
 typedef struct {
     const char *roms, *web, *fonte, *estado, *recentes, *chave, *status, *res;
-    const char *wifi, *fotos, *logs, *log, *fuso, *relogio_arq;
+    const char *fotos, *logs, *log, *fuso, *relogio_arq;
     bool relogio;
     char capas[MAX_CAMINHO + 8];
     const char *porta;

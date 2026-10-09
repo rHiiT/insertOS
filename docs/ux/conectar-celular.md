@@ -38,8 +38,8 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 | **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do jogo no PICO-8, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar também os saves, a nota e o manual") e **Fechar** no fim (devolve o foco ao nome do jogo). Cada jogo mostra também as horas jogadas ("12 h · jogado há 3 dias") e "oculto"; o painel tem nome no console, versões anteriores do save, manual e nota e **Ocultar no console**. Ver [Biblioteca e saves](#biblioteca-e-saves) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`, `PICO`). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
 | **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
-| **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
-| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, **Redes Wi-Fi do console** (ver [Redes Wi-Fi](#redes-wi-fi-do-console)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo), **Desempenho**, **Atualizar o insertOS** e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-bios-e-atualização)). Depois, chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
 
 Avisos e estados da página:
 
@@ -167,36 +167,7 @@ O servidor responde `{"ajustado":true|false}`:
 
 ## Redes Wi-Fi do console
 
-Na aba Ajustes, a seção "Redes Wi-Fi do console" lista as redes salvas (só o nome), adiciona (nome e senha, com **Mostrar**/**Ocultar** a senha) e esquece (pede confirmação). Texto: "O Conectar celular sempre usa a rede do console; estas redes são para a internet do console (capas)." A página só grava: o console entra na rede quando o Wi-Fi dele estiver ligado (Ajustes › Wi-Fi). Senha vazia salva rede aberta, depois de confirmar ("Salvar <nome> como rede aberta, sem senha?"). Uma rede com o mesmo nome é substituída ("Senha da rede atualizada.").
-
-- `GET /api/redes` → `{"redes":[{"id":"<ssid em hex>","nome":"..."}]}`, na ordem do arquivo, sem repetir.
-- `POST /api/redes` com `nome`, `senha` → `{"atualizada":true|false}`.
-- `POST /api/redes/esquecer` com `id` (hex) → 404 se não houver.
-- Validação (página e servidor): nome de 1 a 32 **bytes**, sem caracteres de controle (acento conta 2); senha de 8 a 63 caracteres ASCII visíveis ou espaço, ou vazia.
-
-**Formato**: o mesmo `/appconfigs/wpa_supplicant.conf` que o `insert_wifi.sh` lê e grava, com as mesmas regras:
-
-```
-ctrl_interface=/var/run/wpa_supplicant
-update_config=1
-
-network={
-	ssid=43617361203547
-	psk="senha da rede"
-}
-
-network={
-	ssid=436166c3a9
-	key_mgmt=NONE
-}
-```
-
-- SSID em hex (qualquer byte, sem escapar nada), `psk="..."` ou `key_mgmt=NONE`, um bloco por rede no fim do arquivo (como o `gravar_rede()` do script).
-- Tirar uma rede segue o `remover_do_conf()` do script, inclusive nas linhas em branco; o SSID entre aspas (conf antigo) também é reconhecido, com os escapes do `hexdesc()` (`\xNN`, `\t`...).
-- Sem `ctrl_interface=` no arquivo, ele entra no topo (`garantir_conf()`); arquivo vazio ou ausente começa com o conteúdo de `res/wpa_supplicant.reset`.
-- Grava num `.tmp` (permissão 600), `fsync`, `rename` e `sync`. Arquivo maior que 64 KB é recusado.
-- Conferido no PC: o resultado do servidor é idêntico, byte a byte, ao das funções do script (`gravar_rede`, `remover_do_conf`, `salvas_hex`) com o awk do busybox.
-- Durante o Conectar celular o cliente Wi-Fi está parado (o chip faz hotspot); ao fechar, o `wpa_supplicant` sobe de novo com o arquivo e já vê as redes novas.
+> Saiu da página na alpha.7 (decidido em 2026-10-09): as redes se escolhem no console, em Ajustes › Wi-Fi (teclado na tela; ver [wifi.md](wifi.md)). O servidor não tem mais `--wifi` nem as rotas `/api/redes`. O arquivo (`/appconfigs/wpa_supplicant.conf`) segue sendo lido e gravado só pelo `insert_wifi.sh`.
 
 ## Fotos
 
@@ -339,7 +310,7 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
 - A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A rota antiga `/api/wifi` (uma rede só, que apagava as outras) saiu em 2026-10-07; desde 2026-10-08 as redes voltam pela seção "Redes Wi-Fi do console", que guarda várias no formato do `insert_wifi.sh`.
-- Argumentos do servidor para os recursos de 2026-10-08: `--wifi <wpa_supplicant.conf>`, `--fotos <pasta>`, `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
+- Argumentos do servidor para os recursos de 2026-10-08: `--fotos <pasta>`, `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
 
 ## Fora do escopo desta etapa
 

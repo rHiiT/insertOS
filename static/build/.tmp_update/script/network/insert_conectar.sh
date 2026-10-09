@@ -165,7 +165,7 @@ mkdir -p $sysdir/logs
 $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
     --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res \
-    --wifi $wpa_conf --fotos /mnt/SDCARD/Screenshots --logs $sysdir/logs \
+    --fotos /mnt/SDCARD/Screenshots --logs $sysdir/logs \
     --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD &
 servidor=$!
 

@@ -21,8 +21,6 @@ static const struct {
     {"POST", "/api/capa", "capa_escolhida"},
     {"POST", "/api/sgdb", "chave_sgdb_salva"},
     {"POST", "/api/relogio", "relogio"},
-    {"POST", "/api/redes", "rede_salva"},
-    {"POST", "/api/redes/esquecer", "rede_esquecida"},
     {"POST", "/api/foto/apagar", "foto_apagada"},
     {"GET", "/api/diagnostico", "diagnostico_baixado"},
     {"GET", "/api/save", "save_baixado"},
