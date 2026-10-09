@@ -5,7 +5,8 @@ Substituem as imagens com a marca do Onion. Cada arquivo sai no mesmo
 tamanho e modo de cor do original que ele troca (ver `SAIDAS`), porque o
 codigo C desenha alguns por cima de outros em posicoes fixas.
 
-Identidade (docs/ui/tokens.md, secao Marca): tema escuro, paleta zinc, grade
+Identidade (docs/ui/tokens.md, secao Marca): tema escuro (e o claro, nas telas
+do sistema: o bootScreen escolhe pelo tema do launcher), paleta zinc, grade
 de pontos do fundo do launcher, Departure Mono em multiplos de 11 px, icones
 Lucide em pixel, canto cortado. A marca e o cartucho de Game Boy do launcher
 (inserir o cartucho: "insert") com o label zinc, sem cor de fora da paleta.
@@ -30,8 +31,13 @@ MOLDE_LABEL = (28, 44, 168, 160)  # cartuchos.json, gb/foco/label
 ICONES = Path(__file__).resolve().parent / "icones"
 
 # cor: os mesmos valores de src/insertLauncher/tokens.h (tema escuro)
+BRANCO = (0xFF, 0xFF, 0xFF)
 ZINC_50 = (0xFA, 0xFA, 0xFA)
+ZINC_100 = (0xF4, 0xF4, 0xF5)
+ZINC_200 = (0xE4, 0xE4, 0xE7)
+ZINC_300 = (0xD4, 0xD4, 0xD8)
 ZINC_400 = (0xA1, 0xA1, 0xAA)
+ZINC_500 = (0x71, 0x71, 0x7A)
 ZINC_700 = (0x3F, 0x3F, 0x46)
 ZINC_800 = (0x27, 0x27, 0x2A)
 ZINC_900 = (0x18, 0x18, 0x1B)
@@ -39,17 +45,31 @@ ZINC_925 = (0x0F, 0x0F, 0x11)
 ZINC_950 = (0x09, 0x09, 0x0B)
 AMBAR_400 = (0xFB, 0xBF, 0x24)
 VERMELHO_400 = (0xF8, 0x71, 0x71)
+VERMELHO_600 = (0xDC, 0x26, 0x26)
 # cor: marca. Label do cartucho escuro com o "OS" claro, como os botoes de
 # acao do launcher no tema escuro invertidos (COR_ACAO_TEXTO / COR_ACAO)
 COR_LABEL = ZINC_900
 COR_LABEL_TEXTO = ZINC_50
 
-COR_FUNDO = ZINC_950
-COR_SUPERFICIE = ZINC_925
-COR_BORDA = ZINC_800
-COR_TEXTO = ZINC_50
-COR_TEXTO_SECUNDARIO = ZINC_400
-COR_SOMBRA = ZINC_700
+# Os COR_* abaixo valem para o tema ativo (usar_tema); as funcoes leem na hora
+# da chamada, nao na definicao.
+TEMAS = {
+    "escuro": dict(fundo=ZINC_950, superficie=ZINC_925, borda=ZINC_800, texto=ZINC_50,
+                   texto_secundario=ZINC_400, sombra=ZINC_700, perigo=VERMELHO_400),
+    "claro": dict(fundo=BRANCO, superficie=BRANCO, borda=ZINC_200, texto=ZINC_950,
+                  texto_secundario=ZINC_500, sombra=ZINC_300, perigo=VERMELHO_600),
+}
+
+
+def usar_tema(nome):
+    global COR_FUNDO, COR_SUPERFICIE, COR_BORDA, COR_TEXTO, COR_TEXTO_SECUNDARIO, COR_SOMBRA, COR_PERIGO
+    t = TEMAS[nome]
+    COR_FUNDO, COR_SUPERFICIE, COR_BORDA = t["fundo"], t["superficie"], t["borda"]
+    COR_TEXTO, COR_TEXTO_SECUNDARIO = t["texto"], t["texto_secundario"]
+    COR_SOMBRA, COR_PERIGO = t["sombra"], t["perigo"]
+
+
+usar_tema("escuro")
 
 # tipo, espaco e grade: tokens.h
 TIPO_BODY = 22
@@ -83,8 +103,9 @@ def tela(com_grade=True):
     return im
 
 
-def texto(im, xy, s, px=TIPO_BODY, cor=COR_TEXTO, ancora="mm"):
+def texto(im, xy, s, px=TIPO_BODY, cor=None, ancora="mm"):
     """Texto sem suavizacao: a Departure Mono em multiplo de 11 cai no pixel."""
+    cor = COR_TEXTO if cor is None else cor
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
     d.text(xy, s, font=fonte(px), fill=cor, anchor=ancora)
@@ -107,8 +128,10 @@ def quebrar(s, px, max_w):
     return linhas
 
 
-def caixa(im, x0, y0, x1, y1, fundo=COR_SUPERFICIE, borda=COR_BORDA):
+def caixa(im, x0, y0, x1, y1, fundo=None, borda=None):
     """Pilula/cartao de contorno com canto cortado (tokens: BORDA, CANTO)."""
+    fundo = COR_SUPERFICIE if fundo is None else fundo
+    borda = COR_BORDA if borda is None else borda
     d = ImageDraw.Draw(im)
     d.rectangle([x0, y0, x1, y1], fill=borda)
     d.rectangle([x0 + BORDA, y0 + BORDA, x1 - BORDA, y1 - BORDA], fill=fundo)
@@ -116,16 +139,19 @@ def caixa(im, x0, y0, x1, y1, fundo=COR_SUPERFICIE, borda=COR_BORDA):
         d.rectangle([cx, cy, cx + CANTO - 1, cy + CANTO - 1], fill=COR_FUNDO)
 
 
-def icone(im, nome, centro, escala=2, cor=COR_TEXTO):
+def icone(im, nome, centro, escala=2, cor=None):
     """Mascara Lucide de 24 px ampliada por vizinho (escala inteira) e pintada."""
+    cor = COR_TEXTO if cor is None else cor
     m = Image.open(ICONES / f"{nome}-24.png").getchannel("A")
     m = m.resize((24 * escala, 24 * escala), Image.NEAREST)
     x, y = centro[0] - m.width // 2, centro[1] - m.height // 2
     im.paste(Image.new("RGB", m.size, cor), (x, y), m)
 
 
-def botao(im, centro, letra, fundo=COR_TEXTO, cor=COR_FUNDO):
+def botao(im, centro, letra, fundo=None, cor=None):
     """Botao ABXY: circulo de pixel de 22 px com a letra (tokens: BOTAO_TAM)."""
+    fundo = COR_TEXTO if fundo is None else fundo
+    cor = COR_FUNDO if cor is None else cor
     d = ImageDraw.Draw(im)
     x, y = centro[0] - 11, centro[1] - 11
     d.rectangle([x + 6, y, x + 15, y + 21], fill=fundo)
@@ -187,7 +213,7 @@ def boot():
     return im
 
 
-def aviso(icones, titulo, linhas=(), cor_icone=COR_TEXTO):
+def aviso(icones, titulo, linhas=(), cor_icone=None):
     """Tela de um aviso: icone(s) 48 px, titulo e linhas secundarias."""
     im = tela()
     passo = 96
@@ -217,8 +243,19 @@ def salvando_jogo():
     return aviso(["save"], "Salvando o jogo…")
 
 
+def erro_arquivo():
+    # runtime.sh (codigo 404): bootScreen ErroArquivo
+    return aviso(["triangle-alert"], "Jogo não encontrado", ["O arquivo não está no cartão."], COR_PERIGO)
+
+
+def erro_jogo():
+    # runtime.sh (jogo morreu): bootScreen ErroJogo "Código do erro: N" (a
+    # mensagem do canto inferior e do bootScreen.c, nao da imagem)
+    return aviso(["triangle-alert"], "O jogo fechou", ["de forma inesperada."], COR_PERIGO)
+
+
 def bateria_fraca():
-    return aviso(["battery-warning"], "Bateria fraca", ["Conecte o carregador."], VERMELHO_400)
+    return aviso(["battery-warning"], "Bateria fraca", ["Conecte o carregador."], COR_PERIGO)
 
 
 QUADROS_CARGA = 24  # chargingState.c le chargingState0..23
@@ -380,6 +417,8 @@ SAIDAS = {
     BOOT / "Screen_Off.png": (desligando, "RGBA"),
     BOOT / "Screen_Off_Save.png": (salvando_desligando, "RGB"),
     BOOT / "lowBat.png": (bateria_fraca, "RGBA"),
+    BOOT / "Erro_Arquivo.png": (erro_arquivo, "RGB"),
+    BOOT / "Erro_Jogo.png": (erro_jogo, "RGB"),
     BOOT / "Screen_Loading.png": (abrindo_jogo, "RGB"),
     BOOT / "Screen_Saving.png": (salvando_jogo, "RGB"),
     INSTALADOR / "waitingBG.png": (instalador_fundo, "RGB"),
@@ -391,6 +430,12 @@ SAIDAS = {
     CONECTAR / "icone-192.png": ((lambda: icone_app(192, 2)), "RGB"),
     CONECTAR / "apple-touch-icon.png": ((lambda: icone_app(180, 2)), "RGB"),
 }
+# Telas que o bootScreen mostra no tema claro do launcher: <nome>_claro.png
+# ao lado do escuro (o bootScreen escolhe pelo "tema" de insertLauncher.state).
+TELAS_DO_SISTEMA = [p for p in SAIDAS if p.parent == BOOT]
+for _p in TELAS_DO_SISTEMA:
+    _gerar, _modo = SAIDAS[_p]
+    SAIDAS[_p.with_name(_p.stem + "_claro.png")] = (_gerar, _modo, "claro")
 for _i in range(len(SLIDES)):
     SAIDAS[INSTALADOR / f"installSlide{_i}.png"] = ((lambda i=_i: slide(i)), "RGB")
 for _q in range(QUADROS_CARGA):
@@ -398,9 +443,11 @@ for _q in range(QUADROS_CARGA):
 
 
 def main():
-    for caminho, (gerar, modo) in SAIDAS.items():
+    for caminho, (gerar, modo, *tema) in SAIDAS.items():
         caminho.parent.mkdir(parents=True, exist_ok=True)
+        usar_tema(tema[0] if tema else "escuro")
         gerar().convert(modo).save(caminho, optimize=True)
+    usar_tema("escuro")
     icone_cartao(RAIZ / "static/build/.tmp_update/res/sdcard.ico")
     print(f"{len(SAIDAS) + 1} arquivos gerados")
 

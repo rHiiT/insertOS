@@ -526,9 +526,11 @@ launch_game() {
     fi
 
     if [ $retval -eq 404 ]; then
-        infoPanel --title "Arquivo não encontrado" --message "O arquivo do jogo não está no cartão." --auto
+        bootScreen ErroArquivo
+        sleep 3
     elif [ $retval -ge 128 ] && [ $retval -ne 143 ] && [ $retval -ne 255 ] && [ ! -f /tmp/.forceKillRetroarch ]; then
-        infoPanel --title "Erro" --message "O jogo fechou de forma inesperada.\n(Código do erro: $retval)" --auto
+        bootScreen ErroJogo "Código do erro: $retval"
+        sleep 3
     fi
 
     launch_game_postprocess $is_game "$launch_script" "$rompath"
