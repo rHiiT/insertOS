@@ -2286,6 +2286,34 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
     return ok;
 }
 
+// Le a ROM para o cache do Linux enquanto o cartucho entra (~2,4 s de animacao):
+// o core, ao abrir, nao espera o cartao SD (a primeira leitura de uma ROM de
+// 32 MB levava ~2 s no gpSP). Processo neto, de baixa prioridade, que ninguem
+// precisa esperar nem recolher.
+static void aquecer_rom(const char *caminho)
+{
+    pid_t filho = fork();
+    if (filho < 0)
+        return;
+    if (filho > 0) {
+        waitpid(filho, NULL, 0); // o filho sai logo; o neto segue sozinho
+        return;
+    }
+    if (fork() != 0)
+        _exit(0);
+    if (nice(10) < 0) {
+        // sem prioridade menor segue igual: so le o arquivo
+    }
+    FILE *f = fopen(caminho, "rb");
+    if (f) {
+        char bloco[65536];
+        while (fread(bloco, 1, sizeof(bloco), f) == sizeof(bloco))
+            ;
+        fclose(f);
+    }
+    _exit(0);
+}
+
 // Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo e,
 // na tela cheia, o marcador insert_cheia que o runtime.sh le. Sem jogo, apaga
 // tudo. Pasta: INSERT_FUNDO ou /tmp.
@@ -2980,6 +3008,7 @@ int main(int argc, char **argv)
                             anim = ANIM_INSERIR; // como o A na biblioteca
                             anim_t0 = SDL_GetTicks();
                             t_inserir = anim_t0;
+                            aquecer_rom(jogos[pilha[sistema][foco_pilha[sistema]]].caminho);
                             anim_dur = MOVIMENTO_INSERT;
                         }
                     }
@@ -3148,6 +3177,7 @@ int main(int argc, char **argv)
                     anim = ANIM_INSERIR;
                     anim_t0 = SDL_GetTicks();
                     t_inserir = anim_t0;
+                    aquecer_rom(jogos[pilha[sistema][foco_pilha[sistema]]].caminho);
                     anim_dur = MOVIMENTO_INSERT;
                 }
             } while (SDL_PollEvent(&ev));
