@@ -36,6 +36,7 @@ typedef enum {
     IC_DESEMPENHO,
     IC_VOLUME,
     IC_BATERIA_CARREGANDO,
+    IC_RETOMAR,
     NUM_ICONES
 } icone_t;
 

@@ -88,6 +88,9 @@ static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito
 // Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
 // tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
 bool imagem_cheia = false;
+// Ao abrir o jogo: retomar de onde parou (padrao) ou do inicio, sem carregar o
+// ponto salvo. Ver gerar_fundo_jogo (marcador /tmp/insert_sem_retomar).
+static bool retomar_jogo = true;
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -253,6 +256,10 @@ static int carregar_estado(const char *arquivo)
             imagem_cheia = strcmp(tab + 1, "cheia") == 0;
             continue;
         }
+        if (tab && strncmp(linha, "retomar\t", 8) == 0) {
+            retomar_jogo = strcmp(tab + 1, "nao") != 0;
+            continue;
+        }
         if (tab && strncmp(linha, "cartucho_", 9) == 0) {
             for (int s = 0; s < NUM_SISTEMAS; s++)
                 if (strlen(SISTEMAS[s].chave) == (size_t)(tab - linha - 9) &&
@@ -292,6 +299,7 @@ static void salvar_estado(const char *arquivo, int sistema)
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
     fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
+    fprintf(f, "retomar\t%s\n", retomar_jogo ? "sim" : "nao");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         fprintf(f, "cartucho_%s\t%s\n", SISTEMAS[s].chave, estilo_chave(estilo_cartucho[s]));
     for (int s = 0; s < NUM_SISTEMAS; s++)
@@ -809,6 +817,7 @@ static const char *ICONE_ARQUIVO[NUM_ICONES] = {
     "icones/gauge-24.png",
     "icones/volume-2-24.png",
     "icones/battery-charging-24.png",
+    "icones/history-24.png",
 };
 static SDL_Surface *icone_mascara[NUM_ICONES], *icone_pintado[NUM_ICONES];
 static Uint32 icone_cor[NUM_ICONES];
@@ -1201,6 +1210,7 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e imagem trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_IMAGEM,
+               AJ_RETOMAR,
                AJ_CARTUCHOS,
                AJ_WIFI,
                AJ_CONECTAR,
@@ -1209,10 +1219,11 @@ typedef enum { AJ_TEMA,
                AJ_ARMAZENAMENTO,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Cartuchos", "Wi-Fi", "Conectar celular",
-                                                  "Buscar capas", "Controles", "Armazenamento", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_CAPAS, IC_WIFI, IC_CELULAR,
-                                                   IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Ao abrir o jogo", "Cartuchos", "Wi-Fi",
+                                                  "Conectar celular", "Buscar capas", "Controles", "Armazenamento",
+                                                  "Sobre"};
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_RETOMAR, IC_CAPAS, IC_WIFI,
+                                                   IC_CELULAR, IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
 // jogo" com o valor "Pixel perfect" sozinho nao explicava.
@@ -1226,6 +1237,9 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_IMAGEM:
         return imagem_cheia ? "Amplia ao máximo, sem distorcer."
                             : "Escala inteira: pixels nítidos.";
+    case AJ_RETOMAR:
+        return retomar_jogo ? "Volta de onde parou, como o console."
+                            : "Do início; ao sair, troca o ponto salvo.";
     case AJ_CARTUCHOS:
         return "Modelo do cartucho de cada sistema.";
     case AJ_WIFI:
@@ -1243,13 +1257,55 @@ static const char *ajuste_ajuda(ajuste_t i)
     }
 }
 
+// A lista passou de 9 itens: rola, com setas quando falta item em cima ou embaixo.
+#define AJUSTES_LIMITE 424 // borda de baixo da lista; as acoes ficam abaixo
+static int ajuste_topo;    // primeiro item visivel
+
+// Altura que o item `i` ocupa na lista (a ajuda empurra os de baixo)
+static int ajuste_altura(int i, int selecionado)
+{
+    int h = AJUSTES_ITEM + ESPACO_1;
+    if (i == selecionado) {
+        char linhas[2][MAX_NOME];
+        int x_rotulo = MARGEM + PILULA_PADDING + 24 + ESPACO_2;
+        int n = quebrar(fonte_body, ajuste_ajuda(i), 640 - MARGEM - PILULA_PADDING - x_rotulo, linhas, 2);
+        h += n * AJUDA_LINHA + ESPACO_2;
+    }
+    return h;
+}
+
+// Seta de rolagem: triangulo de pixels, apontando para cima ou para baixo
+static void seta_rolagem(int cx, int y, bool cima)
+{
+    for (int r = 0; r < 4; r++) {
+        int w = 4 + 4 * (cima ? r : 3 - r);
+        SDL_Rect linha = {cx - w / 2, y + r * 2, w, 2};
+        SDL_FillRect(screen, &linha, mapear(screen, COR_TEXTO_SECUNDARIO));
+    }
+}
+
 static void desenhar_ajustes(int selecionado)
 {
     desenhar_fundo();
     desenhar_topo("Ajustes", NULL);
 
-    int y = AJUSTES_TOPO;
-    for (int i = 0; i < NUM_AJUSTES; i++) {
+    // Janela da lista: o item selecionado (com a ajuda) tem que caber
+    if (selecionado < ajuste_topo)
+        ajuste_topo = selecionado;
+    for (;;) {
+        int fim = AJUSTES_TOPO;
+        for (int i = ajuste_topo; i <= selecionado; i++)
+            fim += ajuste_altura(i, selecionado);
+        if (fim <= AJUSTES_LIMITE + ESPACO_1 || ajuste_topo >= selecionado)
+            break;
+        ajuste_topo++;
+    }
+
+    int y = AJUSTES_TOPO, ultimo = ajuste_topo;
+    for (int i = ajuste_topo; i < NUM_AJUSTES; i++) {
+        if (y + ajuste_altura(i, selecionado) > AJUSTES_LIMITE + ESPACO_1)
+            break;
+        ultimo = i + 1;
         int cy = y + AJUSTES_ITEM / 2;
         if (i == selecionado)
             faixa_foco(MARGEM, y, 640 - 2 * MARGEM, AJUSTES_ITEM);
@@ -1260,6 +1316,8 @@ static void desenhar_ajustes(int selecionado)
         char valor[64];
         if (i == AJ_IMAGEM)
             snprintf(valor, sizeof(valor), "< %s >", imagem_cheia ? "Tela cheia" : "Pixel perfect");
+        else if (i == AJ_RETOMAR)
+            snprintf(valor, sizeof(valor), "< %s >", retomar_jogo ? "Retomar" : "Do início");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         else if (i == AJ_WIFI) {
@@ -1283,7 +1341,11 @@ static void desenhar_ajustes(int selecionado)
             y += n * AJUDA_LINHA + ESPACO_2;
         }
     }
-    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM;
+    if (ajuste_topo > 0)
+        seta_rolagem(320, AJUSTES_TOPO - 12, true);
+    if (ultimo < NUM_AJUSTES)
+        seta_rolagem(320, AJUSTES_LIMITE + 4, false);
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM && selecionado != AJ_RETOMAR;
     desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
 }
 
@@ -2247,11 +2309,19 @@ static void gerar_fundo_jogo(const jogo_t *j)
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
+    char sem_retomar[MAX_CAMINHO];
+    snprintf(sem_retomar, sizeof(sem_retomar), "%s/insert_sem_retomar", pasta ? pasta : "/tmp");
     remove(png);
     remove(cfg);
     remove(cheia);
+    remove(sem_retomar);
     if (!j)
         return;
+    if (!retomar_jogo) { // o runtime.sh abre o jogo sem carregar o ponto salvo
+        FILE *m = fopen(sem_retomar, "w");
+        if (m)
+            fclose(m);
+    }
     if (imagem_cheia) {
         FILE *m = fopen(cheia, "w");
         if (m)
@@ -2804,6 +2874,11 @@ int main(int argc, char **argv)
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
                         imagem_cheia = !imagem_cheia;
                         registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d", imagem_cheia);
+                    }
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_RETOMAR) {
+                        retomar_jogo = !retomar_jogo;
+                        registro_evento(REG_LAUNCHER, "retomar_trocado", "retomar=%d", retomar_jogo);
+                        salvar_estado(arq_estado, sistema);
                     }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
