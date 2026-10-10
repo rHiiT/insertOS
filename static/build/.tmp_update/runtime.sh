@@ -143,7 +143,7 @@ main() {
         startup_app=$(cat $sysdir/config/startup/app)
 
         # O GameSwitcher saiu do insertOS: startup_app=1 nao abre mais nada
-        if [ $startup_app -eq 2 ]; then
+        if [ $startup_app -eq 2 ] && [ -x ./retroarch ]; then
             log "\n\n:: STARTUP APP: RetroArch\n\n"
             echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" > $sysdir/cmd_to_run.sh
             touch /tmp/quick_switch
@@ -275,6 +275,7 @@ launch_insert_launcher() {
         recents=$recentlist_hidden
     fi
 
+    registro runtime launcher_lancado
     "$insert_launcher" \
         /mnt/SDCARD/Roms \
         $sysdir/res \
@@ -283,6 +284,7 @@ launch_insert_launcher() {
         $sysdir/config/insertLauncher.state \
         "$recents" 2>&1 > /dev/null
 
+    t_saida_launcher=$(registro_ms) # medicao: do launcher fechar ate o jogo abrir
     # Libera a memoria de video antes do jogo, como depois do MainUI
     $sysdir/bin/freemma
     # Jogo escolhido na biblioteca: o ultimo quadro do launcher e o mapa dos
@@ -355,6 +357,8 @@ change_resolution() {
 
 launch_game() {
     log "\n:: Launch game"
+    t_lg0=$(registro_ms)
+    . "$sysdir/script/motor.sh"
     cmd=$(cat $sysdir/cmd_to_run.sh)
     TZ_VALUE=$(cat "$sysdir/config/.tz")
 
@@ -417,6 +421,7 @@ launch_game() {
             override_game_core "$romcfgpath" "$launch_script"
         fi
 
+        t_lg2=$(registro_ms)
         # Handle dollar sign
         if echo "$rompath" | grep -q "\$"; then
             temp=$(cat $sysdir/cmd_to_run.sh)
@@ -432,13 +437,17 @@ launch_game() {
             done
         fi
 
+        t_lg3=$(registro_ms)
         playActivity start "$rompath"
+        t_lg4=$(registro_ms)
         # Historico de versoes do save (docs/ux/conectar-celular.md): guarda o
         # .srm de agora, se mudou desde a ultima versao (saves copiados por fora)
         [ -x "$insert_launcher" ] && "$insert_launcher" --historico "$rompath"
 
+        t_lg5=$(registro_ms)
         # Economia fixa do processador (desempenho.sh)
         $sysdir/script/desempenho.sh aplicar
+        t_lg6=$(registro_ms)
     fi
 
     # Prevent quick switch loop
@@ -466,7 +475,7 @@ launch_game() {
 
             if [ -f /tmp/mapa_controles_na_tela ]; then
                 rm -f /tmp/mapa_controles_na_tela
-            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
+            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ] && ! motor_algum_ativo; then
                 # Jogo que nao saiu da biblioteca (volta depois de desligar,
                 # troca de jogo): "Abrindo o jogo..." no visual do launcher,
                 # no lugar do painel CARREGANDO do Onion. Sem &: o quadro fica
@@ -477,7 +486,16 @@ launch_game() {
 
             # GAME LAUNCH
             cd /mnt/SDCARD/RetroArch
-            force_retroarch_cfg
+            # force_retroarch_cfg regrava o retroarch.cfg linha a linha (patch_ra_cfg.sh: ~2,2 s
+            # medidos no aparelho) e so serve ao RetroArch; o motor le o .opt, o .btn e os marcadores
+            if [ $is_game -eq 1 ]; then
+                registro_jogo
+            fi
+            if [ $is_game -eq 1 ] && motor_ativo "$reg_core"; then
+                log "insertMotor: $reg_core, sem retroarch.cfg"
+            else
+                force_retroarch_cfg
+            fi
 
             if [ $is_game -eq 1 ]; then
                 registro_jogo
@@ -485,6 +503,12 @@ launch_game() {
                 t_jogo=$(registro_ms)
             fi
 
+            if [ $is_game -eq 1 ]; then # onde os segundos entre o launcher fechar e o jogo abrir vao
+                t_lg7=$(registro_ms)
+                registro runtime abrindo_fases "desde_launcher_ms=$((t_lg0 - ${t_saida_launcher:-t_lg0}))" \
+                    "preparo_ms=$((t_lg2 - t_lg0))" "servicos_ms=$((t_lg3 - t_lg2))" "atividade_ms=$((t_lg4 - t_lg3))" \
+                    "historico_ms=$((t_lg5 - t_lg4))" "economia_ms=$((t_lg6 - t_lg5))" "ate_o_comando_ms=$((t_lg7 - t_lg6))"
+            fi
             # make the cmd_to_run shell env aware of the new timezone
             TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
             retval=$?
@@ -634,7 +658,17 @@ override_game_core() {
         log "Overriding core to: $retroarch_core"
 
         if [ -f "/mnt/SDCARD/RetroArch/$corepath" ]; then
-            if [ -z "$appendconfig" ]; then
+            . "$sysdir/script/motor.sh"
+            if motor_ativo "${retroarch_core%_libretro}"; then
+                # Troca de core (GBA: gpSP/mGBA) no insertMotor; "do inicio"
+                # vale tambem para o jogo que o RA abriria com /tmp/reset.cfg
+                semestado=""
+                if [ -f /tmp/insert_sem_retomar ] || [ "$appendconfig" = "/tmp/reset.cfg" ]; then
+                    semestado="INSERT_SEM_ESTADO=1 "
+                fi
+                echo "${semestado}LD_PRELOAD=$miyoodir/lib/libpadsp.so $sysdir/bin/insertMotor \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+                log "insertMotor: core $retroarch_core"
+            elif [ -z "$appendconfig" ]; then
                 # No appendconfig needed
                 echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
             else

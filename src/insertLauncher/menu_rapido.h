@@ -16,8 +16,7 @@
 #include <SDL/SDL.h>
 
 typedef enum { MR_SEGUE,
-               MR_FECHOU,
-               MR_RETROARCH } mr_resultado_t; // RETROARCH: abrir os ajustes do RetroArch (so na biblioteca)
+               MR_FECHOU } mr_resultado_t;
 
 // `arq_estado`: estado do launcher (tema e imagem). `no_jogo`: aberto por
 // cima de um jogo; `rom` e o jogo (NULL ou "" sem jogo, como nos ajustes do RetroArch).

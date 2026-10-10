@@ -9,6 +9,10 @@ RA_SUBVERSION=1.22.2-1
 # Unicos cores que o insertOS usa (GB/GBC, GBA com troca para mGBA, PICO-8).
 # Os outros ficam no repositorio mas nao entram no build.
 CORES_INSTALADOS=gambatte gpsp mgba fake08
+# SEM_RA=1: build sem o binario do RetroArch; os quatro cores abrem so no
+# insertMotor (motor_cores.conf vem com todos ligados). Os cores e as configs
+# do RA continuam em RetroArch/, que o motor usa como pasta de dados.
+SEM_RA ?= 0
 
 ###########################################################
 
@@ -184,7 +188,9 @@ apps: $(CACHE)/.setup
 	@cd $(SRC_DIR)/randomGamePicker && BUILD_DIR="$(BIN_DIR)" make
 # Preinstalled apps
 	@cp -a "$(PACKAGES_APP_DEST)/Activity Tracker/." $(BUILD_DIR)/
+ifneq ($(SEM_RA),1)
 	@cp -a "$(PACKAGES_APP_DEST)/RetroArch (Shortcut)/." $(BUILD_DIR)/
+endif
 	@cp -a "$(PACKAGES_APP_DEST)/Tweaks/." $(BUILD_DIR)/
 # Preinstalled emulators (insertOS: zero-config, nada a escolher na instalacao)
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - Game Boy (Gambatte)/." $(BUILD_DIR)/
@@ -199,11 +205,23 @@ $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo354:
 	@$(ECHO) $(COLOR_BLUE)"\n-- Build RetroArch"$(COLOR_NORMAL)
 	@cd $(THIRD_PARTY_DIR)/RetroArch-patch && make
 
-external: $(CACHE)/.setup $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo354
+ifeq ($(SEM_RA),1)
+EXTERNAL_RA :=
+else
+EXTERNAL_RA := $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo354
+endif
+
+external: $(CACHE)/.setup $(EXTERNAL_RA)
 	@$(ECHO) $(PRINT_RECIPE)
+ifeq ($(SEM_RA),1)
+# Sem binario do RetroArch: so as pastas de dados (cores, configs) e o motor ligado
+	@echo sem-ra > $(BUILD_DIR)/RetroArch/onion_ra_version.txt
+	@printf '%s\n' gambatte gpsp mgba fake08 > $(BUILD_DIR)/.tmp_update/config/motor_cores.conf
+else
 # Add RetroArch
 	@cp $(THIRD_PARTY_DIR)/RetroArch-patch/bin/* $(BUILD_DIR)/RetroArch/
 	@echo $(RA_SUBVERSION) > $(BUILD_DIR)/RetroArch/onion_ra_version.txt
+endif
 # Overlays prontos do Onion nao sao usados: o fundo do jogo e gerado pelo launcher
 	@rm -rf $(BUILD_DIR)/RetroArch/.retroarch/overlay
 # Enxuga os cores antes do cache de extensoes, para ele listar so os que ficam

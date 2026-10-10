@@ -11,7 +11,7 @@
 | VOL+ / VOL− | Volume | `keymon.c`, `HW_BTN_VOLUME_*` |
 | MENU + ↑ / ↓ | Brilho + / − | `keymon.c`, `HW_BTN_UP` / `HW_BTN_DOWN` |
 | MENU + R1 | Screenshot | `keymon.c`, `HW_BTN_R1` |
-| MENU + A | Menu rápido: desempenho, brilho, volume, imagem do jogo, Wi-Fi e bateria (abaixo) | biblioteca: `insertLauncher/menu_rapido.c`; jogo: `keymon/menu_rapido_jogo.h` |
+| MENU + A | Menu rápido: brilho, volume, Wi-Fi e bateria (abaixo) | biblioteca: `insertLauncher/menu_rapido.c`; jogo: `keymon/menu_rapido_jogo.h` |
 | MENU (segurar, sozinho) | Mostra a tela de atalhos; soltar fecha | biblioteca: `insertLauncher/atalhos.c`; jogo: `keymon/atalhos_jogo.h` |
 
 No jogo, o `keymon` segura a entrada enquanto o MENU está apertado (`keyinput_disable`, em `menuButtonAction.h`): o botão do atalho não chega ao jogo.

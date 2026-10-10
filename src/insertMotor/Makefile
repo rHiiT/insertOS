@@ -17,7 +17,7 @@ LDLIBS = -lSDL -ldl -lm -lz
 # (saida_oss.c), que precisa do MI_AO; no PC, pelo SDL (saida_sdl.c).
 ifneq ($(CROSS_COMPILE),)
 DEFINES = -DMOTOR_MIYOO
-LDLIBS += -lmi_ao -lmi_sys -lmi_common
+LDLIBS += -lmi_ao -lmi_gfx -lmi_sys -lmi_common -lpthread
 endif
 
 TARGET = insertMotor

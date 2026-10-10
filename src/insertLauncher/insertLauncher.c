@@ -2286,19 +2286,75 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
     return ok;
 }
 
+// Fases da abertura (CLOCK_MONOTONIC, ms): vao no evento launcher_fases do primeiro
+// quadro, para medir o que o launcher faz antes de aparecer
+static long long fase_t[10];
+static int fase_c;
+
+static void fase(const char *nome)
+{
+    if (fase_c >= 10)
+        return;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    fase_t[fase_c] = (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+    fase_c++;
+    (void)nome; // o nome so documenta a chamada: a ordem fixa esta em registrar_fases
+}
+
+static void registrar_fases(void)
+{
+    if (fase_c < 7)
+        return;
+    registro_evento(REG_LAUNCHER, "launcher_fases",
+                    "video=%lld fontes=%lld biblioteca=%lld moldes=%lld capas_estado=%lld primeiro_quadro=%lld",
+                    fase_t[1] - fase_t[0], fase_t[2] - fase_t[1], fase_t[3] - fase_t[2], fase_t[4] - fase_t[3],
+                    fase_t[5] - fase_t[4], fase_t[6] - fase_t[5]);
+}
+
+// Le a ROM para o cache do Linux enquanto o cartucho entra (~2,4 s de animacao):
+// o core, ao abrir, nao espera o cartao SD (a primeira leitura de uma ROM de
+// 32 MB levava ~2 s no gpSP). Processo neto, de baixa prioridade, que ninguem
+// precisa esperar nem recolher.
+static void aquecer_rom(const char *caminho)
+{
+    pid_t filho = fork();
+    if (filho < 0)
+        return;
+    if (filho > 0) {
+        waitpid(filho, NULL, 0); // o filho sai logo; o neto segue sozinho
+        return;
+    }
+    if (fork() != 0)
+        _exit(0);
+    if (nice(10) < 0) {
+        // sem prioridade menor segue igual: so le o arquivo
+    }
+    FILE *f = fopen(caminho, "rb");
+    if (f) {
+        char bloco[65536];
+        while (fread(bloco, 1, sizeof(bloco), f) == sizeof(bloco))
+            ;
+        fclose(f);
+    }
+    _exit(0);
+}
+
 // Gera <pasta>/insert_fundo.png e .cfg (overlay do RetroArch) para o jogo e,
 // na tela cheia, o marcador insert_cheia que o runtime.sh le. Sem jogo, apaga
 // tudo. Pasta: INSERT_FUNDO ou /tmp.
 static void gerar_fundo_jogo(const jogo_t *j)
 {
     const char *pasta = getenv("INSERT_FUNDO");
-    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO];
+    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO], raw[MAX_CAMINHO];
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
+    snprintf(raw, sizeof(raw), "%s/insert_fundo.raw", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
     char sem_retomar[MAX_CAMINHO];
     snprintf(sem_retomar, sizeof(sem_retomar), "%s/insert_sem_retomar", pasta ? pasta : "/tmp");
     remove(png);
+    remove(raw);
     remove(cfg);
     remove(cheia);
     remove(sem_retomar);
@@ -2338,6 +2394,22 @@ static void gerar_fundo_jogo(const jogo_t *j)
     SDL_UnlockSurface(fundo_grade);
     bool ok = salvar_png(png, rgba, 640, 480);
     free(rgba);
+    // Fundo inteiro (sem buraco), tres bytes R, G, B por pixel: o insertMotor
+    // pinta as bordas com ele, sem decodificar PNG
+    FILE *fr = fopen(raw, "wb");
+    if (fr) {
+        SDL_LockSurface(fundo_grade);
+        for (int y = 0; y < 480; y++) {
+            const Uint32 *linha = (const Uint32 *)((Uint8 *)fundo_grade->pixels + y * fundo_grade->pitch);
+            for (int x = 0; x < 640; x++) {
+                Uint8 rgb[3];
+                SDL_GetRGB(linha[x], fundo_grade->format, &rgb[0], &rgb[1], &rgb[2]);
+                fwrite(rgb, 1, 3, fr);
+            }
+        }
+        SDL_UnlockSurface(fundo_grade);
+        fclose(fr);
+    }
     FILE *f = ok ? fopen(cfg, "w") : NULL;
     if (f) {
         fprintf(f, "overlays = 1\noverlay0_overlay = \"insert_fundo.png\"\noverlay0_full_screen = true\n"
@@ -2351,7 +2423,8 @@ static void gerar_fundo_jogo(const jogo_t *j)
 typedef enum { ANIM_NENHUMA,
                ANIM_CARROSSEL,
                ANIM_SISTEMA,
-               ANIM_INSERIR } anim_t;
+               ANIM_INSERIR,
+               ANIM_EJETAR } anim_t;
 
 // Modo de verificacao sem aparelho: INSERT_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
@@ -2628,6 +2701,7 @@ int main(int argc, char **argv)
         arq_capas = arq_capas_buf;
     }
     Uint32 t_inicio = SDL_GetTicks();
+    fase("inicio");
 
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
     sim_iniciar();
@@ -2649,6 +2723,7 @@ int main(int argc, char **argv)
     if (sim_escala == 1)
         tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
+    fase("video");
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_display = TTF_OpenFont(argv[3], TIPO_DISPLAY);
     if (!fonte_body || !fonte_display) {
@@ -2659,20 +2734,24 @@ int main(int argc, char **argv)
         for (int i = 0; i < JANELA_CACHE; i++)
             cache[s][i].indice = -1;
 
+    fase("fontes");
     definir_raiz_roms(argv[1]);
     num_jogos = escanear_biblioteca(argv[1], jogos, MAX_JOGOS);
     montar_pilhas();
+    fase("biblioteca");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         estilo_cartucho[s] = EST_INSERT; // o padrao; o estado salvo troca
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
     registrar_superficies();
+    fase("moldes");
 
     time_t agora = time(NULL);
     SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
 
     carregar_capas(arq_capas, jogos, num_jogos);
     int sistema = carregar_estado(arq_estado);
+    fase("capas_estado");
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
         sistema = proximo_sistema(NUM_SISTEMAS - 1, 1);
@@ -2680,6 +2759,23 @@ int main(int argc, char **argv)
 
     anim_t anim = ANIM_NENHUMA;
     Uint32 anim_t0 = 0, anim_dur = 0, letra_ate = 0;
+    // Voltando de um jogo (o launcher grava o fundo do jogo ao inserir o
+    // cartucho e ninguem o apaga ate aqui): o cartucho sobe de baixo, o inverso
+    // de quando entrou. Faz as vezes do painel "Salvando", que cobria a espera
+    // do launcher abrir.
+    {
+        const char *pasta = getenv("INSERT_FUNDO");
+        char marca[MAX_CAMINHO];
+        snprintf(marca, sizeof(marca), "%s/insert_fundo.raw", pasta ? pasta : "/tmp");
+        if (access(marca, F_OK) == 0) {
+            if (!vazio) {
+                anim = ANIM_EJETAR;
+                anim_t0 = SDL_GetTicks();
+                anim_dur = MOVIMENTO_INSERT * 2;
+            }
+            gerar_fundo_jogo(NULL); // o proximo launcher so anima se houver um jogo novo
+        }
+    }
     // A letra do salto precisa de um quadro final sem ela antes do launcher
     // dormir; sem isso o ultimo quadro (com a letra) ficava na tela.
     bool letra_na_tela = false;
@@ -2691,7 +2787,7 @@ int main(int argc, char **argv)
     // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
     // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o menu
     // rapido; os ajustes do RetroArch (o MENU + A de antes) ficam dentro dele.
-    bool menu_apertado = false, abrir_retroarch = false;
+    bool menu_apertado = false;
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
@@ -2771,8 +2867,7 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (menu_rapido_aberto()) { // por cima de qualquer tela da biblioteca
-                    if (menu_rapido_tecla(k) == MR_RETROARCH)
-                        abrir_retroarch = sair = true;
+                    menu_rapido_tecla(k);
                     continue;
                 }
                 if (menu_apertado) {
@@ -2962,6 +3057,7 @@ int main(int argc, char **argv)
                             anim = ANIM_INSERIR; // como o A na biblioteca
                             anim_t0 = SDL_GetTicks();
                             t_inserir = anim_t0;
+                            aquecer_rom(jogos[pilha[sistema][foco_pilha[sistema]]].caminho);
                             anim_dur = MOVIMENTO_INSERT;
                         }
                     }
@@ -3130,6 +3226,7 @@ int main(int argc, char **argv)
                     anim = ANIM_INSERIR;
                     anim_t0 = SDL_GetTicks();
                     t_inserir = anim_t0;
+                    aquecer_rom(jogos[pilha[sistema][foco_pilha[sistema]]].caminho);
                     anim_dur = MOVIMENTO_INSERT;
                 }
             } while (SDL_PollEvent(&ev));
@@ -3244,6 +3341,13 @@ int main(int argc, char **argv)
                 desenhar_nome(sistema_de, -dx);
                 desenhar_nome(sistema, dir_sistema * 640 - dx);
             }
+            else if (anim == ANIM_EJETAR) {
+                // o cartucho volta de baixo da tela para o lugar dele
+                int dy = (int)((480 - CARTUCHO_CY + 8 + 120) * (1 - ease_out(prog)));
+                desenhar_pilha(sistema, pos, 0, dy);
+                if (prog > 0.7) // o nome volta quando o cartucho ja chegou quase la
+                    desenhar_nome(sistema, 0);
+            }
             else if (anim == ANIM_INSERIR) {
                 // antecipacao: sobe 8 px no primeiro quinto, depois desce para fora da tela
                 int dy = prog < 0.2 ? -(int)(8 * ease_out(prog / 0.2))
@@ -3278,6 +3382,8 @@ int main(int argc, char **argv)
             fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", SDL_GetTicks() - t_inicio,
                     num_jogos);
             primeiro_quadro = false;
+            fase("primeiro_quadro");
+            registrar_fases();
             registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", SDL_GetTicks() - t_inicio,
                                "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
                                tema == &TEMA_CLARO ? "claro" : "escuro");
@@ -3321,24 +3427,12 @@ int main(int argc, char **argv)
 
     if (!inserido) // com jogo, o jogo_inserido conta o que aconteceu
         registro_resultado(REG_LAUNCHER, "launcher_fechado", NULL, SDL_GetTicks() - t_inicio, "motivo=%s",
-                           abrir_retroarch ? "retroarch" : "saiu");
+                           "saiu");
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);
-    if (inserido || abrir_retroarch)
+    if (inserido)
         atalhos_gerar_jogo(arq_estado); // o keymon mostra no jogo com o MENU segurado
-
-    if (abrir_retroarch) {
-        // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do
-        // startup_app=2 do runtime.sh, que roda a partir de /mnt/SDCARD/RetroArch.
-        FILE *f = arq_cmd ? fopen(arq_cmd, "w") : NULL;
-        if (f) {
-            fputs("LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so ./retroarch -v\n", f);
-            fclose(f);
-        }
-        gerar_fundo_jogo(NULL); // ajustes do RA sem jogo: sem fundo
-        printf("retroarch\n");
-    }
 
     if (inserido) {
         jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];

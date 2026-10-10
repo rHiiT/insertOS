@@ -166,7 +166,7 @@ static bool sim_repetir(void)
 }
 
 // Copia `screen` (640x480) para `video` ampliando por vizinho mais proximo.
-static void sim_ampliar(SDL_Surface *screen, SDL_Surface *video)
+__attribute__((unused)) static void sim_ampliar(SDL_Surface *screen, SDL_Surface *video)
 {
     int e = sim_escala;
     SDL_LockSurface(screen);
