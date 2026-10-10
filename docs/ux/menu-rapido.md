@@ -1,5 +1,7 @@
 # Menu rápido (MENU + A)
 
+> **Atualização de 2026-10-10 (build com o insertMotor, sem RetroArch):** o painel tem só **Brilho, Volume e Wi-Fi** (mais a bateria no topo). **Imagem do jogo** saiu: fica exclusiva dos Ajustes (Ajustes › Imagem do jogo), e com ela o aviso do ⓘ/X. **Ajustes do RetroArch** saiu: o RetroArch não existe mais. O que esta nota substitui continua escrito abaixo como histórico.
+
 > Decidido em 2026-10-08. Como o botão "..." (Quick Access Menu) do Steam Deck: o que se muda no meio do jogo sem sair dele, num painel à direita, por cima da tela atual. Vale na biblioteca e no jogo.
 
 ![Menu rápido por cima de um jogo de GBA](../ui/telas/menu-rapido.png)

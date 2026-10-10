@@ -18,7 +18,7 @@ Configuração do RetroArch, reaplicada a cada jogo pelo `force_retroarch_cfg` d
 
 ## Tela cheia
 
-Ajustes › Imagem do jogo (ou MENU + A, ou a página do celular) alterna **Pixel perfect** (padrão, acima) e **Tela cheia**: a imagem cresce até encostar num dos lados da tela de 640×480, mantendo a proporção do core, sem escala inteira.
+Ajustes › Imagem do jogo (ou a página do celular) alterna **Pixel perfect** (padrão, acima) e **Tela cheia**: a imagem cresce até encostar num dos lados da tela de 640×480, mantendo a proporção do core, sem escala inteira.
 
 | Sistema | Área na tela cheia (l×a) |
 |---|---|

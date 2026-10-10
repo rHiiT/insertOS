@@ -2397,7 +2397,8 @@ static void gerar_fundo_jogo(const jogo_t *j)
 typedef enum { ANIM_NENHUMA,
                ANIM_CARROSSEL,
                ANIM_SISTEMA,
-               ANIM_INSERIR } anim_t;
+               ANIM_INSERIR,
+               ANIM_EJETAR } anim_t;
 
 // Modo de verificacao sem aparelho: INSERT_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
@@ -2726,6 +2727,23 @@ int main(int argc, char **argv)
 
     anim_t anim = ANIM_NENHUMA;
     Uint32 anim_t0 = 0, anim_dur = 0, letra_ate = 0;
+    // Voltando de um jogo (o launcher grava o fundo do jogo ao inserir o
+    // cartucho e ninguem o apaga ate aqui): o cartucho sobe de baixo, o inverso
+    // de quando entrou. Faz as vezes do painel "Salvando", que cobria a espera
+    // do launcher abrir.
+    {
+        const char *pasta = getenv("INSERT_FUNDO");
+        char marca[MAX_CAMINHO];
+        snprintf(marca, sizeof(marca), "%s/insert_fundo.raw", pasta ? pasta : "/tmp");
+        if (access(marca, F_OK) == 0) {
+            if (!vazio) {
+                anim = ANIM_EJETAR;
+                anim_t0 = SDL_GetTicks();
+                anim_dur = MOVIMENTO_INSERT * 2;
+            }
+            gerar_fundo_jogo(NULL); // o proximo launcher so anima se houver um jogo novo
+        }
+    }
     // A letra do salto precisa de um quadro final sem ela antes do launcher
     // dormir; sem isso o ultimo quadro (com a letra) ficava na tela.
     bool letra_na_tela = false;
@@ -2737,7 +2755,7 @@ int main(int argc, char **argv)
     // MENU segurado: os botoes viram atalhos do sistema (brilho e screenshot
     // ficam com o keymon) e nao mexem no carrossel. MENU + A abre o menu
     // rapido; os ajustes do RetroArch (o MENU + A de antes) ficam dentro dele.
-    bool menu_apertado = false, abrir_retroarch = false;
+    bool menu_apertado = false;
     // X abre os Ajustes por cima da biblioteca; B ou X fecham.
     bool em_ajustes = false;
     int ajuste_sel = 0;
@@ -2817,8 +2835,7 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (menu_rapido_aberto()) { // por cima de qualquer tela da biblioteca
-                    if (menu_rapido_tecla(k) == MR_RETROARCH)
-                        abrir_retroarch = sair = true;
+                    menu_rapido_tecla(k);
                     continue;
                 }
                 if (menu_apertado) {
@@ -3292,6 +3309,13 @@ int main(int argc, char **argv)
                 desenhar_nome(sistema_de, -dx);
                 desenhar_nome(sistema, dir_sistema * 640 - dx);
             }
+            else if (anim == ANIM_EJETAR) {
+                // o cartucho volta de baixo da tela para o lugar dele
+                int dy = (int)((480 - CARTUCHO_CY + 8 + 120) * (1 - ease_out(prog)));
+                desenhar_pilha(sistema, pos, 0, dy);
+                if (prog > 0.7) // o nome volta quando o cartucho ja chegou quase la
+                    desenhar_nome(sistema, 0);
+            }
             else if (anim == ANIM_INSERIR) {
                 // antecipacao: sobe 8 px no primeiro quinto, depois desce para fora da tela
                 int dy = prog < 0.2 ? -(int)(8 * ease_out(prog / 0.2))
@@ -3369,24 +3393,12 @@ int main(int argc, char **argv)
 
     if (!inserido) // com jogo, o jogo_inserido conta o que aconteceu
         registro_resultado(REG_LAUNCHER, "launcher_fechado", NULL, SDL_GetTicks() - t_inicio, "motivo=%s",
-                           abrir_retroarch ? "retroarch" : "saiu");
+                           "saiu");
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
     salvar_estado(arq_estado, sistema);
-    if (inserido || abrir_retroarch)
+    if (inserido)
         atalhos_gerar_jogo(arq_estado); // o keymon mostra no jogo com o MENU segurado
-
-    if (abrir_retroarch) {
-        // RetroArch sem jogo abre direto no menu de ajustes. Mesmo comando do
-        // startup_app=2 do runtime.sh, que roda a partir de /mnt/SDCARD/RetroArch.
-        FILE *f = arq_cmd ? fopen(arq_cmd, "w") : NULL;
-        if (f) {
-            fputs("LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so ./retroarch -v\n", f);
-            fclose(f);
-        }
-        gerar_fundo_jogo(NULL); // ajustes do RA sem jogo: sem fundo
-        printf("retroarch\n");
-    }
 
     if (inserido) {
         jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];

@@ -77,15 +77,11 @@ while true; do
     [ -s "$CMD" ] || break
     cmd=$(cat "$CMD")
 
-    if [[ "$cmd" == *"./retroarch"* ]]; then
-        echo "[simulador] menu rapido > Ajustes do RetroArch: abriria o RetroArch sem jogo"
-    else
-        # Mesmo formato que o runtime.sh le: ... "<launch.sh>" "<rom>"
-        resto=${cmd#*\"}
-        launch=${resto%%\"*}
-        rom=${cmd#*\" \"}
-        rom=${rom%\"}
-        echo "[simulador] $(basename "$(dirname "$launch")"): abriria $(basename "$rom")"
-    fi
+    # Mesmo formato que o runtime.sh le: ... "<launch.sh>" "<rom>"
+    resto=${cmd#*\"}
+    launch=${resto%%\"*}
+    rom=${cmd#*\" \"}
+    rom=${rom%\"}
+    echo "[simulador] $(basename "$(dirname "$launch")"): abriria $(basename "$rom")"
     sleep 1
 done

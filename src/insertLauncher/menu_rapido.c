@@ -18,13 +18,10 @@
 
 typedef enum { MR_BRILHO,
                MR_VOLUME,
-               MR_IMAGEM,
                MR_WIFI,
-               MR_AJUSTES_RA,
                NUM_ITENS } item_mr_t;
 
 static bool aberto, no_jogo, menu_segurado;
-static bool dica_aberta; // X no item Imagem do jogo (so no jogo): por que a troca vale ao reabrir
 static item_mr_t itens[NUM_ITENS];
 static int num_itens, sel;
 static char arq_estado[MAX_CAMINHO];
@@ -33,40 +30,6 @@ static bool carregando;
 static Uint32 carga_lida;
 static SDL_TimerID timer;
 static long long aberto_desde; // registro de uso: quanto tempo ficou aberto
-
-// ----------------------------------------------------------------- imagem
-
-// No jogo, o launcher (que grava o estado) nao esta aberto: a troca vai
-// direto para a linha "imagem" do estado, sem mexer nas outras.
-static void gravar_imagem(void)
-{
-    char tmp[sizeof(arq_estado) + 8], linha[MAX_CAMINHO + 16];
-    snprintf(tmp, sizeof(tmp), "%s.novo", arq_estado);
-    FILE *ent = fopen(arq_estado, "r"), *sai = fopen(tmp, "w");
-    if (!sai) {
-        if (ent)
-            fclose(ent);
-        return;
-    }
-    bool gravou = false;
-    while (ent && fgets(linha, sizeof(linha), ent)) {
-        if (strncmp(linha, "imagem\t", 7) == 0) {
-            if (gravou)
-                continue;
-            snprintf(linha, sizeof(linha), "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
-            gravou = true;
-        }
-        fputs(linha, sai);
-    }
-    if (ent)
-        fclose(ent);
-    if (!gravou)
-        fprintf(sai, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
-    if (fclose(sai) == 0)
-        rename(tmp, arq_estado);
-    else
-        remove(tmp);
-}
 
 // ------------------------------------------------------------------ tela
 
@@ -91,17 +54,12 @@ void menu_rapido_abrir(const char *estado, bool jogo, const char *caminho_rom)
     carregando = sistema_carregando();
     carga_lida = SDL_GetTicks();
 
-    // Itens: os ajustes do RetroArch (o antigo MENU + A da biblioteca) so na
-    // biblioteca, por ultimo e discretos
+    // Itens: brilho, volume e Wi-Fi (a imagem do jogo fica so nos Ajustes)
     num_itens = 0;
     itens[num_itens++] = MR_BRILHO;
     itens[num_itens++] = MR_VOLUME;
-    itens[num_itens++] = MR_IMAGEM;
     itens[num_itens++] = MR_WIFI;
-    if (!no_jogo)
-        itens[num_itens++] = MR_AJUSTES_RA;
     sel = 0;
-    dica_aberta = false;
     aberto = true;
     aberto_desde = registro_inicio();
     // Na biblioteca o launcher dorme ate um evento: o temporizador mantem a
@@ -117,8 +75,7 @@ void menu_rapido_fechar(void)
 {
     if (aberto) // como ficou ao fechar
         registro_resultado(REG_LAUNCHER, "menu_rapido", NULL, registro_fim(aberto_desde),
-                           "no_jogo=%d brilho=%d volume=%d imagem_cheia=%d", no_jogo, brilho, volume,
-                           imagem_cheia);
+                           "no_jogo=%d brilho=%d volume=%d", no_jogo, brilho, volume);
     if (timer) {
         SDL_RemoveTimer(timer);
         timer = NULL;
@@ -153,11 +110,6 @@ static void ajustar(item_mr_t it, int dir)
         if (dir && volume + dir >= 0 && volume + dir <= SISTEMA_VOLUME_MAX)
             menu_rapido_volume(dir);
         break;
-    case MR_IMAGEM:
-        imagem_cheia = !imagem_cheia;
-        if (no_jogo)
-            gravar_imagem(); // na biblioteca o launcher grava o estado ao sair
-        break;
     case MR_WIFI: {
         bool ligado, mudando;
         wifi_rapido(&ligado, &mudando);
@@ -181,15 +133,6 @@ mr_resultado_t menu_rapido_tecla(SDLKey k)
         return MR_FECHOU;
     }
     item_mr_t it = itens[sel];
-    if (dica_aberta) { // B, A e X fecham so o aviso, nao o painel
-        if (k == BTN_B || k == BTN_A || k == BTN_X)
-            dica_aberta = false;
-        return MR_SEGUE;
-    }
-    if (k == BTN_X && it == MR_IMAGEM && no_jogo) {
-        dica_aberta = true;
-        return MR_SEGUE;
-    }
     if (k == BTN_B) {
         menu_rapido_fechar();
         return MR_FECHOU;
@@ -198,12 +141,8 @@ mr_resultado_t menu_rapido_tecla(SDLKey k)
         sel--;
     else if (k == BTN_DOWN && sel < num_itens - 1)
         sel++;
-    else if ((k == BTN_LEFT || k == BTN_RIGHT) && it != MR_AJUSTES_RA)
+    else if ((k == BTN_LEFT || k == BTN_RIGHT))
         ajustar(it, k == BTN_LEFT ? -1 : 1);
-    else if (k == BTN_A && it == MR_AJUSTES_RA) {
-        menu_rapido_fechar();
-        return MR_RETROARCH;
-    }
     else if (k == BTN_A && it != MR_BRILHO && it != MR_VOLUME)
         ajustar(it, 0);
     return MR_SEGUE;
@@ -276,7 +215,7 @@ static void desenhar_topo_painel(void)
 static void desenhar_item(item_mr_t it, int y, bool focado)
 {
     int x0 = MR_X + ESPACO_2, w = 640 - ESPACO_2 - x0;
-    int h = it == MR_AJUSTES_RA ? MR_ITEM_CURTO : MR_ITEM;
+    int h = MR_ITEM;
     if (focado)
         faixa_foco(x0, y, w, h);
     int xi = x0 + PILULA_PADDING, xl = xi + 24 + ESPACO_2, xr = x0 + w - PILULA_PADDING;
@@ -284,11 +223,6 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
     char v[32];
 
     switch (it) {
-    case MR_AJUSTES_RA: // discreto: sem icone, texto secundario, como um link no rodape
-        texto(fonte_body, "Ajustes do RetroArch", focado ? COR_TEXTO : COR_TEXTO_SECUNDARIO, xi, y + h / 2, false);
-        texto(fonte_body, ">", focado ? COR_TEXTO : COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, ">"), y + h / 2,
-              false);
-        return;
     case MR_BRILHO:
     case MR_VOLUME: {
         bool b = it == MR_BRILHO;
@@ -299,16 +233,6 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
         barra(xl, c2, xr - xl, b ? brilho : volume, b ? SISTEMA_BRILHO_MAX : SISTEMA_VOLUME_MAX);
         return;
     }
-    case MR_IMAGEM:
-        desenhar_icone(IC_BORDAS, xi + 12, c1, COR_TEXTO);
-        texto(fonte_body, "Imagem do jogo", COR_TEXTO, xl, c1, false);
-        if (no_jogo) { // o RetroArch so le o fundo ao abrir o jogo: o icone avisa e X explica
-            desenhar_icone(IC_SOBRE, xr - 12, c1, focado ? COR_TEXTO : COR_TEXTO_SECUNDARIO);
-            if (focado)
-                botao_redondo(xr - 24 - ESPACO_2 - BOTAO_TAM, c1, "X", COR_TEXTO, COR_SUPERFICIE);
-        }
-        escolha(imagem_cheia ? "Tela cheia" : "Pixel perfect", xl, c2, focado);
-        return;
     case MR_WIFI: {
         bool ligado, mudando;
         wifi_rapido(&ligado, &mudando);
@@ -332,26 +256,6 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
     }
 }
 
-// Aviso por cima do painel (X no item Imagem do jogo, no jogo)
-static void desenhar_dica(void)
-{
-    // Apaga os itens (e a faixa de foco) e desenha o aviso no lugar deles
-    SDL_Rect fundo = {MR_X + BORDA, MR_TOPO - ESPACO_2, MR_LARGURA - BORDA, BASE_CY - MR_TOPO - 30};
-    SDL_FillRect(screen, &fundo, mapear(screen, COR_SUPERFICIE));
-    int x = MR_X + ESPACO_2 + PILULA_PADDING, w = MR_LARGURA - 2 * (ESPACO_2 + PILULA_PADDING);
-    int y = MR_TOPO + MR_ITEM, h = 160;
-    pilula(x, y, w, h, 0);
-    desenhar_icone(IC_SOBRE, x + 12 + ESPACO_2, y + 24, COR_TEXTO);
-    texto(fonte_body, "Imagem do jogo", COR_TEXTO, x + 24 + 2 * ESPACO_2 + 8, y + 24, false);
-    static const char *CORPO = "O jogo lê a imagem só quando abre. A escolha vale na próxima vez que você abrir o jogo.";
-    char linhas[6][MAX_NOME];
-    int n = quebrar(fonte_body, CORPO, w - 2 * PILULA_PADDING, linhas, 6);
-    for (int i = 0; i < n; i++)
-        texto(fonte_body, linhas[i], COR_TEXTO_SECUNDARIO, x + PILULA_PADDING, y + 60 + i * TIPO_BODY, false);
-    item_t fechar[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, "Fechar", 0, 0}};
-    chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, fechar, 2);
-}
-
 void menu_rapido_desenhar(void)
 {
     if (!aberto)
@@ -366,24 +270,13 @@ void menu_rapido_desenhar(void)
     int y = MR_TOPO;
     for (int i = 0; i < num_itens; i++) {
         desenhar_item(itens[i], y, i == sel);
-        y += (itens[i] == MR_AJUSTES_RA ? MR_ITEM_CURTO : MR_ITEM) + ESPACO_1;
+        y += MR_ITEM + ESPACO_1;
     }
 
-    if (dica_aberta) {
-        desenhar_dica();
-        return;
-    }
     // Acoes: o que o item em foco faz e fechar
-    item_mr_t it = itens[sel];
     int x = MR_X + ESPACO_2;
-    if (it == MR_AJUSTES_RA) {
-        item_t abrir[] = {{IT_BOTAO, "A", 0, 0}, {IT_TEXTO, "Abrir", 0, 0}};
-        chip(x, BASE_CY, ANCORA_ESQ, COR_ACAO, abrir, 2);
-    }
-    else {
-        item_t ajustar_dica[] = {{IT_TEXTO, "←→", 0, 0}, {IT_TEXTO, "Ajustar", 0, 0}};
-        chip(x, BASE_CY, ANCORA_ESQ, 0, ajustar_dica, 2);
-    }
+    item_t ajustar_dica[] = {{IT_TEXTO, "←→", 0, 0}, {IT_TEXTO, "Ajustar", 0, 0}};
+    chip(x, BASE_CY, ANCORA_ESQ, 0, ajustar_dica, 2);
     item_t fechar[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, "Fechar", 0, 0}};
     chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, fechar, 2);
 }

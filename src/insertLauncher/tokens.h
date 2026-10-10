@@ -206,7 +206,6 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define MR_LARGURA 360
 #define MR_TOPO 64              // primeiro item, abaixo da bateria (TOPO_CY)
 #define MR_ITEM 56              // item de duas linhas: rotulo em cima, valor ou barra embaixo
-#define MR_ITEM_CURTO 40        // item de uma linha (Ajustes do RetroArch)
 #define MR_LINHA1 16            // centro do rotulo, a partir do topo do item
 #define MR_LINHA2 40            // centro do valor
 #define MR_BARRA_ALTURA 12      // segmentos de brilho e volume

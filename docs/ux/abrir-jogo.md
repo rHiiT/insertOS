@@ -19,3 +19,7 @@ O save do próprio jogo (SRAM, `.srm`) nunca é ignorado: "do início" vale para
 - O `motor.sh` exporta `INSERT_SEM_ESTADO=1` com o marcador, e o insertMotor pula só o carregar do estado (branch do motor).
 - **Ao sair, o ponto salvo é trocado** (o RetroArch grava o estado automático ao fechar, para o desligar e o MENU voltarem ao jogo). Não dá para evitar sem perder o "desliga e volta"; por isso a confirmação avisa.
 - Depois de desligar o aparelho com um jogo aberto, o boot reabre o jogo e **retoma**: `/tmp` é limpo no boot, então o marcador não existe.
+
+## Voltar à biblioteca (2026-10-10)
+
+O painel "Salvando o jogo..." saiu com o RetroArch: o insertMotor grava o estado em 140 a 300 ms e fecha. A espera que restava (o launcher abrir, cerca de 1 s) é coberta por uma animação, o inverso da entrada do cartucho: a imagem do jogo fica na tela até o launcher abrir e o cartucho sobe de baixo para o lugar dele (600 ms), com o nome voltando no fim. O launcher sabe que veio de um jogo pelo `insert_fundo.raw`, que ele mesmo grava ao inserir o cartucho e apaga ao começar; sem esse arquivo (ligar o aparelho, voltar dos Ajustes), não anima.
