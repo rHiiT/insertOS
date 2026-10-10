@@ -43,6 +43,7 @@
 #include "menu_rapido.h"
 #include "qrcodegen.h"
 #include "registro_launcher.h"
+#include "remapear.h"
 #include "sgdb.h"
 #include "simulador.h"
 #include "tokens.h"
@@ -1438,11 +1439,14 @@ static void desenhar_controles(int pagina)
 {
     desenhar_fundo();
     desenhar_topo("Controles", pagina ? SISTEMAS[pagina - 1].rotulo : "Atalhos");
-    if (pagina)
-        desenhar_mapa_controles(pagina - 1);
-    else
+    if (pagina) {
+        remapear_desenhar(pagina - 1);
+        desenhar_acoes("X", "Padrão", 0, "B", "Voltar");
+    }
+    else {
         desenhar_tabela_atalhos(false);
-    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+    }
 }
 
 // ----------------------------------------------------------------- sobre
@@ -2721,10 +2725,19 @@ int main(int argc, char **argv)
                             salvar_estado(arq_estado, sistema);
                         }
                     }
-                    else if (ajuste_tela == AJ_CONTROLES && (k == BTN_L1 || k == BTN_LEFT))
-                        controles_pagina = (controles_pagina + CONTROLES_PAGINAS - 1) % CONTROLES_PAGINAS;
-                    else if (ajuste_tela == AJ_CONTROLES && (k == BTN_R1 || k == BTN_RIGHT))
-                        controles_pagina = (controles_pagina + 1) % CONTROLES_PAGINAS;
+                    else if (ajuste_tela == AJ_CONTROLES) {
+                        // Nas paginas de sistema as setas editam o mapa e L1/R1 trocam de pagina;
+                        // nos atalhos (pagina 0) as setas tambem trocam
+                        int antes = controles_pagina;
+                        if (controles_pagina > 0 && remapear_tecla(k))
+                            antes = -1; // o mapa tratou a tecla
+                        else if (k == BTN_L1 || (controles_pagina == 0 && k == BTN_LEFT))
+                            controles_pagina = (controles_pagina + CONTROLES_PAGINAS - 1) % CONTROLES_PAGINAS;
+                        else if (k == BTN_R1 || (controles_pagina == 0 && k == BTN_RIGHT))
+                            controles_pagina = (controles_pagina + 1) % CONTROLES_PAGINAS;
+                        if (controles_pagina != antes && controles_pagina > 0 && antes >= 0)
+                            remapear_abrir(controles_pagina - 1);
+                    }
                     continue;
                 }
                 if (em_ajustes) {
