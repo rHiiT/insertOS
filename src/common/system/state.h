@@ -56,6 +56,17 @@ bool check_isInsertMotor(void)
     return true;
 }
 
+// Pid do jogo aberto, seja no RetroArch ou no insertMotor; 0 sem jogo.
+pid_t jogo_pid(void)
+{
+    pid_t pid = process_searchpid("retroarch");
+    if (!pid)
+        pid = process_searchpid("ra32");
+    if (!pid)
+        pid = process_searchpid("insertMotor");
+    return pid;
+}
+
 bool check_isLauncher(void)
 {
     pid_t pid;

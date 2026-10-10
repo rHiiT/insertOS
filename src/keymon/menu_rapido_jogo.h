@@ -63,9 +63,7 @@ static void _menu_rapido_esperar(pid_t pid, int ms)
 // Sem RetroArch ou com um fb fora do comum, nada acontece (true: o MENU segue).
 bool menu_rapido_jogo(void)
 {
-    pid_t ra = process_searchpid("retroarch");
-    if (!ra)
-        ra = process_searchpid("ra32");
+    pid_t ra = jogo_pid(); // RetroArch ou insertMotor (SIGSTOP/SIGCONT valem nos dois)
     if (!ra || !g_display.fb_addr)
         return true;
 
