@@ -263,9 +263,8 @@ int main(int argc, char **argv)
     video_modo(access(caminho, F_OK) == 0);
     snprintf(caminho, sizeof(caminho), "%s/insert_fundo.raw", pasta_fundo);
     tela_fundo(caminho);
-    // insert_borrado: Ajustes > Imagem do jogo > Tela cheia, fundo borrado
-    snprintf(caminho, sizeof(caminho), "%s/insert_borrado", pasta_fundo);
-    tela_fundo_borrado(access(caminho, F_OK) == 0);
+    // Faixas em volta do jogo (pixel perfect ou tela cheia): o proprio quadro, borrado
+    tela_fundo_borrado(true);
     marca("video aberto");
 
     if (!core_abrir(&core, caminho_core))
