@@ -100,6 +100,15 @@ static void ler_fotos(void)
     closedir(d);
 }
 
+// Nome base das capturas do jogo: "<arquivo sem extensao>_"
+static size_t base_capturas(const char *rom, char *base, size_t n)
+{
+    const char *barra = strrchr(rom, '/');
+    sem_extensao(barra ? barra + 1 : rom, base, n - 2);
+    strcat(base, "_");
+    return strlen(base);
+}
+
 static void medir(int pos)
 {
     medida_t *m = &medidas[ordem[pos]];
@@ -110,10 +119,7 @@ static void medir(int pos)
     listar_saves(j->caminho, soma_save, &m->saves);
     // Capturas: "<arquivo sem extensao>_000.png"
     char base[MAX_CAMINHO];
-    const char *barra = strrchr(j->caminho, '/');
-    sem_extensao(barra ? barra + 1 : j->caminho, base, sizeof(base) - 2);
-    strcat(base, "_");
-    size_t n = strlen(base);
+    size_t n = base_capturas(j->caminho, base, sizeof(base));
     for (int i = 0; i < n_fotos; i++) {
         const char *resto = fotos[i] + n;
         size_t digitos = strlen(resto) - 4; // sem o ".png"
@@ -144,6 +150,57 @@ void armazenamento_abrir(const char *roms)
     }
     else
         snprintf(resumo, sizeof(resumo), "Cartão: espaço indisponível");
+}
+
+void armazenamento_apagar_capturas(const char *rom)
+{
+    const char *pasta = getenv("INSERT_CAPTURAS");
+    if (!pasta)
+        pasta = "/mnt/SDCARD/Screenshots";
+    DIR *d = opendir(pasta);
+    if (!d)
+        return;
+    char base[MAX_CAMINHO];
+    size_t n = base_capturas(rom, base, sizeof(base));
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        size_t t = strlen(e->d_name);
+        if (t < n + 5 || strncmp(e->d_name, base, n) != 0 || strcmp(e->d_name + t - 4, ".png") != 0)
+            continue;
+        size_t digitos = t - n - 4;
+        if (strspn(e->d_name + n, "0123456789") != digitos)
+            continue;
+        char caminho[MAX_CAMINHO * 2];
+        snprintf(caminho, sizeof(caminho), "%s/%s", pasta, e->d_name);
+        remove(caminho);
+    }
+    closedir(d);
+}
+
+int armazenamento_jogo(void) { return total > 0 ? ordem[sel] : -1; }
+
+void armazenamento_recarregar(void)
+{
+    char selecionado[MAX_CAMINHO] = "";
+    if (total > 0 && ordem[sel] < num_jogos)
+        snprintf(selecionado, sizeof(selecionado), "%s", jogos[ordem[sel]].caminho);
+    int sel_antes = sel;
+    total = num_jogos;
+    for (int i = 0; i < total; i++)
+        ordem[i] = i;
+    qsort(ordem, total, sizeof(int), comparar);
+    memset(medidas, 0, sizeof(medidas));
+    ler_fotos();
+    sel = sel_antes < total ? sel_antes : total - 1; // jogo apagado: o proximo ocupa a linha
+    if (sel < 0)
+        sel = 0;
+    for (int i = 0; i < total && selecionado[0]; i++)
+        if (strcmp(jogos[ordem[i]].caminho, selecionado) == 0)
+            sel = i; // o mesmo jogo, se ele continua na lista
+    if (sel < topo)
+        topo = sel;
+    if (sel >= topo + ARM_LINHAS)
+        topo = sel - ARM_LINHAS + 1;
 }
 
 bool armazenamento_tecla(SDLKey k)
@@ -202,5 +259,5 @@ void armazenamento_desenhar(void)
     tamanho(m->fotos, c, sizeof(c));
     snprintf(linha, sizeof(linha), "Jogo %s · Saves %s · Capturas %d (%s)", a, b, m->n_fotos, c);
     texto(fonte_body, linha, COR_TEXTO, MARGEM + PILULA_PADDING, ARM_TOPO + ARM_LINHAS * ARM_LINHA + 14, false);
-    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+    desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
 }

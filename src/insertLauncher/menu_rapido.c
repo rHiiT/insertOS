@@ -24,6 +24,7 @@ typedef enum { MR_BRILHO,
                NUM_ITENS } item_mr_t;
 
 static bool aberto, no_jogo, menu_segurado;
+static bool dica_aberta; // X no item Imagem do jogo (so no jogo): por que a troca vale ao reabrir
 static item_mr_t itens[NUM_ITENS];
 static int num_itens, sel;
 static char arq_estado[MAX_CAMINHO];
@@ -100,6 +101,7 @@ void menu_rapido_abrir(const char *estado, bool jogo, const char *caminho_rom)
     if (!no_jogo)
         itens[num_itens++] = MR_AJUSTES_RA;
     sel = 0;
+    dica_aberta = false;
     aberto = true;
     aberto_desde = registro_inicio();
     // Na biblioteca o launcher dorme ate um evento: o temporizador mantem a
@@ -179,6 +181,15 @@ mr_resultado_t menu_rapido_tecla(SDLKey k)
         return MR_FECHOU;
     }
     item_mr_t it = itens[sel];
+    if (dica_aberta) { // B, A e X fecham so o aviso, nao o painel
+        if (k == BTN_B || k == BTN_A || k == BTN_X)
+            dica_aberta = false;
+        return MR_SEGUE;
+    }
+    if (k == BTN_X && it == MR_IMAGEM && no_jogo) {
+        dica_aberta = true;
+        return MR_SEGUE;
+    }
     if (k == BTN_B) {
         menu_rapido_fechar();
         return MR_FECHOU;
@@ -290,10 +301,12 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
     }
     case MR_IMAGEM:
         desenhar_icone(IC_BORDAS, xi + 12, c1, COR_TEXTO);
-        // No jogo o rotulo curto da lugar ao aviso: o RetroArch so le o fundo ao abrir o jogo
         texto(fonte_body, "Imagem do jogo", COR_TEXTO, xl, c1, false);
-        if (no_jogo)
-            texto(fonte_body, "Ao reabrir", COR_TEXTO_SECUNDARIO, xr - largura_texto(fonte_body, "Ao reabrir"), c1, false);
+        if (no_jogo) { // o RetroArch so le o fundo ao abrir o jogo: o icone avisa e X explica
+            desenhar_icone(IC_SOBRE, xr - 12, c1, focado ? COR_TEXTO : COR_TEXTO_SECUNDARIO);
+            if (focado)
+                botao_redondo(xr - 24 - ESPACO_2 - BOTAO_TAM, c1, "X", COR_TEXTO, COR_SUPERFICIE);
+        }
         escolha(imagem_cheia ? "Tela cheia" : "Pixel perfect", xl, c2, focado);
         return;
     case MR_WIFI: {
@@ -319,6 +332,26 @@ static void desenhar_item(item_mr_t it, int y, bool focado)
     }
 }
 
+// Aviso por cima do painel (X no item Imagem do jogo, no jogo)
+static void desenhar_dica(void)
+{
+    // Apaga os itens (e a faixa de foco) e desenha o aviso no lugar deles
+    SDL_Rect fundo = {MR_X + BORDA, MR_TOPO - ESPACO_2, MR_LARGURA - BORDA, BASE_CY - MR_TOPO - 30};
+    SDL_FillRect(screen, &fundo, mapear(screen, COR_SUPERFICIE));
+    int x = MR_X + ESPACO_2 + PILULA_PADDING, w = MR_LARGURA - 2 * (ESPACO_2 + PILULA_PADDING);
+    int y = MR_TOPO + MR_ITEM, h = 160;
+    pilula(x, y, w, h, 0);
+    desenhar_icone(IC_SOBRE, x + 12 + ESPACO_2, y + 24, COR_TEXTO);
+    texto(fonte_body, "Imagem do jogo", COR_TEXTO, x + 24 + 2 * ESPACO_2 + 8, y + 24, false);
+    static const char *CORPO = "O jogo lê a imagem só quando abre. A escolha vale na próxima vez que você abrir o jogo.";
+    char linhas[6][MAX_NOME];
+    int n = quebrar(fonte_body, CORPO, w - 2 * PILULA_PADDING, linhas, 6);
+    for (int i = 0; i < n; i++)
+        texto(fonte_body, linhas[i], COR_TEXTO_SECUNDARIO, x + PILULA_PADDING, y + 60 + i * TIPO_BODY, false);
+    item_t fechar[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, "Fechar", 0, 0}};
+    chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, fechar, 2);
+}
+
 void menu_rapido_desenhar(void)
 {
     if (!aberto)
@@ -336,6 +369,10 @@ void menu_rapido_desenhar(void)
         y += (itens[i] == MR_AJUSTES_RA ? MR_ITEM_CURTO : MR_ITEM) + ESPACO_1;
     }
 
+    if (dica_aberta) {
+        desenhar_dica();
+        return;
+    }
     // Acoes: o que o item em foco faz e fechar
     item_mr_t it = itens[sel];
     int x = MR_X + ESPACO_2;
