@@ -52,6 +52,7 @@
 #include "keymap.h"
 #include "registro_launcher.h"
 #include "sgdb.h"
+#include "teclado.h"
 
 #define SGDB_SISTEMA "/mnt/SDCARD/.tmp_update" // $sysdir do Onion: curl, CAs e a chave
 #define SGDB_RESPOSTA_MAX (8 << 20)            // capa de 1024 px em PNG: ~1,5 MB; folga
@@ -640,6 +641,7 @@ typedef enum { ET_FECHADO,
                ET_MENSAGEM, // aviso ou erro; B volta para `volta`
                ET_ESPERA,   // pedido em andamento; B cancela e volta para `volta`
                ET_LISTA,    // jogos encontrados
+               ET_DIGITAR,  // teclado na tela: a pessoa digita o nome a buscar
                ET_GRADES,   // capas sobre o cartucho
                ET_LOTE,     // buscar capas para todos
                ET_LOTE_FIM } etapa_t;
@@ -649,6 +651,8 @@ static const char *titulo = "SteamGridDB";
 static char aviso[3][160]; // ET_MENSAGEM
 static icone_t aviso_icone;
 static bool aviso_e_erro;
+static bool aviso_digitar;                                // o aviso oferece X Digitar nome (busca sem resultado)
+static etapa_t digitar_volta;                             // para onde B/cancelar volta do teclado
 static char espera_msg[64], espera_detalhe[MAX_NOME + 8]; // ET_ESPERA
 
 static int jogo_idx = -1; // jogo das Opcoes
@@ -676,6 +680,7 @@ static int lote_plano_n, lote_plano_i;
 
 static void mostrar_aviso(aviso_t a, bool erro, etapa_t depois)
 {
+    aviso_digitar = false;
     for (int i = 0; i < 3; i++)
         snprintf(aviso[i], sizeof(aviso[i]), "%s", a.linha[i]);
     aviso_icone = a.icone;
@@ -853,6 +858,7 @@ static void concluir_busca(void)
                            termo);
         mostrar_aviso((aviso_t){{l1, "Envie uma imagem pelo celular,", "em Conectar celular."}, IC_CAPAS},
                       false, ET_FECHADO);
+        aviso_digitar = true;
         return;
     }
     // Um resultado so, ou um com o mesmo nome do jogo: direto para as capas
@@ -900,6 +906,7 @@ static void concluir_grades(void)
                                  largo ? "em PNG no SteamGridDB." : "nem ícones no SteamGridDB."},
                                 IC_CAPAS},
                       false, depois);
+        aviso_digitar = true;
         return;
     }
     etapa = ET_GRADES;
@@ -1138,13 +1145,56 @@ void sgdb_atualizar(void)
     }
 }
 
+// ---------------------------------------------------------------- digitar
+//
+// X na lista de jogos, nas capas e nos avisos de busca sem resultado: abre o
+// teclado com o termo atual; Buscar refaz a busca com o texto digitado.
+
+static void abrir_digitar(void)
+{
+    if (jogo_idx < 0 || etapa == ET_LOTE || etapa == ET_LOTE_FIM)
+        return;
+    digitar_volta = etapa;
+    teclado_abrir("SteamGridDB", "Nome do jogo", "Buscar", termo, 1, MAX_NOME - 1);
+    etapa = ET_DIGITAR;
+}
+
+static void buscar_digitado(const char *texto)
+{
+    char url[MAX_CAMINHO];
+    cancelar_pedido();
+    liberar_grades();
+    num_achados = 0;
+    snprintf(termo, sizeof(termo), "%s", texto);
+    registro_evento(REG_LAUNCHER, "capa_busca_digitada", "sistema=%s nome=%s", SISTEMAS[jogos[jogo_idx].sistema].chave,
+                    jogos[jogo_idx].nome);
+    url_busca(termo, url, sizeof(url));
+    if (!pedir(PED_BUSCA, 0, url, true))
+        falha_pedido(ET_FECHADO);
+    else
+        esperar("Buscando", termo, ET_FECHADO);
+}
+
 // ----------------------------------------------------------------- teclas
 
 void sgdb_tecla(SDLKey k)
 {
     switch (etapa) {
+    case ET_DIGITAR: {
+        teclado_resultado_t r = teclado_tecla(k);
+        if (r == TECLADO_OK)
+            buscar_digitado(teclado_texto());
+        else if (r == TECLADO_CANCELA) {
+            etapa = digitar_volta;
+            if (etapa == ET_GRADES)
+                proxima_previa(); // as previas que faltam seguem baixando
+        }
+        break;
+    }
     case ET_MENSAGEM:
-        if (k == BTN_B || k == BTN_A) {
+        if (k == BTN_X && aviso_digitar)
+            abrir_digitar();
+        else if (k == BTN_B || k == BTN_A) {
             etapa = volta;
             if (etapa == ET_FECHADO)
                 sgdb_fechar();
@@ -1165,6 +1215,8 @@ void sgdb_tecla(SDLKey k)
             achado_sel++;
         else if (k == BTN_A || k == BTN_RIGHT)
             buscar_grades(achado_sel);
+        else if (k == BTN_X)
+            abrir_digitar();
         else if (k == BTN_B)
             sgdb_fechar();
         break;
@@ -1186,6 +1238,10 @@ void sgdb_tecla(SDLKey k)
                 aplicar_pendente = true;
                 proxima_previa();
             }
+        }
+        else if (k == BTN_X) {
+            aplicar_pendente = false;
+            abrir_digitar();
         }
         else if (k == BTN_B) {
             if (aplicar_pendente)
@@ -1252,6 +1308,17 @@ static void pilula_cartucho(const char *s)
         texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
 }
 
+// Barra de acoes com tres botoes: esquerda, X no meio e direita.
+static void acoes_com_digitar(const char *rotulo_esq, const char *botao_esq, const char *rotulo_dir)
+{
+    const item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
+    const item_t meio[] = {{IT_BOTAO, "X", 0, 0}, {IT_TEXTO, "Digitar", 0, 0}};
+    const item_t dir[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, rotulo_dir, 0, 0}};
+    chip(MARGEM, BASE_CY, ANCORA_ESQ, COR_ACAO, esq, 2);
+    chip(320, BASE_CY, ANCORA_CENTRO, 0, meio, 2);
+    chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, dir, 2);
+}
+
 // Texto na coluna da direita, em ate `max` linhas; devolve o cy da proxima.
 static int coluna(const char *s, Uint32 cor, int cy, int max)
 {
@@ -1268,7 +1335,10 @@ static void desenhar_aviso(void)
     texto_cortado(fonte_body, aviso[0], COR_TEXTO, 320, AVISO_LINHA1_CY, 640 - 2 * MARGEM, true);
     texto_cortado(fonte_body, aviso[1], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA2_CY, 640 - 2 * MARGEM, true);
     texto_cortado(fonte_body, aviso[2], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA3_CY, 640 - 2 * MARGEM, true);
-    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+    if (aviso_digitar)
+        desenhar_acoes("X", "Digitar o nome", COR_ACAO, "B", "Voltar");
+    else
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
 static void desenhar_espera(void)
@@ -1297,7 +1367,7 @@ static void desenhar_lista(void)
         texto_cortado(fonte_body, achados[i].nome, COR_TEXTO, MARGEM + PILULA_PADDING, cy,
                       x_dir - w_ano - ESPACO_4 - MARGEM - PILULA_PADDING, false);
     }
-    desenhar_acoes("A", "Ver capas", COR_ACAO, "B", "Voltar");
+    acoes_com_digitar("Ver capas", "A", "Voltar");
 }
 
 static void desenhar_grades(void)
@@ -1334,7 +1404,10 @@ static void desenhar_grades(void)
 
     const char *b = aplicar_pendente ? "Cancelar" : num_achados > 1 ? "Outro jogo"
                                                                     : "Voltar";
-    desenhar_acoes("A", "Usar esta capa", COR_ACAO, "B", b);
+    if (aplicar_pendente)
+        desenhar_acoes("A", "Usar esta capa", COR_ACAO, "B", b);
+    else
+        acoes_com_digitar("Usar capa", "A", b); // "Usar esta capa" nao cabe ao lado do X
 }
 
 static void barra(int cy, int feitos, int total)
@@ -1410,6 +1483,10 @@ static void desenhar_lote(void)
 
 void sgdb_desenhar(void)
 {
+    if (etapa == ET_DIGITAR) { // o teclado desenha a tela inteira
+        teclado_desenhar();
+        return;
+    }
     desenhar_fundo();
     desenhar_topo(titulo, NULL);
     switch (etapa) {

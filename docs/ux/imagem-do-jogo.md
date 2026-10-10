@@ -56,6 +56,8 @@ O rótulo é "Buscar capa" (e não "Buscar no SteamGridDB"): a coluna das Opçõ
 3. **Capas sobre o cartucho**, no layout das Opções: o cartucho com a capa à esquerda, "< 2 de 10 >" na pílula embaixo, à direita o jogo encontrado, o ano e o autor da capa. ←/→ troca; **A Usar esta capa**; **B Outro jogo** (volta à lista quando ela existe) ou **Voltar**. Enquanto a imagem não chega, o label fica liso e a coluna diz "Baixando a prévia..."; A nesse meio tempo aplica assim que ela chegar ("Baixando a capa...", B cancela).
 4. Aplicada, a tela fecha e as Opções já mostram o cartucho novo, com a capa em **Do cartão**.
 
+**X Digitar** (na lista de jogos, nas capas e nos avisos "Nada encontrado" e "Nenhuma capa neste formato"): abre o teclado na tela, o mesmo do Wi-Fi, com o nome da busca já escrito (A digita, B apaga, Y espaço, L/R trocam o tipo de tecla, **START Buscar**). Buscar refaz tudo com o texto digitado: se vier um jogo só, ou um com o mesmo nome, vai direto às capas; senão, à lista. B cancela e volta à tela de onde saiu. Só caracteres ASCII, como o teclado do Wi-Fi: o SteamGridDB acha "Pokemon" sem acento.
+
 Capas pedidas: as estáticas, sem conteúdo adulto, em PNG, até 20 por jogo. **O formato segue a proporção do label do cartucho em uso** (e não o sistema), na ordem em que aparecem:
 
 | Label | Pede | Se não houver nenhuma |
@@ -95,7 +97,7 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 | Sem chave | "Falta a chave do SteamGridDB." / "Cadastre a chave pelo celular:" / "Conectar celular, aba Ajustes." |
 | Sem internet (curl 6, 7 ou 28) | "Sem internet." / "Ligue o Wi-Fi em Ajustes." (ícone de Wi-Fi em vermelho) |
 | Chave recusada (401/403) | "O SteamGridDB recusou a chave." / "Confira a chave pelo celular:" / "Conectar celular, aba Ajustes." |
-| Nada encontrado | "Nada encontrado para “<nome>”." / "Envie uma imagem pelo celular," / "em Conectar celular." |
+| Nada encontrado | "Nada encontrado para “<nome>”." / "Envie uma imagem pelo celular," / "em Conectar celular." (**X Digitar o nome** refaz a busca) |
 | Jogo sem capas no formato (404 ou lista vazia) | "Nenhuma capa neste formato." / "Sem capas quadradas, verticais" / "nem ícones no SteamGridDB." (no GBA: "Este jogo não tem capas largas" / "em PNG no SteamGridDB.") |
 | Outro erro do curl | "Não deu para falar com o SteamGridDB." / "Tente de novo daqui a pouco." |
 | Biblioteca toda com capa | "Todos os jogos já têm capa." (e, com PICO-8, "Os de PICO-8 usam o label do próprio cartucho.") |
