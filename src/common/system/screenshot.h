@@ -24,7 +24,7 @@ bool __get_path_recent(char *path_out)
 
     system_state_update();
 
-    if (system_state == MODE_GAME && (process_searchpid("retroarch") != 0 || process_searchpid("ra32") != 0)) {
+    if (system_state == MODE_GAME && jogo_pid() != 0) { // RetroArch ou insertMotor
         char file_path[STR_MAX];
         if (history_getRecentPath(file_path) != NULL) {
             no_extension = file_removeExtension(basename(file_path));
@@ -171,7 +171,13 @@ pid_t get_game_pid(void)
 
 bool screenshot_recent(void)
 {
-    return __screenshot_perform(__get_path_recent, get_game_pid());
+    // Atalho de captura: vale tambem para o insertMotor (o quadro dele ja esta
+    // no fb, via MI_GFX, entao a leitura do fb e igual a do RetroArch).
+    // screenshot_system (resumo/Saving) segue so com RetroArch/drastic.
+    pid_t p_id = get_game_pid();
+    if (p_id == 0)
+        p_id = process_searchpid("insertMotor");
+    return __screenshot_perform(__get_path_recent, p_id);
 }
 
 bool screenshot_system(void)
