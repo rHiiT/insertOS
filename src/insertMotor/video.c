@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -24,6 +25,17 @@ static bool xrgb_direto; // alvo ja e 0x00RRGGBB: XRGB8888 copia sem converter
 
 // Linha do jogo ja ampliada na horizontal (ate 640 pixels).
 static Uint32 linha[TELA_L];
+
+static bool modo_cheia;
+static Uint32 *fundo; // 640x480 no formato do alvo, ou NULL (bordas pretas)
+
+// Tela cheia: linhas do quadro ja ampliadas na horizontal e as tabelas de
+// pesos (8 bits) de cada coluna e linha de destino.
+#define MAX_LINHAS 480
+static Uint32 hbuf[MAX_LINHAS][TELA_L];
+static int cheia_dl, cheia_da; // tamanho do destino
+static short col0[TELA_L], lin0[TELA_A];
+static unsigned char colw[TELA_L], linw[TELA_A]; // peso do pixel seguinte (0..255)
 
 static long long agora_us(void)
 {
@@ -48,8 +60,75 @@ void video_iniciar(SDL_Surface *s)
     atual_l = atual_a = 0;
 }
 
+void video_modo(bool cheia)
+{
+    modo_cheia = cheia && xrgb_direto && alvo; // o bilinear mistura canais na posicao 0x00RRGGBB
+}
+
+void video_fundo(const char *arquivo)
+{
+    free(fundo);
+    fundo = NULL;
+    FILE *f = arquivo ? fopen(arquivo, "rb") : NULL;
+    if (!f)
+        return;
+    Uint8 *rgb = malloc(TELA_L * TELA_A * 3);
+    fundo = malloc(TELA_L * TELA_A * sizeof(Uint32));
+    if (rgb && fundo && fread(rgb, 3, TELA_L * TELA_A, f) == TELA_L * TELA_A) {
+        for (int i = 0; i < TELA_L * TELA_A; i++)
+            fundo[i] = SDL_MapRGB(alvo->format, rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+    }
+    else {
+        free(fundo);
+        fundo = NULL;
+    }
+    free(rgb);
+    fclose(f);
+}
+
+// Pesos de um eixo: o pixel de destino i cai em (i + 0,5) * orig / dest - 0,5
+// do original (centro com centro), preso a [0, orig - 1].
+static void tabela_eixo(short *indice, unsigned char *peso, int dest, int orig)
+{
+    for (int i = 0; i < dest; i++) {
+        long pos = ((2L * i + 1) * orig * 128) / dest - 128; // em 1/256 de pixel
+        if (pos < 0)
+            pos = 0;
+        if (pos > (long)(orig - 1) * 256)
+            pos = (long)(orig - 1) * 256;
+        indice[i] = (short)(pos >> 8);
+        peso[i] = (unsigned char)(pos & 0xFF);
+    }
+}
+
+// a * (256 - w) + b * w, canal a canal (R e B juntos, G a parte).
+static inline Uint32 misturar(Uint32 a, Uint32 b, unsigned w)
+{
+    unsigned iw = 256 - w;
+    Uint32 rb = (((a & 0xFF00FF) * iw + (b & 0xFF00FF) * w) >> 8) & 0xFF00FF;
+    Uint32 g = (((a & 0x00FF00) * iw + (b & 0x00FF00) * w) >> 8) & 0x00FF00;
+    return rb | g;
+}
+
 static void nova_geometria(unsigned l, unsigned a)
 {
+    if (modo_cheia && a <= MAX_LINHAS) {
+        // Maior tamanho que cabe sem distorcer (GB 533x480, GBA 640x427, PICO-8 480x480)
+        bool pela_largura = 640 * (int)a < 480 * (int)l;
+        cheia_dl = pela_largura ? 640 : (480 * (int)l + (int)a / 2) / (int)a;
+        cheia_da = pela_largura ? (640 * (int)a + (int)l / 2) / (int)l : 480;
+        x0 = (TELA_L - cheia_dl) / 2;
+        y0 = (TELA_A - cheia_da) / 2;
+        tabela_eixo(col0, colw, cheia_dl, (int)l);
+        tabela_eixo(lin0, linw, cheia_da, (int)a);
+        escala = 0; // 0: caminho da tela cheia
+        atual_l = l;
+        atual_a = a;
+        limpar_bordas = 2;
+        fprintf(stderr, "[motor] quadro %ux%u em tela cheia bilinear -> %dx%d em (%d,%d)\n", l, a, cheia_dl, cheia_da,
+                x0, y0);
+        return;
+    }
     int ex = TELA_L / (int)l, ey = TELA_A / (int)a;
     escala = ex < ey ? ex : ey;
     if (escala < 1) // maior que a tela: corta no centro (nenhum core do insertOS chega aqui)
@@ -109,9 +188,45 @@ void video_refresh(const void *dados, unsigned largura, unsigned altura, size_t 
     if (SDL_MUSTLOCK(alvo))
         SDL_LockSurface(alvo);
     if (limpar_bordas > 0) {
-        for (int y = 0; y < alvo->h; y++)
-            memset((Uint8 *)alvo->pixels + y * alvo->pitch, 0, (size_t)alvo->w * 4);
+        for (int y = 0; y < alvo->h; y++) {
+            Uint8 *dst = (Uint8 *)alvo->pixels + y * alvo->pitch;
+            if (fundo)
+                memcpy(dst, fundo + y * TELA_L, (size_t)alvo->w * 4);
+            else
+                memset(dst, 0, (size_t)alvo->w * 4);
+        }
         limpar_bordas--;
+    }
+
+    if (escala == 0) { // tela cheia
+        int sl = (int)largura;
+        escala = 1; // converter_linha copia um pixel por pixel do core
+        for (unsigned y = 0; y < altura; y++) {
+            converter_linha((const Uint8 *)dados + y * pitch, largura, 0, sl);
+            Uint32 *h = hbuf[y];
+            for (int x = 0; x < cheia_dl; x++) {
+                int i = col0[x];
+                h[x] = colw[x] && i + 1 < sl ? misturar(linha[i], linha[i + 1], colw[x]) : linha[i];
+            }
+        }
+        escala = 0;
+        for (int y = 0; y < cheia_da; y++) {
+            int i = lin0[y];
+            Uint32 *dst = (Uint32 *)((Uint8 *)alvo->pixels + (y0 + y) * alvo->pitch) + x0;
+            if (linw[y] && i + 1 < (int)altura) {
+                const Uint32 *a = hbuf[i], *b = hbuf[i + 1];
+                unsigned w = linw[y];
+                for (int x = 0; x < cheia_dl; x++)
+                    dst[x] = misturar(a[x], b[x], w);
+            }
+            else
+                memcpy(dst, hbuf[i], (size_t)cheia_dl * 4);
+        }
+        if (SDL_MUSTLOCK(alvo))
+            SDL_UnlockSurface(alvo);
+        novo = true;
+        tempo_us += agora_us() - t0;
+        return;
     }
 
     // Recorte quando o quadro passa da tela (so com escala 1 e quadro grande).

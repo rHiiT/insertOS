@@ -2292,13 +2292,15 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
 static void gerar_fundo_jogo(const jogo_t *j)
 {
     const char *pasta = getenv("INSERT_FUNDO");
-    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO];
+    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO], raw[MAX_CAMINHO];
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
+    snprintf(raw, sizeof(raw), "%s/insert_fundo.raw", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
     char sem_retomar[MAX_CAMINHO];
     snprintf(sem_retomar, sizeof(sem_retomar), "%s/insert_sem_retomar", pasta ? pasta : "/tmp");
     remove(png);
+    remove(raw);
     remove(cfg);
     remove(cheia);
     remove(sem_retomar);
@@ -2338,6 +2340,22 @@ static void gerar_fundo_jogo(const jogo_t *j)
     SDL_UnlockSurface(fundo_grade);
     bool ok = salvar_png(png, rgba, 640, 480);
     free(rgba);
+    // Fundo inteiro (sem buraco), tres bytes R, G, B por pixel: o insertMotor
+    // pinta as bordas com ele, sem decodificar PNG
+    FILE *fr = fopen(raw, "wb");
+    if (fr) {
+        SDL_LockSurface(fundo_grade);
+        for (int y = 0; y < 480; y++) {
+            const Uint32 *linha = (const Uint32 *)((Uint8 *)fundo_grade->pixels + y * fundo_grade->pitch);
+            for (int x = 0; x < 640; x++) {
+                Uint8 rgb[3];
+                SDL_GetRGB(linha[x], fundo_grade->format, &rgb[0], &rgb[1], &rgb[2]);
+                fwrite(rgb, 1, 3, fr);
+            }
+        }
+        SDL_UnlockSurface(fundo_grade);
+        fclose(fr);
+    }
     FILE *f = ok ? fopen(cfg, "w") : NULL;
     if (f) {
         fprintf(f, "overlays = 1\noverlay0_overlay = \"insert_fundo.png\"\noverlay0_full_screen = true\n"

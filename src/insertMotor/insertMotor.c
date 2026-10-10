@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <SDL/SDL.h>
 
@@ -289,13 +290,26 @@ int main(int argc, char **argv)
         fprintf(stderr, "[motor] SDL_SetVideoMode: %s\n", SDL_GetError());
         return 1;
     }
-    // Com a janela ampliada (PC), o jogo vai para uma superficie 640x480 no
-    // mesmo formato e sim_ampliar copia para a janela; senao, direto nela.
-    SDL_Surface *tela = janela;
-    if (sim_escala > 1)
-        tela = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, janela->format->Rmask, janela->format->Gmask,
-                                    janela->format->Bmask, 0);
+    // O jogo e desenhado numa superficie de software 640x480 no formato da
+    // janela. No PC com janela ampliada, sim_ampliar copia para ela. No
+    // aparelho, o SDL do Miyoo gira a tela 180 graus na copia entre duas
+    // superficies de hardware (MI_GFX): escrever direto no video deixava a
+    // imagem de cabeca para baixo; por isso a tela pronta passa por tela_hw
+    // antes do video (a mesma passagem do apresentar do insertLauncher).
+    SDL_Surface *tela = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, janela->format->Rmask,
+                                             janela->format->Gmask, janela->format->Bmask, 0);
+    SDL_Surface *tela_hw = NULL;
+    if (sim_escala == 1)
+        tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, TELA_L, TELA_A, 32, 0, 0, 0, 0);
     video_iniciar(tela);
+    // Pasta do launcher (INSERT_FUNDO, ou /tmp): insert_cheia liga a tela cheia
+    // e insert_fundo.raw e o fundo das bordas
+    const char *pasta_fundo = getenv("INSERT_FUNDO") ? getenv("INSERT_FUNDO") : "/tmp";
+    char caminho[512];
+    snprintf(caminho, sizeof(caminho), "%s/insert_cheia", pasta_fundo);
+    video_modo(access(caminho, F_OK) == 0);
+    snprintf(caminho, sizeof(caminho), "%s/insert_fundo.raw", pasta_fundo);
+    video_fundo(caminho);
 
     const char *env_quadros = getenv("INSERT_QUADROS");
     const char *captura = getenv("INSERT_CAPTURA");
@@ -360,6 +374,12 @@ int main(int argc, char **argv)
         if (video_quadro_novo()) {
             if (sim_escala > 1)
                 sim_ampliar(tela, janela);
+            else if (tela_hw) {
+                SDL_BlitSurface(tela, NULL, tela_hw, NULL);
+                SDL_BlitSurface(tela_hw, NULL, janela, NULL);
+            }
+            else
+                SDL_BlitSurface(tela, NULL, janela, NULL);
             SDL_Flip(janela);
         }
         long long t2 = agora_us();

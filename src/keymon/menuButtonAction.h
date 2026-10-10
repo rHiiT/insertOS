@@ -218,6 +218,15 @@ void action_MainUI_resumeGame(void)
 
 static void _saveAndQuitRetroArch(bool quickSwitch)
 {
+    // insertMotor: grava o estado em poucos ms e sai. O painel "Salvando" do
+    // keymon desenhava por cima do motor ainda rodando e, depois, por cima
+    // da biblioteca; sem ele o motor sai e o launcher abre limpo.
+    if (process_searchpid("insertMotor")) {
+        if (quickSwitch)
+            set_quickSwitch();
+        terminate_retroarch();
+        return;
+    }
     if (check_autosave()) {
         enableSavingMessage();
         retroarch_pause();

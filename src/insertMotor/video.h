@@ -17,6 +17,14 @@
 // `alvo` e a superficie 640x480 de 32 bits onde o jogo e desenhado.
 void video_iniciar(SDL_Surface *alvo);
 
+// `cheia`: a imagem cresce ate encostar num lado da tela, com filtro bilinear
+// (Ajustes > Imagem do jogo > Tela cheia). Falso: escala inteira, sem filtro.
+void video_modo(bool cheia);
+
+// Fundo das bordas: `arquivo` e o insert_fundo.raw do launcher (640x480, tres
+// bytes R, G, B por pixel). Sem arquivo, as bordas ficam pretas.
+void video_fundo(const char *arquivo);
+
 // Callback retro_video_refresh_t. dados == NULL: o core repetiu o quadro.
 void video_refresh(const void *dados, unsigned largura, unsigned altura, size_t pitch);
 
