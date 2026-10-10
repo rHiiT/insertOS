@@ -72,11 +72,40 @@ void applyExtraButtonShortcut(int button)
 }
 
 //
+//    insertMotor: SIGTERM faz o motor terminar o quadro, gravar a SRAM e o
+//    estado e sair (src/insertMotor). Travado, SIGKILL depois de 3 s.
+//
+static bool terminate_insertMotor(void)
+{
+    char fname[20];
+    pid_t pid = process_searchpid("insertMotor");
+    if (!pid)
+        return false;
+
+    kill(pid, SIGCONT); // pode estar pausado pela tela de atalhos
+    kill(pid, SIGTERM);
+    sprintf(fname, "/proc/%d", pid);
+    uint32_t count;
+    for (count = 15; count && exists(fname); count--)
+        usleep(200000); // 3s
+    if (exists(fname)) {
+        registro_evento("keymon", "motor_travado", "estado=jogo");
+        temp_flag_set(".forceKillRetroarch", true); // evita o aviso de fechamento inesperado
+        kill(pid, SIGKILL);
+        for (count = 10; count && exists(fname); count--)
+            usleep(100000); // 1s
+    }
+    return true;
+}
+
+//
 //    Terminate retroarch before kill/shotdown processes to save progress
 //
 bool terminate_retroarch(void)
 {
     char fname[20];
+    if (terminate_insertMotor())
+        return true;
     pid_t pid = process_searchpid("retroarch");
     if (!pid)
         pid = process_searchpid("ra32");

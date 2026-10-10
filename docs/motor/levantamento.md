@@ -281,7 +281,13 @@ Sem limite (`INSERT_SEM_LIMITE=1`, GBA): 3427 q/s, 0,29 ms de CPU por quadro.
 
 **Não conferido:** Gambatte e fake-08 (não há ROM de GB nem de PICO-8 aqui; o `.rtc` do Gambatte só foi lido pelo caminho comum), e o tempo de gravar no Cortex-A7. O estado de 528 KiB do mGBA comprime em ~12 KiB no PC; o do gpSP no aparelho está por medir (ver o risco do áudio abaixo).
 
-### Falta para o marco 3 (o que sobrou depois do 3a)
+## Marco 3b: o keymon passa a conhecer o motor
 
-- `SIGTERM` (e o MENU) gravando antes de sair; `check_isInsertMotor` no keymon (marco 3b). Hoje só o fim normal do laço (MENU/Esc no PC, `SDL_QUIT`) grava.
+- **Motor:** `SIGTERM` e `SIGINT` viram uma flag; o laço termina o quadro, sai e grava a SRAM e o estado como no MENU/Esc, com código de saída 0 (o `runtime.sh` trata `143` como saída normal e `>=128` como queda, então sair com 0 não dispara o aviso). Sem `SA_RESTART`, para a escrita bloqueante do áudio acordar.
+- **keymon:** `check_isInsertMotor()` (`src/common/system/state.h`) acha o processo `insertMotor` e o conta como `MODE_GAME`, ao lado do RetroArch. `terminate_retroarch()` (usada pelo MENU no jogo, pelo desligar e pela troca de jogo) começa por `terminate_insertMotor()`: `SIGCONT` (a tela de atalhos pode tê-lo pausado), `SIGTERM`, espera até 3 s; se não sair, evento `motor_travado`, a flag `.forceKillRetroarch` e `SIGKILL`.
+- **PC:** com o motor rodando (áudio SDL "dummy" e sem áudio) e também depois de `SIGSTOP`/`SIGCONT`, `SIGTERM` fez o motor sair com 0 em menos de 0,1 s com `.srm` e `.state.auto` gravados. O `keymon` compila na toolchain do Miyoo; o encadeamento todo só se vê no aparelho.
+- **Fora do 3b (marco 6):** o motor ainda não é iniciado por nenhum `launch.sh`; a tela de atalhos continua pausando o RA pela rede (`retroarch_pause`), e o painel do menu rápido no jogo usa o RA. No motor isso vira `SIGSTOP`/`SIGCONT` e silenciar o áudio.
+
+### Falta para o marco 3 (o que sobrou)
+
 - **Risco novo do áudio para o marco 3:** gravar o estado e a SRAM leva tempo (zlib nível 6 de um estado de centenas de KiB no A7); se for feito no laço, o buffer esvazia. Gravar fora do caminho do áudio, ou realinhar como na pausa (o motor já trata mais de 250 ms sem despejo como pausa).
