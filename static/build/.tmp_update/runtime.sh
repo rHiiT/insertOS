@@ -493,6 +493,14 @@ launch_game() {
             fi
             if [ $is_game -eq 1 ] && motor_ativo "$reg_core"; then
                 log "insertMotor: $reg_core, sem retroarch.cfg"
+                # Jogo aberto sem passar pela biblioteca (o resumo ao ligar o
+                # aparelho): o launcher nao criou o fundo e o marcador de tela
+                # cheia em /tmp. Gera a partir do estado, para a imagem seguir
+                # Ajustes > Imagem do jogo.
+                if [ ! -f /tmp/insert_fundo.raw ] && [ -x "$insert_launcher" ]; then
+                    "$insert_launcher" --fundo-jogo "$sysdir/config/insertLauncher.state" "$rompath"
+                    log "fundo do jogo gerado a partir do estado"
+                fi
             else
                 force_retroarch_cfg
             fi
