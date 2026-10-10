@@ -36,7 +36,7 @@ Desacelerar não é perder nada. É reencontrar a paciência, o silêncio entre 
 | Biblioteca (tema claro) | PICO-8 |
 |---|---|
 | ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Cartucho de PICO-8 em foco](docs/ui/telas/pico8.png) |
-| **Opções do jogo (Y)**: capa, buscar capa e apagar | **Ajustes (X)** |
+| **Opções do jogo (Y)**: capa, capturas, nota, ocultar e apagar | **Ajustes (X)** |
 | ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo, Wi-Fi, conectar celular, buscar capas, controles e sobre](docs/ui/telas/ajustes.png) |
 | **Conectar celular**: o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |
 | ![Dois QR codes: entrar na rede do console e abrir a página](docs/ui/telas/conectar.png) | ![Biblioteca vazia com a ação Conectar celular](docs/ui/telas/vazia.png) |
