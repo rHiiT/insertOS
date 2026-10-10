@@ -53,6 +53,8 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `tela_aberta` | `tela`: `ajustes`, `wifi`, `conectar`, `buscar_capas`, `controles`, `sobre`, `opcoes`, `apagar`, `atalhos`, `vazio`, `biblioteca`; `anterior` | ms que a `anterior` ficou aberta |
 | `sistema_trocado` | `de`, `para` (L1/R1) | |
 | `jogo_inserido` | `sistema`, `nome`, `arquivo`, `capa` (a que o cartucho mostra: `jogo`, `cartao`, `gerada`), `escolha` (`auto` ou a escolhida nas Opções), `na_biblioteca_ms` | `ok`; ms do A até o launcher sair (inclui o mapa dos controles) |
+| `capturas_aberto` | `sistema`, `nome`, `total` (capturas do jogo, MENU+R1) | |
+| `captura_apagada` | `sistema`, `nome`, `arquivo`, `restantes` | |
 | `insercao_cancelada` | `sistema`, `nome`, `etapa`: `animacao` ou `controles` (B) | |
 | `tema_trocado` | `tema`: `claro` ou `escuro` | |
 | `bordas_trocadas` | `desfoque`: 0 ou 1 | |
