@@ -28,7 +28,7 @@ Cada arquivo sai no tamanho e no modo de cor do original que substitui (640×480
 | `src/bootScreen/res/Screen_Loading.png` | `bootScreen Loading` (jogo aberto fora da biblioteca: volta depois de desligar, troca rápida) | "Abrindo o jogo…" no lugar do painel CARREGANDO do Onion ("Carregando" já é a bateria na tomada) |
 | `src/bootScreen/res/Screen_Saving.png` | `bootScreen Saving` (MENU no jogo com salvamento automático) | "Salvando o jogo…" no lugar do painel SALVANDO do Onion |
 | `src/bootScreen/res/lowBat.png` | `bootScreen lowBat` | "Bateria fraca / Conecte o carregador." |
-| `src/chargingState/res/chargingState0..23.png` | carregando com o console desligado | bateria em pixel enchendo um gomo a cada 4 quadros, 125 ms por quadro (`chargingState.json`) |
+| `src/chargingState/res/chargingState0..23.png` e `chargingState_claro0..23.png` | carregando com o console desligado (escuro e claro, pelo `tema` do estado do launcher) | bateria em pixel enchendo um gomo a cada 4 quadros, 125 ms por quadro (`chargingState.json`) |
 | `src/installUI/res/waitingBG.png` | fundo do instalador | marca; versão, mensagem e barra em Departure Mono e zinc (`installUI.c`) |
 | `src/installUI/res/installSlide0..3.png` | dicas durante a instalação (←/→ ou a cada 10 s) | 4 dicas do insertOS no lugar das 9 novidades do Onion |
 | `src/installUI/res/progress_stripes.png` | barra do instalador | listras zinc |

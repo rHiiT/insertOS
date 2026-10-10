@@ -88,6 +88,8 @@ SDL_Surface *copiar(SDL_Surface *s);
 SDL_Surface *superficie_32(int w, int h);
 SDL_PixelFormat *formato_32(void);
 SDL_Surface *escalar_preencher(SDL_Surface *orig, int w, int h);
+// Igual, mas a janela do recorte vai de 0 a 100% da sobra em x e y (50: centro)
+SDL_Surface *escalar_preencher_pos(SDL_Surface *orig, int w, int h, int fx, int fy);
 void desenhar_icone(icone_t i, int cx, int cy, Uint32 cor);
 void retangulo_cortado(int x, int y, int w, int h, Uint32 cor);
 void pilula(int x, int y, int w, int h, Uint32 cheia);
@@ -108,8 +110,10 @@ void desenhar_qr(const char *conteudo, int cx, int y, int lado_max);
 void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, bool centralizado);
 void texto_andando(const char *s, Uint32 cor, int cy);
 bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h);
-SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa);
+SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa, int fx, int fy);
 SDL_Surface *montar_previa(int s, const jogo_t *j);
+int cartucho_cy(sistema_t s); // centro do cartucho em foco e da pilula do nome: o cartucho alto (insert) desce
+int nome_cy(sistema_t s);
 void desenhar_tabela_atalhos(bool no_jogo); // Controles e tela do MENU segurado (atalhos.c)
 int ler_bateria(void);                      // 0 a 100, -1 sem informacao
 

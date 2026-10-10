@@ -96,6 +96,7 @@ int escanear(const char *pasta, int profundidade, jogo_t *jogos, int n, int max)
         nome_limpo(e->d_name, j->nome);
         j->sistema = s;
         j->capa = CAPA_AUTO;
+        j->capa_x = j->capa_y = POSICAO_CENTRO;
         j->nome_proprio = j->oculto = false;
     }
     closedir(d);
@@ -138,15 +139,29 @@ void carregar_capas(const char *arquivo, jogo_t *jogos, int n)
     char linha[MAX_CAMINHO + 32];
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
-        char *tab = strrchr(linha, '\t');
+        char *tab = strchr(linha, '\t'); // caminho de ROM nao tem tabulacao
         if (!tab)
             continue;
         *tab = '\0';
+        char *chave = tab + 1, *resto = strchr(chave, '\t');
+        int x = POSICAO_CENTRO, y = POSICAO_CENTRO;
+        if (resto) {
+            *resto = '\0';
+            if (sscanf(resto + 1, "%d\t%d", &x, &y) != 2)
+                x = y = POSICAO_CENTRO;
+            x = x < 0 ? 0 : x > 100 ? 100
+                                    : x;
+            y = y < 0 ? 0 : y > 100 ? 100
+                                    : y;
+        }
         for (int i = 0; i < n; i++)
             if (strcmp(jogos[i].caminho, linha) == 0)
                 for (int c = 0; c < NUM_CAPAS; c++)
-                    if (strcmp(CAPA_CHAVE[c], tab + 1) == 0)
+                    if (strcmp(CAPA_CHAVE[c], chave) == 0) {
                         jogos[i].capa = c;
+                        jogos[i].capa_x = x;
+                        jogos[i].capa_y = y;
+                    }
     }
     fclose(f);
 }
@@ -161,7 +176,10 @@ void salvar_capas(const char *arquivo, const jogo_t *jogos, int n)
     if (!f)
         return;
     for (int i = 0; i < n; i++)
-        if (jogos[i].capa != CAPA_AUTO)
+        if (jogos[i].capa_x != POSICAO_CENTRO || jogos[i].capa_y != POSICAO_CENTRO)
+            fprintf(f, "%s\t%s\t%d\t%d\n", jogos[i].caminho, CAPA_CHAVE[jogos[i].capa], jogos[i].capa_x,
+                    jogos[i].capa_y);
+        else if (jogos[i].capa != CAPA_AUTO)
             fprintf(f, "%s\t%s\n", jogos[i].caminho, CAPA_CHAVE[jogos[i].capa]);
     fclose(f);
     rename(tmp, arquivo);
