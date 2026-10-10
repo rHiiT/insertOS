@@ -41,6 +41,6 @@ As faixas que sobram em volta do jogo (nos dois modos) recebem o fundo do tema d
 Só no `insertMotor`, nos dois modos (pixel perfect e tela cheia): nas faixas em volta do jogo aparece o **próprio quadro**, ampliado até cobrir a tela, borrado e escurecido (~55%), como nos reprodutores de vídeo em 16:9. Não é uma opção: é o fundo padrão. O fundo do launcher continua sendo gerado (resumo, animação de ejetar e a tela enquanto o jogo carrega) e é o que fica se faltar memória MMA para o borrado.
 
 - **Conta** (`src/insertMotor/borrado.c`, C puro, com `teste_borrado.c`): o quadro vira uma miniatura de 80×60 (média de 3×3 amostras por ponto, escala "cobrir"), duas passadas de média 3×3 e escurecimento; a ampliação até 640×480 é linear e só nos pixels fora do jogo. No PC, o pior caso (pixel perfect do GBA) leva ~0,4 ms.
-- **Frequência**: refeito a cada 4 quadros (15 Hz); o fundo não precisa dos 60 q/s.
+- **Frequência**: refeito a cada 6 quadros (10 Hz); o fundo não precisa dos 60 q/s.
 - **No aparelho** (`tela.c`): o fundo vai para uma superfície MMA de 640×480 (duas, alternadas, porque a CPU escreve numa enquanto o MI_GFX pode ler a outra) e é copiado inteiro para a página do framebuffer a cada quadro, antes do jogo. Cada uma das 3 páginas pode ter uma versão diferente do fundo; copiar a tela toda a cada quadro evita a cintilação entre versões.
 - **Medido no aparelho** (GBA, tela cheia): 59,7 q/s estáveis, CPU de ~7,4 para ~9,1 ms por quadro, `flip` de 0,2 para 1,7 ms, pior quadro igual (~28 ms).

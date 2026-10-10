@@ -17,7 +17,7 @@ static bool tem_fundo;
 
 // Fundo borrado: refeito a cada BORRADO_CADA quadros (o fundo nao precisa dos 60
 // q/s e a conta e na CPU), ver borrado.c.
-#define BORRADO_CADA 4
+#define BORRADO_CADA 6
 static bool borrado_ligado;
 static unsigned borrado_conta;
 
