@@ -45,17 +45,62 @@ static bool ler_rmp(const char *caminho)
     return true;
 }
 
+// Nome de botao (b, y, select, ..., r3) -> id do libretro; -1 se nao existe.
+static int id_do_nome(const char *nome)
+{
+    for (int b = 0; b < NUM_BOTOES; b++)
+        if (strcmp(nome, NOMES_RMP[b]) == 0)
+            return b;
+    return -1;
+}
+
+// Arquivo .btn do insertOS: uma linha "<botao fisico> = <botao do core>" ou
+// "<botao fisico> = none". Varios botoes fisicos podem apontar para o mesmo
+// botao do core (apelidos: "y = b" faz o Y apertar o B), coisa que o .rmp do
+// RA nao diz. Linhas em branco e comentarios (#) sao ignorados; nome errado
+// e ignorado com aviso. O MENU nao tem nome aqui: nunca e remapeado.
+static bool ler_btn(const char *caminho)
+{
+    FILE *f = fopen(caminho, "r");
+    if (!f)
+        return false;
+    char linha[256];
+    while (fgets(linha, sizeof(linha), f)) {
+        char fis[32], dest[32];
+        if (linha[strspn(linha, " \t")] == '#' || sscanf(linha, " %31[a-z0-9] = %31s", fis, dest) != 2)
+            continue;
+        int de = id_do_nome(fis);
+        bool nenhum = strcmp(dest, "none") == 0 || strcmp(dest, "nenhum") == 0;
+        int para = nenhum ? -1 : id_do_nome(dest);
+        if (de < 0 || (para < 0 && !nenhum)) {
+            fprintf(stderr, "[motor] %s: linha ignorada: %s", caminho, linha);
+            continue;
+        }
+        remap[de] = para;
+    }
+    fclose(f);
+    fprintf(stderr, "[motor] controles de %s\n", caminho);
+    return true;
+}
+
+// Em <base>/config/remaps/<core>/ (input_remapping_directory do retroarch.cfg):
+// primeiro o .btn do jogo, depois o do core, depois o .rmp do RA (jogo e core).
 void entrada_iniciar(const char *base, const char *core, const char *jogo)
 {
     for (int b = 0; b < NUM_BOTOES; b++)
         remap[b] = b;
     fisico = para_o_core = 0;
-    // input_remapping_directory do retroarch.cfg: <base>/config/remaps
-    char rmp[3200];
-    snprintf(rmp, sizeof(rmp), "%.1000s/config/remaps/%.1000s/%.1000s.rmp", base, core, jogo);
-    if (!ler_rmp(rmp)) {
-        snprintf(rmp, sizeof(rmp), "%.1000s/config/remaps/%.1000s/%.1000s.rmp", base, core, core);
-        ler_rmp(rmp);
+    char arq[3200];
+    const char *alvos[2] = {jogo, core};
+    for (int i = 0; i < 2; i++) {
+        snprintf(arq, sizeof(arq), "%.1000s/config/remaps/%.1000s/%.1000s.btn", base, core, alvos[i]);
+        if (ler_btn(arq))
+            return;
+    }
+    for (int i = 0; i < 2; i++) {
+        snprintf(arq, sizeof(arq), "%.1000s/config/remaps/%.1000s/%.1000s.rmp", base, core, alvos[i]);
+        if (ler_rmp(arq))
+            return;
     }
 }
 

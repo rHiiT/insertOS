@@ -16,6 +16,7 @@
 #include "controles_jogo.h"
 #include "interface.h"
 #include "keymap.h"
+#include "remapear.h"
 
 #define N(a) ((int)(sizeof(a) / sizeof(a[0])))
 
@@ -79,7 +80,13 @@ const char *nome_do_sistema(sistema_t s) { return MAPAS[s].nome; }
 
 void desenhar_mapa_controles(sistema_t s)
 {
-    coluna_atalhos(MAPAS[s].botoes, MAPAS[s].n_botoes, CONTROLES_COL1_X);
+    // Sistema no insertMotor: o mapa que a pessoa montou em Ajustes > Controles
+    atalho_t linhas[12];
+    int n;
+    if (remapear_linhas(s, linhas, 12, &n))
+        coluna_atalhos(linhas, n, CONTROLES_COL1_X);
+    else
+        coluna_atalhos(MAPAS[s].botoes, MAPAS[s].n_botoes, CONTROLES_COL1_X);
     coluna_atalhos(NO_JOGO, N(NO_JOGO), CONTROLES_JOGO_COL2_X);
 }
 
