@@ -39,7 +39,7 @@ static struct {
     char titulo[64], rotulo[MAX_NOME], acao[32], aviso[96];
     int min, max;
     int camada, fileira, coluna;
-    Uint32 ultimo_b; // ms do ultimo B: segurado, ele apaga tudo mas nao volta
+    Uint32 ultimo_b;  // ms do ultimo B: segurado, ele apaga tudo mas nao volta
     bool selecionado; // texto inicial em realce: o proximo caractere ou B substitui/limpa tudo
 } t;
 
@@ -273,7 +273,9 @@ void teclado_desenhar(void)
 
     acao_start();
     item_t dir[] = {{IT_BOTAO, "B", 0, 0},
-                    {IT_TEXTO, t.selecionado ? "Apagar tudo" : t.texto[0] ? "Apagar" : "Voltar", 0, 0},
+                    {IT_TEXTO, t.selecionado ? "Apagar tudo" : t.texto[0] ? "Apagar"
+                                                                          : "Voltar",
+                     0, 0},
                     {IT_BOTAO, "Y", 0, 0},
                     {IT_TEXTO, "Espaço", 0, 0}};
     chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, dir, 4);
