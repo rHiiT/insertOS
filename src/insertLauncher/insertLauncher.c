@@ -94,6 +94,10 @@ static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito
 // Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
 // tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
 bool imagem_cheia = false;
+// Tela cheia com o fundo borrado (o quadro do jogo ampliado e borrado nas faixas,
+// no lugar do fundo do launcher): "imagem\tborrada" no estado, marcador
+// insert_borrado para o insertMotor. Implica imagem_cheia.
+static bool imagem_borrada = false;
 // Opcoes > Jogar do inicio: so este jogo abre sem carregar o ponto salvo. Vale
 // ate o cartucho entrar (gerar_fundo_jogo cria /tmp/insert_sem_retomar).
 static bool jogar_do_inicio = false;
@@ -259,7 +263,8 @@ static int carregar_estado(const char *arquivo)
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
         if (tab && strncmp(linha, "imagem\t", 7) == 0) {
-            imagem_cheia = strcmp(tab + 1, "cheia") == 0;
+            imagem_borrada = strcmp(tab + 1, "borrada") == 0;
+            imagem_cheia = imagem_borrada || strcmp(tab + 1, "cheia") == 0;
             continue;
         }
         if (tab && strncmp(linha, "cartucho_", 9) == 0) {
@@ -300,7 +305,7 @@ static void salvar_estado(const char *arquivo, int sistema)
         return;
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
-    fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
+    fprintf(f, "imagem\t%s\n", imagem_borrada ? "borrada" : imagem_cheia ? "cheia" : "pixel");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         fprintf(f, "cartucho_%s\t%s\n", SISTEMAS[s].chave, estilo_chave(estilo_cartucho[s]));
     for (int s = 0; s < NUM_SISTEMAS; s++)
@@ -932,8 +937,10 @@ static void reler_aparencia(const char *arquivo)
     char linha[MAX_CAMINHO + 16];
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
-        if (strncmp(linha, "imagem\t", 7) == 0)
-            imagem_cheia = strcmp(linha + 7, "cheia") == 0;
+        if (strncmp(linha, "imagem\t", 7) == 0) {
+            imagem_borrada = strcmp(linha + 7, "borrada") == 0;
+            imagem_cheia = imagem_borrada || strcmp(linha + 7, "cheia") == 0;
+        }
         else if (strncmp(linha, "tema\t", 5) == 0)
             novo = strcmp(linha + 5, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
     }
@@ -1242,8 +1249,9 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_TEMA:
         return "Cores da interface: escuro ou claro.";
     case AJ_IMAGEM:
-        return imagem_cheia ? "Amplia ao máximo, sem distorcer."
-                            : "Escala inteira: pixels nítidos.";
+        return imagem_borrada ? "Amplia e borra o jogo nas faixas."
+               : imagem_cheia ? "Amplia ao máximo, sem distorcer."
+                              : "Escala inteira: pixels nítidos.";
     case AJ_CARTUCHOS:
         return "Modelo do cartucho de cada sistema.";
     case AJ_WIFI:
@@ -1277,7 +1285,8 @@ static void desenhar_ajustes(int selecionado)
         texto(fonte_body, AJUSTES_ROTULO[i], COR_TEXTO, x_rotulo, cy, false);
         char valor[64];
         if (i == AJ_IMAGEM)
-            snprintf(valor, sizeof(valor), "< %s >", imagem_cheia ? "Tela cheia" : "Pixel perfect");
+            snprintf(valor, sizeof(valor), "< %s >",
+                     imagem_borrada ? "Cheia borrada" : imagem_cheia ? "Tela cheia" : "Pixel perfect");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
         else if (i == AJ_WIFI) {
@@ -2351,17 +2360,19 @@ static void aquecer_rom(const char *caminho)
 static void gerar_fundo_jogo(const jogo_t *j)
 {
     const char *pasta = getenv("INSERT_FUNDO");
-    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO], raw[MAX_CAMINHO];
+    char png[MAX_CAMINHO], cfg[MAX_CAMINHO], cheia[MAX_CAMINHO], raw[MAX_CAMINHO], borrado[MAX_CAMINHO];
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
     snprintf(raw, sizeof(raw), "%s/insert_fundo.raw", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
+    snprintf(borrado, sizeof(borrado), "%s/insert_borrado", pasta ? pasta : "/tmp");
     char sem_retomar[MAX_CAMINHO];
     snprintf(sem_retomar, sizeof(sem_retomar), "%s/insert_sem_retomar", pasta ? pasta : "/tmp");
     remove(png);
     remove(raw);
     remove(cfg);
     remove(cheia);
+    remove(borrado);
     remove(sem_retomar);
     if (!j)
         return;
@@ -2373,6 +2384,11 @@ static void gerar_fundo_jogo(const jogo_t *j)
     }
     if (imagem_cheia) {
         FILE *m = fopen(cheia, "w");
+        if (m)
+            fclose(m);
+    }
+    if (imagem_borrada) {
+        FILE *m = fopen(borrado, "w");
         if (m)
             fclose(m);
     }
@@ -3028,8 +3044,12 @@ int main(int argc, char **argv)
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
-                        imagem_cheia = !imagem_cheia;
-                        registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d", imagem_cheia);
+                        // Pixel perfect -> Tela cheia -> Cheia borrada (esquerda volta)
+                        int modo = imagem_borrada ? 2 : imagem_cheia ? 1 : 0;
+                        modo = (modo + (k == BTN_LEFT ? 2 : 1)) % 3;
+                        imagem_cheia = modo > 0;
+                        imagem_borrada = modo == 2;
+                        registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d borrada=%d", imagem_cheia, imagem_borrada);
                     }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);

@@ -24,6 +24,11 @@ bool tela_iniciar(int escala_janela);
 // tela; sem arquivo, preto.
 void tela_fundo(const char *arquivo);
 
+// Liga o fundo borrado: nas faixas que o jogo nao ocupa, o proprio quadro
+// ampliado, borrado e escurecido (borrado.c), no lugar do fundo do launcher.
+// Chamar depois de tela_iniciar. Sem memoria para ele, fica o fundo do launcher.
+void tela_fundo_borrado(bool ligado);
+
 // Superficie 32 bits (0x00RRGGBB) onde o jogo e desenhado. A anterior deixa de valer.
 SDL_Surface *tela_quadro(int largura, int altura);
 
