@@ -204,7 +204,6 @@ Fluxo e textos em [imagem-do-jogo.md](imagem-do-jogo.md#capas-do-steamgriddb-pel
 | MENU + POWER | Screenshot (agora MENU + R1) |
 | VOL+ e VOL− juntos | Mudo |
 | MENU 2 toques / segurar | Troca rápida / sair para o menu (segurar agora mostra os atalhos) |
-| GameSwitcher | Menu de jogos recentes (binário fora do build) |
 | START + L2/R2 | Reforço de áudio |
 | MENU + B segurado | Filtro de luz azul |
 | MENU + A segurado | Gravador de tela |

@@ -186,7 +186,6 @@ clear_logs() {
     cd $sysdir/logs
     rm -f \
         ./MainUI.log \
-        ./gameSwitcher.log \
         ./keymon.log \
         ./game_list_options.log \
         ./dnsmasq.log \
