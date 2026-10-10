@@ -143,7 +143,7 @@ main() {
         startup_app=$(cat $sysdir/config/startup/app)
 
         # O GameSwitcher saiu do insertOS: startup_app=1 nao abre mais nada
-        if [ $startup_app -eq 2 ]; then
+        if [ $startup_app -eq 2 ] && [ -x ./retroarch ]; then
             log "\n\n:: STARTUP APP: RetroArch\n\n"
             echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" > $sysdir/cmd_to_run.sh
             touch /tmp/quick_switch
@@ -635,7 +635,17 @@ override_game_core() {
         log "Overriding core to: $retroarch_core"
 
         if [ -f "/mnt/SDCARD/RetroArch/$corepath" ]; then
-            if [ -z "$appendconfig" ]; then
+            . "$sysdir/script/motor.sh"
+            if motor_ativo "${retroarch_core%_libretro}"; then
+                # Troca de core (GBA: gpSP/mGBA) no insertMotor; "do inicio"
+                # vale tambem para o jogo que o RA abriria com /tmp/reset.cfg
+                semestado=""
+                if [ -f /tmp/insert_sem_retomar ] || [ "$appendconfig" = "/tmp/reset.cfg" ]; then
+                    semestado="INSERT_SEM_ESTADO=1 "
+                fi
+                echo "${semestado}LD_PRELOAD=$miyoodir/lib/libpadsp.so $sysdir/bin/insertMotor \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+                log "insertMotor: core $retroarch_core"
+            elif [ -z "$appendconfig" ]; then
                 # No appendconfig needed
                 echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
             else

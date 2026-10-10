@@ -14,15 +14,20 @@
 #
 # INSERT_MOTOR_SYS troca a pasta do sistema (teste no PC).
 
-motor_se_ativo() {
-    _core=$1
-    _rom=$2
+# motor_ativo <core>: 0 se o core abre no insertMotor (binario, core e lista)
+motor_ativo() {
     _sys=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}
     _ra=${INSERT_MOTOR_RA:-/mnt/SDCARD/RetroArch}
 
-    [ -x "$_sys/bin/insertMotor" ] || return 0
-    [ -f "$_ra/.retroarch/cores/${_core}_libretro.so" ] || return 0
-    grep -qx "$_core" "$_sys/config/motor_cores.conf" 2> /dev/null || return 0
+    [ -x "$_sys/bin/insertMotor" ] || return 1
+    [ -f "$_ra/.retroarch/cores/${1}_libretro.so" ] || return 1
+    grep -qx "$1" "$_sys/config/motor_cores.conf" 2> /dev/null || return 1
+}
+
+motor_se_ativo() {
+    _core=$1
+    _rom=$2
+    motor_ativo "$_core" || return 0
 
     echo "insertMotor: $_core $_rom"
     # Ajustes > Ao abrir o jogo > Do inicio: o launcher cria este marcador ao
