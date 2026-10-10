@@ -34,5 +34,10 @@ motor_se_ativo() {
     # inserir o cartucho (o RetroArch le o mesmo no runtime.sh)
     [ -f "${INSERT_FUNDO:-/tmp}/insert_sem_retomar" ] && export INSERT_SEM_ESTADO=1
     cd "$_ra" || return 0
-    exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom"
+    # libmi_* (audio e sys da Miyoo) ficam em /customer/lib, fora do caminho
+    # que o runtime.sh deixa para o jogo
+    export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/customer/lib:/config/lib"
+    # logs/motor.log: saida do ultimo jogo (erro de biblioteca, core, etc.)
+    mkdir -p "$_sys/logs" 2> /dev/null
+    exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom" > "$_sys/logs/motor.log" 2>&1
 }
