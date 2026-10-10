@@ -50,7 +50,6 @@ ICONES = {
     "gauge": [24],
     "volume-2": [24],
     "battery-charging": [24],
-    "history": [24],
 }
 
 
