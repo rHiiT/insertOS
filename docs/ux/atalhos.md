@@ -92,7 +92,7 @@ Nas capturas de teste (`INSERT_CAPTURA`) não há contagem: a tela espera A ou B
 | A | Insere o cartucho; depois do mapa dos controles, joga |
 | B | Cancela a inserção |
 | X | Ajustes do insertOS |
-| Y | Opções do jogo em foco (capa, buscar capa, apagar) |
+| Y | Opções do jogo em foco (capa, buscar capa, capturas, apagar) |
 | MENU + A | Menu rápido (ver abaixo); o último item, **Ajustes do RetroArch**, abre o RetroArch sem jogo (era o MENU + A até 2026-10-08) |
 | MENU (toque) | Sem função |
 | MENU (segurar) | Tela de atalhos (ver acima) |
@@ -170,15 +170,27 @@ O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 
 | Atalho | Ação |
 |---|---|
-| ↑ / ↓ | Capa / Buscar capa / Apagar jogo |
+| ↑ / ↓ | Itens, em grupos: Jogar do início · Capa, Buscar capa, Posicionar arte · Capturas, Nota · Ocultar jogo, Apagar jogo |
 | ← / → ou A | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
 | A ou → em Buscar capa | Abre a busca no SteamGridDB (abaixo) |
+| A ou → em Capturas | Abre o visualizador (apagado e sem ação quando o jogo não tem capturas) |
 | A em Apagar jogo | Abre a confirmação |
 | B ou Y | Volta à biblioteca (a capa escolhida já está valendo) |
 
 O nome do jogo aparece em até 2 linhas sob o cartucho.
 
 Confirmação de apagar: ← / → liga "Saves também"; **A apaga** (botão em `COR_PERIGO`), B cancela. Apaga a ROM, a imagem da `Imgs`, a entrada nos recentes e, se pedido, os arquivos `<nome>.*` em `Saves/CurrentProfile/{saves,states}/<core>/`.
+
+### Capturas
+
+| Atalho | Ação |
+|---|---|
+| ← / → ou L1 / R1 | Captura anterior / próxima (para nas pontas) |
+| A | Esconde / mostra o HUD |
+| X | Apagar (confirmação: **A** apaga, **B** cancela) |
+| B | Volta às Opções |
+
+Fluxo e estados em [capturas.md](capturas.md).
 
 ### Buscar capa e Buscar capas (SteamGridDB)
 
