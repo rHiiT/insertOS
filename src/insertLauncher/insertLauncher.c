@@ -68,10 +68,16 @@ static int tam_pilha[NUM_SISTEMAS];
 static int foco_pilha[NUM_SISTEMAS];
 
 molde_t moldes[NUM_SISTEMAS]; // o cartucho que cada sistema usa agora (copia de um dos estilos)
-// Os quatro modelos de cartucho, na ordem de SISTEMAS (GB, GBC, GBA, PICO-8), e
-// qual cada sistema usa. O padrao e o do GB para todos; Ajustes > Cartuchos troca.
-static molde_t estilos[NUM_SISTEMAS];
+// Os modelos de cartucho: um por sistema, na ordem de SISTEMAS (GB, GBC, GBA,
+// PICO-8), e o "insert" (corpo do GB, label vertical 2:3). Estilo de cada
+// sistema: o padrao e o do GB para todos; Ajustes > Cartuchos troca.
+#define EST_INSERT NUM_SISTEMAS
+#define NUM_ESTILOS (NUM_SISTEMAS + 1)
+static molde_t estilos[NUM_ESTILOS];
 static int estilo_cartucho[NUM_SISTEMAS];
+
+static const char *estilo_chave(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].chave; }
+static const char *estilo_rotulo(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].rotulo; }
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
@@ -231,7 +237,7 @@ static int visiveis(void)
 
 // Formato: primeira linha = chave do sistema; demais = "<chave>\t<caminho>"
 // "tema\t<escuro|claro>", "imagem\t<pixel|cheia>" e, por sistema,
-// "cartucho_<sistema>\t<estilo>" (o estilo e a chave de um sistema: gb, gbc...).
+// "cartucho_<sistema>\t<estilo>" (o estilo e a chave de um sistema, gb, gbc..., ou insert).
 static int carregar_estado(const char *arquivo)
 {
     int sistema = -1;
@@ -251,8 +257,8 @@ static int carregar_estado(const char *arquivo)
             for (int s = 0; s < NUM_SISTEMAS; s++)
                 if (strlen(SISTEMAS[s].chave) == (size_t)(tab - linha - 9) &&
                     strncmp(linha + 9, SISTEMAS[s].chave, tab - linha - 9) == 0)
-                    for (int e = 0; e < NUM_SISTEMAS; e++)
-                        if (strcmp(tab + 1, SISTEMAS[e].chave) == 0)
+                    for (int e = 0; e < NUM_ESTILOS; e++)
+                        if (strcmp(tab + 1, estilo_chave(e)) == 0)
                             estilo_cartucho[s] = e;
             continue;
         }
@@ -287,7 +293,7 @@ static void salvar_estado(const char *arquivo, int sistema)
     fprintf(f, "tema\t%s\n", tema->chave);
     fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
     for (int s = 0; s < NUM_SISTEMAS; s++)
-        fprintf(f, "cartucho_%s\t%s\n", SISTEMAS[s].chave, SISTEMAS[estilo_cartucho[s]].chave);
+        fprintf(f, "cartucho_%s\t%s\n", SISTEMAS[s].chave, estilo_chave(estilo_cartucho[s]));
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -672,15 +678,15 @@ static void usar_estilos(void)
 // Retangulos do label, iguais a res/cartuchos.json (gerado por tools/gerar_cartuchos.py).
 static void carregar_moldes(const char *res)
 {
-    static const SDL_Rect LABEL_FOCO[NUM_SISTEMAS] = {
-        {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}};
-    static const SDL_Rect LABEL_VIZINHO[NUM_SISTEMAS] = {
-        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}};
-    for (int s = 0; s < NUM_SISTEMAS; s++) {
+    static const SDL_Rect LABEL_FOCO[NUM_ESTILOS] = {
+        {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}, {28, 44, 120, 180}};
+    static const SDL_Rect LABEL_VIZINHO[NUM_ESTILOS] = {
+        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}, {14, 22, 60, 90}};
+    for (int s = 0; s < NUM_ESTILOS; s++) {
         char nome[64];
-        snprintf(nome, sizeof(nome), "cartucho-%s.png", SISTEMAS[s].chave);
+        snprintf(nome, sizeof(nome), "cartucho-%s.png", estilo_chave(s));
         estilos[s].foco = carregar_png(res, nome);
-        snprintf(nome, sizeof(nome), "cartucho-%s-vizinho.png", SISTEMAS[s].chave);
+        snprintf(nome, sizeof(nome), "cartucho-%s-vizinho.png", estilo_chave(s));
         estilos[s].vizinho = carregar_png(res, nome);
         estilos[s].foco_sombra = NULL; // feita em aplicar_tema: depende da cor do tema
         estilos[s].label_foco = LABEL_FOCO[s];
@@ -869,11 +875,13 @@ int ler_bateria(void)
 static void aplicar_tema(const tema_t *novo)
 {
     tema = novo;
+    for (int e = 0; e < NUM_ESTILOS; e++) {
+        if (estilos[e].foco_sombra)
+            SDL_FreeSurface(estilos[e].foco_sombra);
+        estilos[e].foco_sombra = copiar(estilos[e].foco);
+        tingir(estilos[e].foco_sombra, COR_SOMBRA, 1);
+    }
     for (int s = 0; s < NUM_SISTEMAS; s++) {
-        if (estilos[s].foco_sombra)
-            SDL_FreeSurface(estilos[s].foco_sombra);
-        estilos[s].foco_sombra = copiar(estilos[s].foco);
-        tingir(estilos[s].foco_sombra, COR_SOMBRA, 1);
         for (int i = 0; i < JANELA_CACHE; i++)
             liberar_cache(&cache[s][i]);
     }
@@ -1290,7 +1298,7 @@ static void desenhar_cartuchos(int selecionado)
             faixa_foco(MARGEM, y, CARTUCHOS_LARGURA, AJUSTES_LINHA);
         texto(fonte_body, SISTEMAS[i].rotulo, COR_TEXTO, MARGEM + PILULA_PADDING, cy, false);
         char valor[32];
-        snprintf(valor, sizeof(valor), "< %s >", SISTEMAS[estilo_cartucho[i]].rotulo);
+        snprintf(valor, sizeof(valor), "< %s >", estilo_rotulo(estilo_cartucho[i]));
         texto(fonte_body, valor, i == selecionado ? COR_TEXTO : COR_TEXTO_SECUNDARIO,
               MARGEM + CARTUCHOS_LARGURA - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
     }
@@ -2712,12 +2720,12 @@ int main(int argc, char **argv)
                             cartucho_sel++;
                         else if (k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) {
                             int e = estilo_cartucho[cartucho_sel];
-                            estilo_cartucho[cartucho_sel] = (e + (k == BTN_LEFT ? NUM_SISTEMAS - 1 : 1)) % NUM_SISTEMAS;
+                            estilo_cartucho[cartucho_sel] = (e + (k == BTN_LEFT ? NUM_ESTILOS - 1 : 1)) % NUM_ESTILOS;
                             usar_estilos();
                             esvaziar_cache(); // os cartuchos compostos mudam de molde
                             registro_evento(REG_LAUNCHER, "cartucho_trocado", "sistema=%s estilo=%s",
                                             SISTEMAS[cartucho_sel].chave,
-                                            SISTEMAS[estilo_cartucho[cartucho_sel]].chave);
+                                            estilo_chave(estilo_cartucho[cartucho_sel]));
                             salvar_estado(arq_estado, sistema);
                         }
                     }

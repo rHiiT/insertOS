@@ -3,12 +3,21 @@
 //
 //   busca   <base>/search/autocomplete/<nome>
 //   grades  <base>/grids/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
+//   icones  <base>/icons/game/<id>?types=static&mimes=image/png&nsfw=false
+//   herois  <base>/heroes/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
 //   imagem  <cdn>/grid/<arquivo>.png (so do CDN do SteamGridDB)
 //
-// Quadradas (512 e 1024) no GB, GBC e PICO-8; largas (460x215 e 920x430,
-// quase 2:1 como o label) no GBA. So PNG: o SDL_image do aparelho nao abre
-// JPEG ("JPEG images are not supported"), entao a previa e a propria imagem
-// (as miniaturas do CDN sao quase sempre JPEG) e aplicar nao baixa de novo.
+// Capas por formato, de acordo com o label do cartucho do sistema:
+//   quadrado (GB, GBC, PICO-8): grades 1:1 (512 e 1024) e depois os icones do
+//     SteamGridDB, que sao 1:1; se o jogo nao tem nenhum, grades verticais 2:3;
+//   vertical (cartucho insert): grades 2:3 (600x900 e parecidas) e, se nao
+//     houver, as quadradas e os icones;
+//   largo (GBA): grades 460x215 e 920x430, quase 2:1 como o label, e os herois
+//     (banners 1600x650 e 1920x620, de 2,5:1 a 3:1).
+// A arte que nao tem a proporcao do label e reposicionada nas Opcoes do jogo.
+// So PNG: o SDL_image do aparelho nao abre JPEG ("JPEG images are not
+// supported"), entao a previa e a propria imagem (as miniaturas do CDN sao
+// quase sempre JPEG) e aplicar nao baixa de novo.
 //
 // O curl do Onion roda num processo filho, com o pacote de CAs do cartao. A
 // chave vai pela entrada padrao (-K -), nunca na linha de comando, que
@@ -464,7 +473,8 @@ static int ler_achados(achado_t *out, int max)
 }
 
 // So o endereco e o autor de cada grade PNG do CDN.
-static int ler_grades(grade_t *out, int max)
+// min_lado: descarta imagens menores (so quando o JSON diz a largura)
+static int ler_grades(grade_t *out, int max, int min_lado)
 {
     cJSON *raiz = cJSON_ParseWithLength(ped.buf, ped.n);
     if (!raiz)
@@ -478,8 +488,10 @@ static int ler_grades(grade_t *out, int max)
         const cJSON *url = cJSON_GetObjectItemCaseSensitive(g, "url");
         const cJSON *mime = cJSON_GetObjectItemCaseSensitive(g, "mime");
         const cJSON *autor = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(g, "author"), "name");
+        const cJSON *largura = cJSON_GetObjectItemCaseSensitive(g, "width");
         if (!cJSON_IsString(url) || !url_do_cdn(url->valuestring) || strlen(url->valuestring) >= MAX_CAMINHO ||
-            (cJSON_IsString(mime) && strcmp(mime->valuestring, "image/png") != 0))
+            (cJSON_IsString(mime) && strcmp(mime->valuestring, "image/png") != 0) ||
+            (cJSON_IsNumber(largura) && largura->valueint < min_lado))
             continue;
         memset(&out[n], 0, sizeof(out[n]));
         snprintf(out[n].url, sizeof(out[n].url), "%s", url->valuestring);
@@ -510,10 +522,50 @@ static void url_busca(const char *termo, char *url, size_t n)
     snprintf(url, n, "%s/search/autocomplete/%s", sgdb_base(), cod);
 }
 
-static void url_grades(int id, sistema_t s, char *url, size_t n)
+typedef enum { FONTE_QUADRADA,
+               FONTE_ICONE,
+               FONTE_VERTICAL,
+               FONTE_LARGA,
+               FONTE_HEROI } fonte_t;
+
+typedef struct {
+    fonte_t fonte;
+    int grupo; // passos do mesmo grupo se somam; o proximo grupo so entra se o anterior veio vazio
+} passo_t;
+
+static const passo_t PLANO_QUADRADO[] = {{FONTE_QUADRADA, 0}, {FONTE_ICONE, 0}, {FONTE_VERTICAL, 1}};
+static const passo_t PLANO_VERTICAL[] = {{FONTE_VERTICAL, 0}, {FONTE_QUADRADA, 1}, {FONTE_ICONE, 1}};
+static const passo_t PLANO_LARGO[] = {{FONTE_LARGA, 0}, {FONTE_HEROI, 0}};
+
+#define LADO_MIN_ICONE 128 // icones menores que isso ficam borrados no label
+
+// O que buscar, e em que ordem, para o label do cartucho do sistema (pela
+// proporcao do label: largo >= 3:2, vertical <= 2:3, o resto quadrado).
+static const passo_t *plano_do_sistema(sistema_t s, int *n)
 {
-    const char *dim = s == SIS_GBA ? "460x215,920x430" : "512x512,1024x1024";
-    snprintf(url, n, "%s/grids/game/%d?dimensions=%s&types=static&mimes=image/png&nsfw=false", sgdb_base(), id, dim);
+    SDL_Rect lb = moldes[s].label_foco;
+    if (lb.w * 2 >= lb.h * 3) {
+        *n = (int)(sizeof(PLANO_LARGO) / sizeof(PLANO_LARGO[0]));
+        return PLANO_LARGO;
+    }
+    if (lb.w * 3 <= lb.h * 2) {
+        *n = (int)(sizeof(PLANO_VERTICAL) / sizeof(PLANO_VERTICAL[0]));
+        return PLANO_VERTICAL;
+    }
+    *n = (int)(sizeof(PLANO_QUADRADO) / sizeof(PLANO_QUADRADO[0]));
+    return PLANO_QUADRADO;
+}
+
+static void url_fonte(int id, fonte_t f, char *url, size_t n)
+{
+    // Sem o heroi de 3840x1240: o PNG passa de 8 MB (SGDB_RESPOSTA_MAX)
+    static const char *const DIMENSOES[] = {"512x512,1024x1024", NULL, "600x900,342x482,660x930", "460x215,920x430",
+                                            "1600x650,1920x620"};
+    if (f == FONTE_ICONE)
+        snprintf(url, n, "%s/icons/game/%d?types=static&mimes=image/png&nsfw=false", sgdb_base(), id);
+    else
+        snprintf(url, n, "%s/%s/game/%d?dimensions=%s&types=static&mimes=image/png&nsfw=false", sgdb_base(),
+                 f == FONTE_HEROI ? "heroes" : "grids", id, DIMENSOES[f]);
 }
 
 // Imagem baixada -> label do cartucho em foco (recorte pelo centro). Partes
@@ -609,6 +661,9 @@ static long long lote_desde; // registro de uso: quanto o lote levou
 static aviso_t lote_aviso;
 static SDL_Surface *lote_cartucho; // ultima capa aplicada (ou o jogo atual, antes da primeira)
 static int lote_cartucho_idx = -1;
+static int lote_id;               // jogo do SteamGridDB que o lote esta buscando
+static const passo_t *lote_plano; // fontes de capa do jogo do lote, na ordem
+static int lote_plano_n, lote_plano_i;
 
 static void mostrar_aviso(aviso_t a, bool erro, etapa_t depois)
 {
@@ -685,17 +740,27 @@ static void falha_pedido(etapa_t depois)
 
 // ---------------------------------------------------------------- um jogo
 
-static void buscar_grades(int i)
+static const passo_t *plano; // fontes de capa do jogo das Opcoes, na ordem
+static int plano_n, plano_i;
+
+static void pedir_passo(void)
 {
     char url[MAX_CAMINHO];
-    achado_sel = i;
-    liberar_grades();
-    url_grades(achados[i].id, jogos[jogo_idx].sistema, url, sizeof(url));
+    url_fonte(achados[achado_sel].id, plano[plano_i].fonte, url, sizeof(url));
     etapa_t depois = num_achados > 1 ? ET_LISTA : ET_FECHADO;
     if (!pedir(PED_GRADES, 0, url, true))
         falha_pedido(depois);
     else
-        esperar("Buscando capas", achados[i].nome, depois);
+        esperar("Buscando capas", achados[achado_sel].nome, depois);
+}
+
+static void buscar_grades(int i)
+{
+    achado_sel = i;
+    liberar_grades();
+    plano = plano_do_sistema(jogos[jogo_idx].sistema, &plano_n);
+    plano_i = 0;
+    pedir_passo();
 }
 
 // Baixa a previa da grade escolhida e, depois, das vizinhas (uma de cada lado).
@@ -800,20 +865,29 @@ static void concluir_grades(void)
         mostrar_aviso(aviso_erro(r), true, depois);
         return;
     }
-    int n = r == RES_OK ? ler_grades(grades, SGDB_GRADES_MAX) : 0;
+    int n = r == RES_OK ? ler_grades(grades + num_grades, SGDB_GRADES_MAX - num_grades,
+                                     plano[plano_i].fonte == FONTE_ICONE ? LADO_MIN_ICONE : 0)
+                        : 0;
     if (n < 0) {
         mostrar_aviso(aviso_erro(RES_RESPOSTA), true, depois);
         return;
     }
-    num_grades = n;
+    num_grades += n;
     grade_sel = 0;
-    if (n == 0) {
-        bool largo = jogos[jogo_idx].sistema == SIS_GBA;
+    // Mais uma fonte do mesmo grupo (grades e depois icones), ou, sem nada
+    // ate aqui, o grupo seguinte (o outro formato).
+    if (plano_i + 1 < plano_n && (plano[plano_i + 1].grupo == plano[plano_i].grupo || num_grades == 0)) {
+        plano_i++;
+        pedir_passo();
+        return;
+    }
+    if (num_grades == 0) {
+        bool largo = plano[0].fonte == FONTE_LARGA;
         registro_resultado(REG_LAUNCHER, "capa_busca", "sem_formato", REGISTRO_SEM_MS, "pedido=grades nome=%s",
                            jogos[jogo_idx].nome);
         mostrar_aviso((aviso_t){{"Nenhuma capa neste formato.",
-                                 largo ? "Este jogo não tem capas largas" : "Este jogo não tem capas quadradas",
-                                 "em PNG no SteamGridDB."},
+                                 largo ? "Este jogo não tem capas largas" : "Sem capas quadradas, verticais",
+                                 largo ? "em PNG no SteamGridDB." : "nem ícones no SteamGridDB."},
                                 IC_CAPAS},
                       false, depois);
         return;
@@ -902,6 +976,21 @@ static void lote_avancar(void)
     lote_proximo();
 }
 
+// A fonte atual do lote veio sem capa: pede a proxima do plano. false: nao ha mais.
+static bool lote_proxima_fonte(void)
+{
+    if (lote_plano_i + 1 >= lote_plano_n)
+        return false;
+    lote_plano_i++;
+    char url[MAX_CAMINHO];
+    url_fonte(lote_id, lote_plano[lote_plano_i].fonte, url, sizeof(url));
+    if (!pedir(PED_GRADES, 0, url, true)) {
+        lote_sem();
+        lote_avancar();
+    }
+    return true;
+}
+
 // Um pedido do lote terminou: segue para o proximo passo do jogo ou o
 // proximo jogo. Sem internet ou chave recusada, para tudo.
 static void lote_concluir(void)
@@ -920,6 +1009,8 @@ static void lote_concluir(void)
     }
     const jogo_t *j = &jogos[lote[lote_i]];
     char url[MAX_CAMINHO];
+    if (ped.tipo == PED_GRADES && r == RES_VAZIO && lote_proxima_fonte())
+        return;
     if (r != RES_OK) {
         lote_sem();
         lote_avancar();
@@ -933,7 +1024,10 @@ static void lote_concluir(void)
             lote_avancar();
             return;
         }
-        url_grades(a[melhor_achado(a, n, termo)].id, j->sistema, url, sizeof(url));
+        lote_id = a[melhor_achado(a, n, termo)].id;
+        lote_plano = plano_do_sistema(j->sistema, &lote_plano_n);
+        lote_plano_i = 0;
+        url_fonte(lote_id, lote_plano[0].fonte, url, sizeof(url));
         if (!pedir(PED_GRADES, 0, url, true)) {
             lote_sem();
             lote_avancar();
@@ -942,7 +1036,10 @@ static void lote_concluir(void)
     }
     if (ped.tipo == PED_GRADES) {
         grade_t g[1];
-        if (ler_grades(g, 1) <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
+        int ng = ler_grades(g, 1, lote_plano[lote_plano_i].fonte == FONTE_ICONE ? LADO_MIN_ICONE : 0);
+        if (ng <= 0 && lote_proxima_fonte())
+            return;
+        if (ng <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
             lote_sem();
             lote_avancar();
         }

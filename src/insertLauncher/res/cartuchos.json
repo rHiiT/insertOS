@@ -86,5 +86,27 @@
         "altura": 64
       }
     }
+  },
+  "insert": {
+    "foco": {
+      "largura": 176,
+      "altura": 276,
+      "label": {
+        "x": 28,
+        "y": 44,
+        "largura": 120,
+        "altura": 180
+      }
+    },
+    "vizinho": {
+      "largura": 88,
+      "altura": 138,
+      "label": {
+        "x": 14,
+        "y": 22,
+        "largura": 60,
+        "altura": 90
+      }
+    }
   }
 }
