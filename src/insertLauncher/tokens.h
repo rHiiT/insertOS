@@ -132,6 +132,8 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define AJUSTES_LINHA 44       // altura de uma linha de lista (Opcoes, Wi-Fi, confirmacoes)
 #define AJUSTES_ITEM 32        // item do menu de Ajustes: 9 itens, separados por ESPACO_1, + ajuda cabem acima das acoes
 #define AJUDA_LINHA 26         // linha de ajuda sob o item selecionado nos Ajustes
+#define OPCOES_LINHA 36        // linha da lista de Opcoes do jogo (8 itens + horas jogadas cabem acima das acoes)
+#define OPCOES_GRUPO_ESPACO 8  // respiro entre grupos de intencao (jogar | capa | registro | remover)
 #define OPCOES_CARTUCHO_CX 166 // Opcoes do jogo: cartucho a esquerda...
 #define OPCOES_LISTA_X 330     // ...e lista a direita
 #define GRADE_PASSO 16         // grade de pontos do fundo

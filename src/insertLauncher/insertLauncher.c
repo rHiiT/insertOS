@@ -38,6 +38,7 @@
 #include "entrada_hw.h"
 #include "fb.h"
 #include "interface.h"
+#include "capturas.h"
 #include "jogo_info.h"
 #include "keymap.h"
 #include "menu_rapido.h"
@@ -1676,6 +1677,7 @@ typedef enum { OP_INICIO, // Jogar do inicio (abre uma confirmacao)
                OP_CAPA,
                OP_SGDB,
                OP_POSICIONAR, // so com imagem sobrando alem do label
+               OP_CAPTURAS,   // sempre na lista; sem capturas fica apagada
                OP_NOTA,       // so com nota (escrita pelo celular)
                OP_OCULTAR,
                OP_APAGAR,
@@ -1721,18 +1723,24 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     for (int i = 0; i < n; i++)
         texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, nome_cy(s) + i * TIPO_BODY, true);
 
-    const char *rotulos[NUM_OPCOES] = {"Jogar do início", "Capa", "Buscar capa",
-                                       "Posicionar arte", "Nota", "Ocultar jogo",
-                                       "Apagar jogo"};
-    int y = AJUSTES_TOPO;
+    const char *rotulos[NUM_OPCOES] = {"Jogar do início", "Capa", "Buscar capa", "Posicionar arte",
+                                       "Capturas", "Nota", "Ocultar jogo", "Apagar jogo"};
+    // Grupos por intencao, separados por um respiro (sem linhas): jogar | capa | registro | remover
+    static const int GRUPO[NUM_OPCOES] = {0, 1, 1, 1, 2, 2, 3, 3};
+    int y = AJUSTES_TOPO, grupo_ant = 0;
     for (int i = 0; i < NUM_OPCOES; i++) {
         if (!opcao_disponivel(i))
             continue;
-        int cy = y + AJUSTES_LINHA / 2;
+        if (GRUPO[i] != grupo_ant) {
+            y += OPCOES_GRUPO_ESPACO;
+            grupo_ant = GRUPO[i];
+        }
+        int cy = y + OPCOES_LINHA / 2;
         if (i == (int)sel)
-            faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA);
-        Uint32 cor = i == OP_APAGAR ? COR_PERIGO : i == OP_POSICIONAR && !pode_posicionar() ? COR_TEXTO_DESABILITADO
-                                                                                            : COR_TEXTO;
+            faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, OPCOES_LINHA);
+        bool apagado = (i == OP_POSICIONAR && !pode_posicionar()) || (i == OP_CAPTURAS && capturas_total() == 0);
+        Uint32 cor = i == OP_APAGAR ? COR_PERIGO : apagado ? COR_TEXTO_DESABILITADO
+                                                          : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
         Uint32 cor_valor = i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO;
         if (i == OP_CAPA) {
@@ -1741,11 +1749,20 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             texto(fonte_body, valor, cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy,
                   false);
         }
+        else if (i == OP_CAPTURAS) {
+            char valor[16];
+            if (capturas_total() > 0)
+                snprintf(valor, sizeof(valor), "%d >", capturas_total());
+            else
+                snprintf(valor, sizeof(valor), "nenhuma");
+            texto(fonte_body, valor, capturas_total() > 0 ? cor_valor : COR_TEXTO_DESABILITADO,
+                  640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy, false);
+        }
         else if (i == OP_INICIO || i == OP_SGDB || (i == OP_POSICIONAR && pode_posicionar()) || i == OP_NOTA) // abrem uma tela
             texto(fonte_body, ">", cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
-        y += AJUSTES_LINHA + ESPACO_2;
+        y += OPCOES_LINHA;
     }
-    info_desenhar_atividade(OPCOES_LISTA_X + PILULA_PADDING, y + ESPACO_2 + TIPO_BODY / 2,
+    info_desenhar_atividade(OPCOES_LISTA_X + PILULA_PADDING, y + ESPACO_1 + TIPO_BODY / 2,
                             640 - MARGEM - PILULA_PADDING - OPCOES_LISTA_X - PILULA_PADDING);
     // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
@@ -1758,6 +1775,10 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
         desenhar_acoes("B", "Voltar", 0, NULL, NULL); // nada a mover: sem acao primaria
     else if (sel == OP_POSICIONAR)
         desenhar_acoes("A", "Posicionar", COR_ACAO, "B", "Voltar");
+    else if (sel == OP_CAPTURAS && capturas_total() == 0)
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL); // nada a ver: sem acao primaria
+    else if (sel == OP_CAPTURAS)
+        desenhar_acoes("A", "Ver", COR_ACAO, "B", "Voltar");
     else if (sel == OP_NOTA)
         desenhar_acoes("A", "Ler", COR_ACAO, "B", "Voltar");
     else if (sel == OP_OCULTAR)
@@ -3067,6 +3088,10 @@ int main(int argc, char **argv)
                     nota_tecla(k);
                     continue;
                 }
+                if (capturas_aberta()) { // capturas do jogo, por cima das Opcoes
+                    capturas_tecla(k);
+                    continue;
+                }
                 if (em_opcoes) {
                     int idx = pilha[sistema][foco_pilha[sistema]];
                     jogo_t *j = &jogos[idx];
@@ -3162,6 +3187,8 @@ int main(int argc, char **argv)
                         pos_x0 = j->capa_x;
                         pos_y0 = j->capa_y;
                     }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPTURAS)
+                        capturas_abrir(); // sem capturas, nao abre
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_NOTA)
                         nota_abrir();
                     else if (k == BTN_A && opcao_sel == OP_OCULTAR)
@@ -3186,6 +3213,7 @@ int main(int argc, char **argv)
                     jogo_t *j = &jogos[pilha[sistema][foco_pilha[sistema]]];
                     opcao_sel = OP_CAPA;
                     info_carregar(j); // horas jogadas e nota
+                    capturas_carregar(j);
                     previa = montar_previa(sistema, j);
                     em_opcoes = true;
                     continue;
@@ -3350,6 +3378,10 @@ int main(int argc, char **argv)
         }
         else if (nota_aberta()) {
             nota_desenhar();
+        }
+        else if (capturas_aberta()) {
+            reg_tela("capturas");
+            capturas_desenhar();
         }
         else if (em_opcoes) {
             reg_tela("opcoes");
