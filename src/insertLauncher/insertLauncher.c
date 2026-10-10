@@ -2737,7 +2737,7 @@ int main(int argc, char **argv)
         snprintf(arq_capas_buf, sizeof(arq_capas_buf), "%s.capas", arq_estado);
         arq_capas = arq_capas_buf;
     }
-    Uint32 t_inicio = SDL_GetTicks();
+    long long t_inicio = registro_inicio(); // relogio do registro: SDL_GetTicks antes do SDL_Init reinicia depois
     fase("inicio");
 
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
@@ -3416,12 +3416,12 @@ int main(int argc, char **argv)
         apresentar();
 
         if (primeiro_quadro) {
-            fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", SDL_GetTicks() - t_inicio,
+            fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", (unsigned)registro_fim(t_inicio),
                     num_jogos);
             primeiro_quadro = false;
             fase("primeiro_quadro");
             registrar_fases();
-            registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", SDL_GetTicks() - t_inicio,
+            registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", registro_fim(t_inicio),
                                "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
                                tema == &TEMA_CLARO ? "claro" : "escuro");
         }
@@ -3463,7 +3463,7 @@ int main(int argc, char **argv)
     menu_rapido_fechar();
 
     if (!inserido) // com jogo, o jogo_inserido conta o que aconteceu
-        registro_resultado(REG_LAUNCHER, "launcher_fechado", NULL, SDL_GetTicks() - t_inicio, "motivo=%s",
+        registro_resultado(REG_LAUNCHER, "launcher_fechado", NULL, registro_fim(t_inicio), "motivo=%s",
                            "saiu");
 
     // Salva mesmo sem jogos: o tema escolhido antes de copiar as ROMs persiste
@@ -3490,7 +3490,7 @@ int main(int argc, char **argv)
         registro_resultado(REG_LAUNCHER, "jogo_inserido", "ok", SDL_GetTicks() - t_inserir,
                            "sistema=%s nome=%s arquivo=%s capa=%s escolha=%s na_biblioteca_ms=%u",
                            SISTEMAS[sistema].chave, j->nome, arquivo ? arquivo + 1 : j->caminho, capa_usada(j),
-                           CAPA_CHAVE[j->capa], SDL_GetTicks() - t_inicio);
+                           CAPA_CHAVE[j->capa], (unsigned)registro_fim(t_inicio));
         gerar_fundo_jogo(j);
         printf("%s", cmd);
     }
