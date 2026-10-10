@@ -15,6 +15,7 @@
 //   INSERT_SAVES=<pasta>     base dos saves/estados/opcoes (padrao /mnt/SDCARD/Saves/CurrentProfile)
 //   INSERT_BIOS=<pasta>      pasta de sistema/BIOS do core (padrao /mnt/SDCARD/BIOS)
 //   INSERT_SEM_SAVES=1       nao le nem grava SRAM e estado (medicao e testes)
+//   INSERT_SEM_ESTADO=1      nao carrega o estado automatico ao abrir (a SRAM sim); grava ao sair
 //   INSERT_SO_SAVES=1        abre o jogo, carrega os saves, grava de volta e sai sem rodar quadros
 //   INSERT_QUADROS=N         encerra depois de N quadros (testes e medicao)
 //   INSERT_CAPTURA=arq.bmp   salva a tela ao encerrar (com INSERT_QUADROS, padrao 300)
@@ -261,7 +262,10 @@ int main(int argc, char **argv)
     bool com_saves = !getenv("INSERT_SEM_SAVES");
     if (com_saves) {
         saves_carregar_sram(&core);
-        saves_carregar_estado(&core, amb.arquivo_estado);
+        if (getenv("INSERT_SEM_ESTADO")) // Ajustes > Ao abrir o jogo > Do inicio
+            fprintf(stderr, "[motor] INSERT_SEM_ESTADO: abre sem carregar o estado\n");
+        else
+            saves_carregar_estado(&core, amb.arquivo_estado);
     }
     if (getenv("INSERT_SO_SAVES")) {
         bool ok = com_saves && saves_gravar_sram(&core) && saves_gravar_estado(&core, amb.arquivo_estado);

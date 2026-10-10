@@ -25,6 +25,9 @@ motor_se_ativo() {
     grep -qx "$_core" "$_sys/config/motor_cores.conf" 2> /dev/null || return 0
 
     echo "insertMotor: $_core $_rom"
+    # Ajustes > Ao abrir o jogo > Do inicio: o launcher cria este marcador ao
+    # inserir o cartucho (o RetroArch le o mesmo no runtime.sh)
+    [ -f "${INSERT_FUNDO:-/tmp}/insert_sem_retomar" ] && export INSERT_SEM_ESTADO=1
     cd "$_ra" || return 0
     exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom"
 }
