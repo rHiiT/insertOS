@@ -85,15 +85,13 @@ static uint32_t *_atalhos_ler_png(const char *arquivo, int *w, int *h)
 
 bool atalhos_jogo_aberto(void) { return atalhos_aberto; }
 
-// Mostra a tela por cima do jogo. false (e nada muda) sem RetroArch, sem a
+// Mostra a tela por cima do jogo. false (e nada muda) sem jogo aberto, sem a
 // imagem ou com um fb que nao e o de sempre (32 bpp, sem folga por linha).
 bool atalhos_jogo_abrir(void)
 {
     if (atalhos_aberto)
         return true;
-    pid_t pid = process_searchpid("retroarch");
-    if (!pid)
-        pid = process_searchpid("ra32");
+    pid_t pid = jogo_pid(); // RetroArch ou insertMotor (SIGSTOP/SIGCONT valem nos dois)
     if (!pid || !g_display.fb_addr)
         return false;
     int w, h;

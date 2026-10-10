@@ -1,0 +1,30 @@
+#!/bin/sh
+# Escolha do motor de um jogo: insertMotor ou RetroArch (docs/motor/levantamento.md, marco 6).
+#
+# Os launch.sh dos sistemas fazem
+#     . /mnt/SDCARD/.tmp_update/script/motor.sh
+#     motor_se_ativo <core> "$1"
+# antes da linha do RetroArch. Se o core estiver em config/motor_cores.conf
+# (um nome por linha, sem "_libretro": gambatte, gpsp, mgba, fake08) e o
+# binario existir, este processo vira o insertMotor e o launch.sh termina
+# ali. Senao a funcao volta sem fazer nada e o RetroArch abre como sempre.
+#
+# Lista vazia (o padrao): tudo segue no RetroArch. Para voltar de um sistema
+# ao RA basta tirar o core da lista; saves e estados valem nos dois.
+#
+# INSERT_MOTOR_SYS troca a pasta do sistema (teste no PC).
+
+motor_se_ativo() {
+    _core=$1
+    _rom=$2
+    _sys=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}
+    _ra=${INSERT_MOTOR_RA:-/mnt/SDCARD/RetroArch}
+
+    [ -x "$_sys/bin/insertMotor" ] || return 0
+    [ -f "$_ra/.retroarch/cores/${_core}_libretro.so" ] || return 0
+    grep -qx "$_core" "$_sys/config/motor_cores.conf" 2> /dev/null || return 0
+
+    echo "insertMotor: $_core $_rom"
+    cd "$_ra" || return 0
+    exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom"
+}
