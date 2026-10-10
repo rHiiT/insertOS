@@ -359,6 +359,7 @@ change_resolution() {
 launch_game() {
     log "\n:: Launch game"
     t_lg0=$(registro_ms)
+    . "$sysdir/script/motor.sh"
     cmd=$(cat $sysdir/cmd_to_run.sh)
     TZ_VALUE=$(cat "$sysdir/config/.tz")
 
@@ -475,7 +476,7 @@ launch_game() {
 
             if [ -f /tmp/mapa_controles_na_tela ]; then
                 rm -f /tmp/mapa_controles_na_tela
-            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ] && ! { . "$sysdir/script/motor.sh"; motor_algum_ativo; }; then
+            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ] && ! motor_algum_ativo; then
                 # Jogo que nao saiu da biblioteca (volta depois de desligar,
                 # troca de jogo): "Abrindo o jogo..." no visual do launcher,
                 # no lugar do painel CARREGANDO do Onion. Sem &: o quadro fica
@@ -486,7 +487,16 @@ launch_game() {
 
             # GAME LAUNCH
             cd /mnt/SDCARD/RetroArch
-            force_retroarch_cfg
+            # force_retroarch_cfg regrava o retroarch.cfg linha a linha (patch_ra_cfg.sh: ~2,2 s
+            # medidos no aparelho) e so serve ao RetroArch; o motor le o .opt, o .btn e os marcadores
+            if [ $is_game -eq 1 ]; then
+                registro_jogo
+            fi
+            if [ $is_game -eq 1 ] && motor_ativo "$reg_core"; then
+                log "insertMotor: $reg_core, sem retroarch.cfg"
+            else
+                force_retroarch_cfg
+            fi
 
             if [ $is_game -eq 1 ]; then
                 registro_jogo
