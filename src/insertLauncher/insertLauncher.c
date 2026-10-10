@@ -1634,9 +1634,11 @@ static capa_t proxima_capa(const jogo_t *j, capa_t atual, int dir)
 }
 
 // O que a confirmacao de apagar leva do cartao: so o jogo (os saves ficam
-// para quando ele voltar), so os saves (o jogo continua) ou os dois.
+// para quando ele voltar), so os saves (o jogo continua), so as capturas de
+// tela (idem) ou o jogo e os saves.
 typedef enum { APAGA_JOGO,
                APAGA_SAVE,
+               APAGA_FOTOS,
                APAGA_TUDO,
                NUM_APAGA } apagar_modo_t;
 
@@ -1646,10 +1648,18 @@ typedef enum { APAGA_JOGO,
 // continua na biblioteca (so os saves).
 static bool apagar_jogo(int idx, apagar_modo_t modo, const char *arq_recentes, const char *arq_capas)
 {
-    registro_evento(REG_LAUNCHER, modo == APAGA_SAVE ? "save_apagado" : "jogo_apagado", "sistema=%s nome=%s saves=%d",
-                    SISTEMAS[jogos[idx].sistema].chave, jogos[idx].nome, modo != APAGA_JOGO);
+    if (modo != APAGA_FOTOS)
+        registro_evento(REG_LAUNCHER, modo == APAGA_SAVE ? "save_apagado" : "jogo_apagado",
+                        "sistema=%s nome=%s saves=%d", SISTEMAS[jogos[idx].sistema].chave, jogos[idx].nome,
+                        modo != APAGA_JOGO);
     if (modo == APAGA_SAVE) {
         apagar_saves(jogos[idx].caminho);
+        return false;
+    }
+    if (modo == APAGA_FOTOS) {
+        registro_evento(REG_LAUNCHER, "capturas_apagadas", "sistema=%s nome=%s", SISTEMAS[jogos[idx].sistema].chave,
+                        jogos[idx].nome);
+        armazenamento_apagar_capturas(jogos[idx].caminho);
         return false;
     }
     apagar_arquivos_do_jogo(jogos[idx].caminho, modo == APAGA_TUDO, arq_recentes);
@@ -1829,9 +1839,9 @@ static void desenhar_posicionar(int s, const jogo_t *j, SDL_Surface *previa)
 // cada escolha, o que fica e o que sai.
 static void desenhar_confirmar(const jogo_t *j, apagar_modo_t modo)
 {
-    static const char *ROTULO[NUM_APAGA] = {"Só o jogo", "Só o save", "Jogo e save"};
+    static const char *ROTULO[NUM_APAGA] = {"Só o jogo", "Só o save", "Só as capturas", "Jogo e save"};
     static const char *EXPLICA[NUM_APAGA] = {"Os saves ficam no cartão.", "O jogo continua na biblioteca.",
-                                             "Leva também a nota e o manual."};
+                                             "O jogo e os saves ficam.", "Leva também a nota e o manual."};
     desenhar_fundo();
     desenhar_topo("Apagar", NULL);
     int x = MARGEM * 4, w = 640 - 2 * x, y = 130, h = 236;
@@ -2717,6 +2727,7 @@ int main(int argc, char **argv)
     // muda a previa e e gravada. Apagar e ocultar passam por uma confirmacao.
     bool em_opcoes = false, confirmando = false, confirmando_ocultar = false;
     bool posicionando = false;                            // Opcoes > Posicionar arte
+    bool arm_apagando = false;                            // Ajustes > Armazenamento > A: confirmacao de apagar
     int pos_x0 = POSICAO_CENTRO, pos_y0 = POSICAO_CENTRO; // a posicao de antes, se B cancelar
     apagar_modo_t apagar_modo = APAGA_JOGO;
     opcao_t opcao_sel = OP_CAPA;
@@ -2835,7 +2846,28 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
-                    if (!armazenamento_tecla(k))
+                    int idx = armazenamento_jogo();
+                    if (arm_apagando) {
+                        if (k == BTN_LEFT || k == BTN_RIGHT)
+                            apagar_modo = (apagar_modo + (k == BTN_RIGHT ? 1 : NUM_APAGA - 1)) % NUM_APAGA;
+                        else if (k == BTN_B)
+                            arm_apagando = false;
+                        else if (k == BTN_A) {
+                            apagar_jogo(idx, apagar_modo, arq_recentes, arq_capas);
+                            arm_apagando = false;
+                            armazenamento_recarregar();
+                            // Jogo apagado: o proximo assume o lugar na biblioteca
+                            vazio = visiveis() == 0;
+                            if (!vazio && tam_pilha[sistema] == 0)
+                                sistema = proximo_sistema(sistema, 1);
+                            pos = foco_pilha[sistema];
+                        }
+                    }
+                    else if (k == BTN_A && idx >= 0) {
+                        arm_apagando = true;
+                        apagar_modo = APAGA_JOGO;
+                    }
+                    else if (!armazenamento_tecla(k))
                         ajuste_tela = -1;
                     continue;
                 }
@@ -3141,6 +3173,10 @@ int main(int argc, char **argv)
         else if (em_ajustes && ajuste_tela == AJ_CARTUCHOS) {
             reg_tela("cartuchos");
             desenhar_cartuchos(cartucho_sel);
+        }
+        else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO && arm_apagando) {
+            reg_tela("armazenamento_apagar");
+            desenhar_confirmar(&jogos[armazenamento_jogo()], apagar_modo);
         }
         else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
             reg_tela("armazenamento");
