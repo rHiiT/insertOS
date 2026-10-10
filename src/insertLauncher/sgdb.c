@@ -3,12 +3,21 @@
 //
 //   busca   <base>/search/autocomplete/<nome>
 //   grades  <base>/grids/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
+//   icones  <base>/icons/game/<id>?types=static&mimes=image/png&nsfw=false
+//   herois  <base>/heroes/game/<id>?dimensions=...&types=static&mimes=image/png&nsfw=false
 //   imagem  <cdn>/grid/<arquivo>.png (so do CDN do SteamGridDB)
 //
-// Quadradas (512 e 1024) no GB, GBC e PICO-8; largas (460x215 e 920x430,
-// quase 2:1 como o label) no GBA. So PNG: o SDL_image do aparelho nao abre
-// JPEG ("JPEG images are not supported"), entao a previa e a propria imagem
-// (as miniaturas do CDN sao quase sempre JPEG) e aplicar nao baixa de novo.
+// Capas por formato, de acordo com o label do cartucho do sistema:
+//   quadrado (GB, GBC, PICO-8): grades 1:1 (512 e 1024) e depois os icones do
+//     SteamGridDB, que sao 1:1; se o jogo nao tem nenhum, grades verticais 2:3;
+//   vertical (cartucho insert): grades 2:3 (600x900 e parecidas) e, se nao
+//     houver, as quadradas e os icones;
+//   largo (GBA): grades 460x215 e 920x430, quase 2:1 como o label, e os herois
+//     (banners 1600x650 e 1920x620, de 2,5:1 a 3:1).
+// A arte que nao tem a proporcao do label e reposicionada nas Opcoes do jogo.
+// So PNG: o SDL_image do aparelho nao abre JPEG ("JPEG images are not
+// supported"), entao a previa e a propria imagem (as miniaturas do CDN sao
+// quase sempre JPEG) e aplicar nao baixa de novo.
 //
 // O curl do Onion roda num processo filho, com o pacote de CAs do cartao. A
 // chave vai pela entrada padrao (-K -), nunca na linha de comando, que
@@ -16,13 +25,15 @@
 // B mata o curl. INSERT_SGDB_BASE e INSERT_SGDB_CDN apontam para um servidor
 // falso nos testes (tools/simulador/sgdb_falso.py).
 //
-// A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), ja no
-// tamanho do label do cartucho em foco: e o que o launcher mostra, sem perda.
+// A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), inteira
+// e com ao menos 240 px por lado: o launcher corta no tamanho do label do
+// cartucho em uso, na posicao escolhida em Opcoes > Posicionar arte.
 
 #define _GNU_SOURCE // memrchr
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +52,7 @@
 #include "keymap.h"
 #include "registro_launcher.h"
 #include "sgdb.h"
+#include "teclado.h"
 
 #define SGDB_SISTEMA "/mnt/SDCARD/.tmp_update" // $sysdir do Onion: curl, CAs e a chave
 #define SGDB_RESPOSTA_MAX (8 << 20)            // capa de 1024 px em PNG: ~1,5 MB; folga
@@ -426,7 +438,7 @@ typedef struct {
 typedef struct {
     char url[MAX_CAMINHO];
     char autor[64];
-    SDL_Surface *label;    // imagem ja no tamanho do label: previa e o que se grava
+    SDL_Surface *label;    // a capa inteira (decodificar_capa): previa e o que se grava
     SDL_Surface *cartucho; // cartucho em foco com a imagem, para a tela
     const char *erro;      // previa que nao veio
 } grade_t;
@@ -464,7 +476,8 @@ static int ler_achados(achado_t *out, int max)
 }
 
 // So o endereco e o autor de cada grade PNG do CDN.
-static int ler_grades(grade_t *out, int max)
+// min_lado: descarta imagens menores (so quando o JSON diz a largura)
+static int ler_grades(grade_t *out, int max, int min_lado)
 {
     cJSON *raiz = cJSON_ParseWithLength(ped.buf, ped.n);
     if (!raiz)
@@ -478,8 +491,10 @@ static int ler_grades(grade_t *out, int max)
         const cJSON *url = cJSON_GetObjectItemCaseSensitive(g, "url");
         const cJSON *mime = cJSON_GetObjectItemCaseSensitive(g, "mime");
         const cJSON *autor = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(g, "author"), "name");
+        const cJSON *largura = cJSON_GetObjectItemCaseSensitive(g, "width");
         if (!cJSON_IsString(url) || !url_do_cdn(url->valuestring) || strlen(url->valuestring) >= MAX_CAMINHO ||
-            (cJSON_IsString(mime) && strcmp(mime->valuestring, "image/png") != 0))
+            (cJSON_IsString(mime) && strcmp(mime->valuestring, "image/png") != 0) ||
+            (cJSON_IsNumber(largura) && largura->valueint < min_lado))
             continue;
         memset(&out[n], 0, sizeof(out[n]));
         snprintf(out[n].url, sizeof(out[n].url), "%s", url->valuestring);
@@ -510,15 +525,60 @@ static void url_busca(const char *termo, char *url, size_t n)
     snprintf(url, n, "%s/search/autocomplete/%s", sgdb_base(), cod);
 }
 
-static void url_grades(int id, sistema_t s, char *url, size_t n)
+typedef enum { FONTE_QUADRADA,
+               FONTE_ICONE,
+               FONTE_VERTICAL,
+               FONTE_LARGA,
+               FONTE_HEROI } fonte_t;
+
+typedef struct {
+    fonte_t fonte;
+    int grupo; // passos do mesmo grupo se somam; o proximo grupo so entra se o anterior veio vazio
+} passo_t;
+
+static const passo_t PLANO_QUADRADO[] = {{FONTE_QUADRADA, 0}, {FONTE_ICONE, 0}, {FONTE_VERTICAL, 1}};
+static const passo_t PLANO_VERTICAL[] = {{FONTE_VERTICAL, 0}, {FONTE_QUADRADA, 1}, {FONTE_ICONE, 1}};
+static const passo_t PLANO_LARGO[] = {{FONTE_LARGA, 0}, {FONTE_HEROI, 0}};
+
+#define LADO_MIN_ICONE 128 // icones menores que isso ficam borrados no label
+
+// O que buscar, e em que ordem, para o label do cartucho do sistema (pela
+// proporcao do label: largo >= 3:2, vertical <= 2:3, o resto quadrado).
+static const passo_t *plano_do_sistema(sistema_t s, int *n)
 {
-    const char *dim = s == SIS_GBA ? "460x215,920x430" : "512x512,1024x1024";
-    snprintf(url, n, "%s/grids/game/%d?dimensions=%s&types=static&mimes=image/png&nsfw=false", sgdb_base(), id, dim);
+    SDL_Rect lb = moldes[s].label_foco;
+    if (lb.w * 2 >= lb.h * 3) {
+        *n = (int)(sizeof(PLANO_LARGO) / sizeof(PLANO_LARGO[0]));
+        return PLANO_LARGO;
+    }
+    if (lb.w * 3 <= lb.h * 2) {
+        *n = (int)(sizeof(PLANO_VERTICAL) / sizeof(PLANO_VERTICAL[0]));
+        return PLANO_VERTICAL;
+    }
+    *n = (int)(sizeof(PLANO_QUADRADO) / sizeof(PLANO_QUADRADO[0]));
+    return PLANO_QUADRADO;
 }
 
-// Imagem baixada -> label do cartucho em foco (recorte pelo centro). Partes
-// transparentes ficam sobre preto, como num label impresso.
-static SDL_Surface *decodificar_label(sistema_t s)
+static void url_fonte(int id, fonte_t f, char *url, size_t n)
+{
+    // Sem o heroi de 3840x1240: o PNG passa de 8 MB (SGDB_RESPOSTA_MAX)
+    static const char *const DIMENSOES[] = {"512x512,1024x1024", NULL, "600x900,342x482,660x930", "460x215,920x430",
+                                            "1600x650,1920x620"};
+    if (f == FONTE_ICONE)
+        snprintf(url, n, "%s/icons/game/%d?types=static&mimes=image/png&nsfw=false", sgdb_base(), id);
+    else
+        snprintf(url, n, "%s/%s/game/%d?dimensions=%s&types=static&mimes=image/png&nsfw=false", sgdb_base(),
+                 f == FONTE_HEROI ? "heroes" : "grids", id, DIMENSOES[f]);
+}
+
+// Imagem baixada -> a que se guarda e se mostra. Sem recorte: a imagem inteira,
+// reduzida para ter ao menos CAPA_CAIXA px nos dois lados (nunca ampliada),
+// porque quem corta e o launcher, na posicao que a pessoa escolheu em
+// Posicionar arte. Partes transparentes ficam sobre preto, como num label
+// impresso.
+#define CAPA_CAIXA 240
+
+static SDL_Surface *decodificar_capa(void)
 {
     SDL_RWops *rw = SDL_RWFromConstMem(ped.buf, (int)ped.n);
     SDL_Surface *img = rw ? IMG_Load_RW(rw, 1) : NULL;
@@ -534,13 +594,15 @@ static SDL_Surface *decodificar_label(sistema_t s)
         SDL_FreeSurface(img);
         img = opaca;
     }
-    SDL_Rect lb = moldes[s].label_foco;
-    SDL_Surface *label = escalar_preencher(img, lb.w, lb.h);
+    double escala = fmax(CAPA_CAIXA / (double)img->w, CAPA_CAIXA / (double)img->h);
+    if (escala >= 1)
+        return img;
+    SDL_Surface *capa = escalar_preencher(img, (int)ceil(img->w * escala), (int)ceil(img->h * escala));
     SDL_FreeSurface(img);
-    return label;
+    return capa;
 }
 
-// Grava o label como a imagem do cartao do jogo (arquivo temporario e rename:
+// Grava a capa como a imagem do cartao do jogo (arquivo temporario e rename:
 // sem PNG pela metade se faltar energia).
 static bool gravar_capa(const jogo_t *j, SDL_Surface *label)
 {
@@ -579,6 +641,7 @@ typedef enum { ET_FECHADO,
                ET_MENSAGEM, // aviso ou erro; B volta para `volta`
                ET_ESPERA,   // pedido em andamento; B cancela e volta para `volta`
                ET_LISTA,    // jogos encontrados
+               ET_DIGITAR,  // teclado na tela: a pessoa digita o nome a buscar
                ET_GRADES,   // capas sobre o cartucho
                ET_LOTE,     // buscar capas para todos
                ET_LOTE_FIM } etapa_t;
@@ -588,6 +651,8 @@ static const char *titulo = "SteamGridDB";
 static char aviso[3][160]; // ET_MENSAGEM
 static icone_t aviso_icone;
 static bool aviso_e_erro;
+static bool aviso_digitar;                                // o aviso oferece X Digitar nome (busca sem resultado)
+static etapa_t digitar_volta;                             // para onde B/cancelar volta do teclado
 static char espera_msg[64], espera_detalhe[MAX_NOME + 8]; // ET_ESPERA
 
 static int jogo_idx = -1; // jogo das Opcoes
@@ -609,9 +674,13 @@ static long long lote_desde; // registro de uso: quanto o lote levou
 static aviso_t lote_aviso;
 static SDL_Surface *lote_cartucho; // ultima capa aplicada (ou o jogo atual, antes da primeira)
 static int lote_cartucho_idx = -1;
+static int lote_id;               // jogo do SteamGridDB que o lote esta buscando
+static const passo_t *lote_plano; // fontes de capa do jogo do lote, na ordem
+static int lote_plano_n, lote_plano_i;
 
 static void mostrar_aviso(aviso_t a, bool erro, etapa_t depois)
 {
+    aviso_digitar = false;
     for (int i = 0; i < 3; i++)
         snprintf(aviso[i], sizeof(aviso[i]), "%s", a.linha[i]);
     aviso_icone = a.icone;
@@ -685,17 +754,27 @@ static void falha_pedido(etapa_t depois)
 
 // ---------------------------------------------------------------- um jogo
 
-static void buscar_grades(int i)
+static const passo_t *plano; // fontes de capa do jogo das Opcoes, na ordem
+static int plano_n, plano_i;
+
+static void pedir_passo(void)
 {
     char url[MAX_CAMINHO];
-    achado_sel = i;
-    liberar_grades();
-    url_grades(achados[i].id, jogos[jogo_idx].sistema, url, sizeof(url));
+    url_fonte(achados[achado_sel].id, plano[plano_i].fonte, url, sizeof(url));
     etapa_t depois = num_achados > 1 ? ET_LISTA : ET_FECHADO;
     if (!pedir(PED_GRADES, 0, url, true))
         falha_pedido(depois);
     else
-        esperar("Buscando capas", achados[i].nome, depois);
+        esperar("Buscando capas", achados[achado_sel].nome, depois);
+}
+
+static void buscar_grades(int i)
+{
+    achado_sel = i;
+    liberar_grades();
+    plano = plano_do_sistema(jogos[jogo_idx].sistema, &plano_n);
+    plano_i = 0;
+    pedir_passo();
 }
 
 // Baixa a previa da grade escolhida e, depois, das vizinhas (uma de cada lado).
@@ -724,7 +803,8 @@ static void aplicar(grade_t *g)
         return;
     }
     sync();
-    j->capa = CAPA_CARTAO; // quem escolheu a capa quer ve-la no cartucho
+    j->capa = CAPA_CARTAO;                  // quem escolheu a capa quer ve-la no cartucho
+    j->capa_x = j->capa_y = POSICAO_CENTRO; // capa nova, arte no centro
     salvar_capas(arq_capas, jogos, num_jogos);
     esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
     trocou = true;
@@ -778,6 +858,7 @@ static void concluir_busca(void)
                            termo);
         mostrar_aviso((aviso_t){{l1, "Envie uma imagem pelo celular,", "em Conectar celular."}, IC_CAPAS},
                       false, ET_FECHADO);
+        aviso_digitar = true;
         return;
     }
     // Um resultado so, ou um com o mesmo nome do jogo: direto para as capas
@@ -800,22 +881,32 @@ static void concluir_grades(void)
         mostrar_aviso(aviso_erro(r), true, depois);
         return;
     }
-    int n = r == RES_OK ? ler_grades(grades, SGDB_GRADES_MAX) : 0;
+    int n = r == RES_OK ? ler_grades(grades + num_grades, SGDB_GRADES_MAX - num_grades,
+                                     plano[plano_i].fonte == FONTE_ICONE ? LADO_MIN_ICONE : 0)
+                        : 0;
     if (n < 0) {
         mostrar_aviso(aviso_erro(RES_RESPOSTA), true, depois);
         return;
     }
-    num_grades = n;
+    num_grades += n;
     grade_sel = 0;
-    if (n == 0) {
-        bool largo = jogos[jogo_idx].sistema == SIS_GBA;
+    // Mais uma fonte do mesmo grupo (grades e depois icones), ou, sem nada
+    // ate aqui, o grupo seguinte (o outro formato).
+    if (plano_i + 1 < plano_n && (plano[plano_i + 1].grupo == plano[plano_i].grupo || num_grades == 0)) {
+        plano_i++;
+        pedir_passo();
+        return;
+    }
+    if (num_grades == 0) {
+        bool largo = plano[0].fonte == FONTE_LARGA;
         registro_resultado(REG_LAUNCHER, "capa_busca", "sem_formato", REGISTRO_SEM_MS, "pedido=grades nome=%s",
                            jogos[jogo_idx].nome);
         mostrar_aviso((aviso_t){{"Nenhuma capa neste formato.",
-                                 largo ? "Este jogo não tem capas largas" : "Este jogo não tem capas quadradas",
-                                 "em PNG no SteamGridDB."},
+                                 largo ? "Este jogo não tem capas largas" : "Sem capas quadradas, verticais",
+                                 largo ? "em PNG no SteamGridDB." : "nem ícones no SteamGridDB."},
                                 IC_CAPAS},
                       false, depois);
+        aviso_digitar = true;
         return;
     }
     etapa = ET_GRADES;
@@ -830,10 +921,10 @@ static void concluir_previa(void)
         g->erro = "Sem internet.";
     else if (r != RES_OK)
         g->erro = "Não deu para baixar.";
-    else if (!(g->label = decodificar_label(jogos[jogo_idx].sistema)))
+    else if (!(g->label = decodificar_capa()))
         g->erro = "Não deu para abrir a imagem.";
     else
-        g->cartucho = compor_foco(jogos[jogo_idx].sistema, jogos[jogo_idx].nome, g->label);
+        g->cartucho = compor_foco(jogos[jogo_idx].sistema, jogos[jogo_idx].nome, g->label, POSICAO_CENTRO, POSICAO_CENTRO);
     if (aplicar_pendente && ped.alvo == grade_sel) {
         if (g->label) {
             aplicar(g);
@@ -902,6 +993,21 @@ static void lote_avancar(void)
     lote_proximo();
 }
 
+// A fonte atual do lote veio sem capa: pede a proxima do plano. false: nao ha mais.
+static bool lote_proxima_fonte(void)
+{
+    if (lote_plano_i + 1 >= lote_plano_n)
+        return false;
+    lote_plano_i++;
+    char url[MAX_CAMINHO];
+    url_fonte(lote_id, lote_plano[lote_plano_i].fonte, url, sizeof(url));
+    if (!pedir(PED_GRADES, 0, url, true)) {
+        lote_sem();
+        lote_avancar();
+    }
+    return true;
+}
+
 // Um pedido do lote terminou: segue para o proximo passo do jogo ou o
 // proximo jogo. Sem internet ou chave recusada, para tudo.
 static void lote_concluir(void)
@@ -920,6 +1026,8 @@ static void lote_concluir(void)
     }
     const jogo_t *j = &jogos[lote[lote_i]];
     char url[MAX_CAMINHO];
+    if (ped.tipo == PED_GRADES && r == RES_VAZIO && lote_proxima_fonte())
+        return;
     if (r != RES_OK) {
         lote_sem();
         lote_avancar();
@@ -933,7 +1041,10 @@ static void lote_concluir(void)
             lote_avancar();
             return;
         }
-        url_grades(a[melhor_achado(a, n, termo)].id, j->sistema, url, sizeof(url));
+        lote_id = a[melhor_achado(a, n, termo)].id;
+        lote_plano = plano_do_sistema(j->sistema, &lote_plano_n);
+        lote_plano_i = 0;
+        url_fonte(lote_id, lote_plano[0].fonte, url, sizeof(url));
         if (!pedir(PED_GRADES, 0, url, true)) {
             lote_sem();
             lote_avancar();
@@ -942,17 +1053,20 @@ static void lote_concluir(void)
     }
     if (ped.tipo == PED_GRADES) {
         grade_t g[1];
-        if (ler_grades(g, 1) <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
+        int ng = ler_grades(g, 1, lote_plano[lote_plano_i].fonte == FONTE_ICONE ? LADO_MIN_ICONE : 0);
+        if (ng <= 0 && lote_proxima_fonte())
+            return;
+        if (ng <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
             lote_sem();
             lote_avancar();
         }
         return;
     }
-    SDL_Surface *label = decodificar_label(j->sistema);
+    SDL_Surface *label = decodificar_capa();
     if (label && gravar_capa(j, label)) {
         lote_aplicadas++;
         esvaziar_cache();
-        trocar_lote_cartucho(compor_foco(j->sistema, j->nome, label), lote[lote_i]);
+        trocar_lote_cartucho(compor_foco(j->sistema, j->nome, label, POSICAO_CENTRO, POSICAO_CENTRO), lote[lote_i]);
     }
     else
         lote_sem();
@@ -1031,13 +1145,56 @@ void sgdb_atualizar(void)
     }
 }
 
+// ---------------------------------------------------------------- digitar
+//
+// X na lista de jogos, nas capas e nos avisos de busca sem resultado: abre o
+// teclado com o termo atual; Buscar refaz a busca com o texto digitado.
+
+static void abrir_digitar(void)
+{
+    if (jogo_idx < 0 || etapa == ET_LOTE || etapa == ET_LOTE_FIM)
+        return;
+    digitar_volta = etapa;
+    teclado_abrir("SteamGridDB", "Nome do jogo", "Buscar", termo, 1, MAX_NOME - 1);
+    etapa = ET_DIGITAR;
+}
+
+static void buscar_digitado(const char *texto)
+{
+    char url[MAX_CAMINHO];
+    cancelar_pedido();
+    liberar_grades();
+    num_achados = 0;
+    snprintf(termo, sizeof(termo), "%s", texto);
+    registro_evento(REG_LAUNCHER, "capa_busca_digitada", "sistema=%s nome=%s", SISTEMAS[jogos[jogo_idx].sistema].chave,
+                    jogos[jogo_idx].nome);
+    url_busca(termo, url, sizeof(url));
+    if (!pedir(PED_BUSCA, 0, url, true))
+        falha_pedido(ET_FECHADO);
+    else
+        esperar("Buscando", termo, ET_FECHADO);
+}
+
 // ----------------------------------------------------------------- teclas
 
 void sgdb_tecla(SDLKey k)
 {
     switch (etapa) {
+    case ET_DIGITAR: {
+        teclado_resultado_t r = teclado_tecla(k);
+        if (r == TECLADO_OK)
+            buscar_digitado(teclado_texto());
+        else if (r == TECLADO_CANCELA) {
+            etapa = digitar_volta;
+            if (etapa == ET_GRADES)
+                proxima_previa(); // as previas que faltam seguem baixando
+        }
+        break;
+    }
     case ET_MENSAGEM:
-        if (k == BTN_B || k == BTN_A) {
+        if (k == BTN_X && aviso_digitar)
+            abrir_digitar();
+        else if (k == BTN_B || k == BTN_A) {
             etapa = volta;
             if (etapa == ET_FECHADO)
                 sgdb_fechar();
@@ -1058,6 +1215,8 @@ void sgdb_tecla(SDLKey k)
             achado_sel++;
         else if (k == BTN_A || k == BTN_RIGHT)
             buscar_grades(achado_sel);
+        else if (k == BTN_X)
+            abrir_digitar();
         else if (k == BTN_B)
             sgdb_fechar();
         break;
@@ -1079,6 +1238,10 @@ void sgdb_tecla(SDLKey k)
                 aplicar_pendente = true;
                 proxima_previa();
             }
+        }
+        else if (k == BTN_X) {
+            aplicar_pendente = false;
+            abrir_digitar();
         }
         else if (k == BTN_B) {
             if (aplicar_pendente)
@@ -1125,13 +1288,13 @@ static void andando(const char *s, Uint32 cor, int x, int cy)
 // Cartucho a esquerda, com sombra, como nas Opcoes.
 static void desenhar_cartucho(SDL_Surface *c, sistema_t s)
 {
-    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - c->w / 2 + SOMBRA_DESLOC, CARTUCHO_CY - c->h / 2 + SOMBRA_DESLOC, 0, 0};
+    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - c->w / 2 + SOMBRA_DESLOC, cartucho_cy(s) - c->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
-    blit_centro(c, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+    blit_centro(c, OPCOES_CARTUCHO_CX, cartucho_cy(s));
 }
 
 // Pilula sob o cartucho, em ate 2 linhas (mesma regra do nome nas Opcoes).
-static void pilula_cartucho(const char *s)
+static void pilula_cartucho(const char *s, sistema_t sis)
 {
     char linhas[2][MAX_NOME];
     int n = quebrar(fonte_body, s, 2 * (OPCOES_CARTUCHO_CX - MARGEM - PILULA_PADDING), linhas, 2);
@@ -1140,9 +1303,20 @@ static void pilula_cartucho(const char *s)
         if (largura_texto(fonte_body, linhas[i]) > w)
             w = largura_texto(fonte_body, linhas[i]);
     w += 2 * PILULA_PADDING;
-    pilula(OPCOES_CARTUCHO_CX - w / 2, NOME_CY - PILULA_ALTURA / 2, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
+    pilula(OPCOES_CARTUCHO_CX - w / 2, nome_cy(sis) - PILULA_ALTURA / 2, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
     for (int i = 0; i < n; i++)
-        texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
+        texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, nome_cy(sis) + i * TIPO_BODY, true);
+}
+
+// Barra de acoes com tres botoes: esquerda, X no meio e direita.
+static void acoes_com_digitar(const char *rotulo_esq, const char *botao_esq, const char *rotulo_dir)
+{
+    const item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
+    const item_t meio[] = {{IT_BOTAO, "X", 0, 0}, {IT_TEXTO, "Digitar", 0, 0}};
+    const item_t dir[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, rotulo_dir, 0, 0}};
+    chip(MARGEM, BASE_CY, ANCORA_ESQ, COR_ACAO, esq, 2);
+    chip(320, BASE_CY, ANCORA_CENTRO, 0, meio, 2);
+    chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, dir, 2);
 }
 
 // Texto na coluna da direita, em ate `max` linhas; devolve o cy da proxima.
@@ -1161,7 +1335,10 @@ static void desenhar_aviso(void)
     texto_cortado(fonte_body, aviso[0], COR_TEXTO, 320, AVISO_LINHA1_CY, 640 - 2 * MARGEM, true);
     texto_cortado(fonte_body, aviso[1], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA2_CY, 640 - 2 * MARGEM, true);
     texto_cortado(fonte_body, aviso[2], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA3_CY, 640 - 2 * MARGEM, true);
-    desenhar_acoes("B", "Voltar", 0, NULL, NULL);
+    if (aviso_digitar)
+        desenhar_acoes("X", "Digitar o nome", COR_ACAO, "B", "Voltar");
+    else
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
 
 static void desenhar_espera(void)
@@ -1190,7 +1367,7 @@ static void desenhar_lista(void)
         texto_cortado(fonte_body, achados[i].nome, COR_TEXTO, MARGEM + PILULA_PADDING, cy,
                       x_dir - w_ano - ESPACO_4 - MARGEM - PILULA_PADDING, false);
     }
-    desenhar_acoes("A", "Ver capas", COR_ACAO, "B", "Voltar");
+    acoes_com_digitar("Ver capas", "A", "Voltar");
 }
 
 static void desenhar_grades(void)
@@ -1203,7 +1380,7 @@ static void desenhar_grades(void)
         snprintf(pos, sizeof(pos), "< %d de %d >", grade_sel + 1, num_grades);
     else
         snprintf(pos, sizeof(pos), "1 capa");
-    pilula_cartucho(pos);
+    pilula_cartucho(pos, jogos[jogo_idx].sistema);
 
     const achado_t *a = &achados[achado_sel];
     int cy = coluna(a->nome, COR_TEXTO, COL_TOPO, 3);
@@ -1219,15 +1396,18 @@ static void desenhar_grades(void)
     }
     // Situacao da previa, na altura da pilula sob o cartucho
     if (aplicar_pendente && !g->erro)
-        andando("Baixando a capa", COR_TEXTO, COL_X, NOME_CY);
+        andando("Baixando a capa", COR_TEXTO, COL_X, nome_cy(jogos[jogo_idx].sistema));
     else if (g->erro)
-        coluna(g->erro, COR_PERIGO, NOME_CY, 2);
+        coluna(g->erro, COR_PERIGO, nome_cy(jogos[jogo_idx].sistema), 2);
     else if (!g->label)
-        andando("Baixando a prévia", COR_TEXTO_SECUNDARIO, COL_X, NOME_CY);
+        andando("Baixando a prévia", COR_TEXTO_SECUNDARIO, COL_X, nome_cy(jogos[jogo_idx].sistema));
 
     const char *b = aplicar_pendente ? "Cancelar" : num_achados > 1 ? "Outro jogo"
                                                                     : "Voltar";
-    desenhar_acoes("A", "Usar esta capa", COR_ACAO, "B", b);
+    if (aplicar_pendente)
+        desenhar_acoes("A", "Usar capa", COR_ACAO, "B", b);
+    else
+        acoes_com_digitar("Usar capa", "A", b);
 }
 
 static void barra(int cy, int feitos, int total)
@@ -1243,7 +1423,7 @@ static void desenhar_lote(void)
 {
     if (lote_cartucho && lote_cartucho_idx >= 0) {
         desenhar_cartucho(lote_cartucho, jogos[lote_cartucho_idx].sistema);
-        pilula_cartucho(jogos[lote_cartucho_idx].nome);
+        pilula_cartucho(jogos[lote_cartucho_idx].nome, jogos[lote_cartucho_idx].sistema);
     }
     char linha[MAX_NOME + 32];
     int cy = COL_TOPO;
@@ -1303,6 +1483,10 @@ static void desenhar_lote(void)
 
 void sgdb_desenhar(void)
 {
+    if (etapa == ET_DIGITAR) { // o teclado desenha a tela inteira
+        teclado_desenhar();
+        return;
+    }
     desenhar_fundo();
     desenhar_topo(titulo, NULL);
     switch (etapa) {

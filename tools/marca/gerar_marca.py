@@ -440,6 +440,8 @@ for _i in range(len(SLIDES)):
     SAIDAS[INSTALADOR / f"installSlide{_i}.png"] = ((lambda i=_i: slide(i)), "RGB")
 for _q in range(QUADROS_CARGA):
     SAIDAS[CARGA / f"chargingState{_q}.png"] = ((lambda q=_q: carregando(q)), "RGB")
+    # No tema claro do launcher, o chargingState.c le chargingState_claro<N>.png
+    SAIDAS[CARGA / f"chargingState_claro{_q}.png"] = ((lambda q=_q: carregando(q)), "RGB", "claro")
 
 
 def main():

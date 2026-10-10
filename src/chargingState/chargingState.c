@@ -33,6 +33,23 @@
 
 #define DISPLAY_TIMEOUT 15000
 
+#define ESTADO_LAUNCHER "/mnt/SDCARD/.tmp_update/config/insertLauncher.state"
+
+// Tema do launcher ("tema\tclaro" no estado dele); sem arquivo, escuro. Mesma
+// regra do bootScreen.
+static bool tema_claro(void)
+{
+    FILE *f = fopen(ESTADO_LAUNCHER, "r");
+    char linha[STR_MAX];
+    bool claro = false;
+    while (f && fgets(linha, sizeof(linha), f))
+        if (strncmp(linha, "tema\t", 5) == 0)
+            claro = strncmp(linha + 5, "claro", 5) == 0;
+    if (f)
+        fclose(f);
+    return claro;
+}
+
 static bool quit = false;
 static bool suspended = false;
 static int input_fd;
@@ -110,12 +127,18 @@ int main(void)
     SDL_Surface *frames[24];
     SDL_Surface *image;
 
-    for (int i = 0; i < 24; i++) {
-        char image_path[STR_MAX + 50];
-        snprintf(image_path, STR_MAX + 49, "%s/chargingState%d.png", image_dir,
-                 i);
-        if ((image = IMG_Load(image_path)))
-            frames[frame_count++] = image;
+    // As imagens do insertOS (pasta "res") tem a versao do tema claro
+    // (chargingState_claro<N>.png); um tema do Onion com imagens proprias vale como esta
+    bool claro = strcmp(image_dir, "res") == 0 && tema_claro();
+    for (int tentativa = 0; tentativa < 2 && frame_count == 0; tentativa++) {
+        for (int i = 0; i < 24; i++) {
+            char image_path[STR_MAX + 50];
+            snprintf(image_path, STR_MAX + 49, "%s/chargingState%s%d.png",
+                     image_dir, claro ? "_claro" : "", i);
+            if ((image = IMG_Load(image_path)))
+                frames[frame_count++] = image;
+        }
+        claro = false; // sem os quadros claros, os escuros
     }
 
     char json_path[STR_MAX + 20];
