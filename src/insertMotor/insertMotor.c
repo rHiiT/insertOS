@@ -46,14 +46,20 @@
 #include "entrada.h"
 #include "saves.h"
 #include "simulador.h"
+#include "tela.h"
 #include "video.h"
 
 static core_t core;
 static volatile sig_atomic_t terminar; // SIGTERM/SIGINT: sai no fim do quadro e grava
 
+static volatile long long t_sinal; // quando o SIGTERM chegou (us, CLOCK_MONOTONIC)
+
 static void ao_terminar(int sinal)
 {
     (void)sinal;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    t_sinal = (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
     terminar = 1;
 }
 
@@ -205,18 +211,11 @@ static void marca(const char *etapa)
     fprintf(stderr, "[motor] +%lld ms %s\n", (agora_us() - t_inicio) / 1000, etapa);
 }
 
-// tela -> video: no aparelho passa por tela_hw (ver o comentario em main)
-static void apresentar(SDL_Surface *tela, SDL_Surface *tela_hw, SDL_Surface *janela)
+// Etapas do encerramento, em ms desde o SIGTERM do keymon (ou desde o fim do jogo)
+static void marca_saida(const char *etapa)
 {
-    if (sim_escala > 1)
-        sim_ampliar(tela, janela);
-    else if (tela_hw) {
-        SDL_BlitSurface(tela, NULL, tela_hw, NULL);
-        SDL_BlitSurface(tela_hw, NULL, janela, NULL);
-    }
-    else
-        SDL_BlitSurface(tela, NULL, janela, NULL);
-    SDL_Flip(janela);
+    long long base = t_sinal ? t_sinal : t_inicio;
+    fprintf(stderr, "[motor] saida +%lld ms %s\n", (agora_us() - base) / 1000, etapa);
 }
 
 static void relatar(medicao_t *m, bool final)
@@ -249,23 +248,13 @@ int main(int argc, char **argv)
     sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
     SDL_WM_SetCaption("insertMotor", NULL);
-    SDL_Surface *janela = SDL_SetVideoMode(TELA_L * sim_escala, TELA_A * sim_escala, 32, SDL_HWSURFACE);
-    if (!janela) {
-        fprintf(stderr, "[motor] SDL_SetVideoMode: %s\n", SDL_GetError());
+    // A tela (tela.c) mostra o jogo pelo MI_GFX no aparelho: gira 180 graus
+    // (painel de cabeca para baixo) e amplia sem gastar a CPU
+    if (!tela_iniciar(sim_escala)) {
+        fprintf(stderr, "[motor] nao abriu o video: %s\n", SDL_GetError());
         return 1;
     }
-    // O jogo e desenhado numa superficie de software 640x480 no formato da
-    // janela. No PC com janela ampliada, sim_ampliar copia para ela. No
-    // aparelho, o SDL do Miyoo gira a tela 180 graus na copia entre duas
-    // superficies de hardware (MI_GFX): escrever direto no video deixava a
-    // imagem de cabeca para baixo; por isso a tela pronta passa por tela_hw
-    // antes do video (a mesma passagem do apresentar do insertLauncher).
-    SDL_Surface *tela = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, janela->format->Rmask,
-                                             janela->format->Gmask, janela->format->Bmask, 0);
-    SDL_Surface *tela_hw = NULL;
-    if (sim_escala == 1)
-        tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, TELA_L, TELA_A, 32, 0, 0, 0, 0);
-    video_iniciar(tela);
+    video_iniciar();
     // Pasta do launcher (INSERT_FUNDO, ou /tmp): insert_cheia liga a tela cheia
     // e insert_fundo.raw e o fundo das bordas
     const char *pasta_fundo = getenv("INSERT_FUNDO") ? getenv("INSERT_FUNDO") : "/tmp";
@@ -273,9 +262,7 @@ int main(int argc, char **argv)
     snprintf(caminho, sizeof(caminho), "%s/insert_cheia", pasta_fundo);
     video_modo(access(caminho, F_OK) == 0);
     snprintf(caminho, sizeof(caminho), "%s/insert_fundo.raw", pasta_fundo);
-    video_fundo(caminho);
-    video_limpar();
-    apresentar(tela, tela_hw, janela);
+    tela_fundo(caminho);
     marca("video aberto");
 
     if (!core_abrir(&core, caminho_core))
@@ -413,7 +400,7 @@ int main(int argc, char **argv)
                 primeiro_quadro = true;
                 marca("primeiro quadro");
             }
-            apresentar(tela, tela_hw, janela);
+            video_apresentar();
         }
         long long t2 = agora_us();
 
@@ -451,18 +438,21 @@ int main(int argc, char **argv)
             dormir_ate(proximo);
         }
     }
+    marca_saida("laco encerrado");
     relatar(&geral, true);
     audio_relatar(true);
     audio_encerrar();
+    marca_saida("audio fechado");
 
     // O RA grava a SRAM ao descarregar o jogo e o estado automatico ao sair.
     if (com_saves) {
         saves_gravar_sram(&core);
         saves_gravar_estado(&core, amb.arquivo_estado);
+        marca_saida("saves gravados");
     }
 
     if (captura) {
-        if (SDL_SaveBMP(janela, captura) == 0)
+        if (tela_capturar(captura))
             fprintf(stderr, "[motor] captura em %s\n", captura);
         else
             fprintf(stderr, "[motor] captura falhou: %s\n", SDL_GetError());
@@ -473,8 +463,10 @@ int main(int argc, char **argv)
     core_fechar(&core);
     ambiente_liberar();
     free(dados_rom);
-    if (tela != janela)
-        SDL_FreeSurface(tela);
+    marca_saida("core fechado");
+    tela_sair();
+    marca_saida("tela fechada");
     SDL_Quit();
+    marca_saida("SDL fechado");
     return 0;
 }

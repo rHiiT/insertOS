@@ -80,14 +80,19 @@ bool menu_rapido_jogo(void)
         return true;
     }
 
+    int t_abrir = getMilliseconds();
+    bool motor = process_searchpid("insertMotor") == ra;
     osd_hideBar(); // a barra de volume/brilho devolve o pedaco dela antes de guardarmos a tela
-    retroarch_pause();
-    msleep(ATALHOS_PAUSA_MS);
+    if (!motor) {  // o RetroArch pausa pela rede e precisa de um instante; o motor para direto com o SIGSTOP
+        retroarch_pause();
+        msleep(ATALHOS_PAUSA_MS);
+    }
     kill(ra, SIGSTOP);
     setVolume(0);
     memcpy(salvo, g_display.fb_addr, tam);
     print_debug("Menu rapido: aberto");
 
+    int t_pausado = getMilliseconds();
     fflush(NULL);
     pid_t painel = fork();
     if (painel == 0) {
@@ -132,8 +137,11 @@ bool menu_rapido_jogo(void)
     if (kill(ra, 0) == 0) {
         memcpy(g_display.fb_addr, salvo, tam);
         kill(ra, SIGCONT);
-        retroarch_unpause();
+        if (!motor)
+            retroarch_unpause();
     }
+    registro_evento("keymon", "menu_rapido_jogo", "motor=%d pausar_ms=%d painel_ms=%d", motor,
+                    t_pausado - t_abrir, getMilliseconds() - t_pausado);
     free(salvo);
     settings_load(); // brilho e volume que o painel gravou no system.json
     setVolume(settings.mute ? 0 : settings.volume);
