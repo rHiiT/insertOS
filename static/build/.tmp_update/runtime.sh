@@ -467,7 +467,7 @@ launch_game() {
 
             if [ -f /tmp/mapa_controles_na_tela ]; then
                 rm -f /tmp/mapa_controles_na_tela
-            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ]; then
+            elif [ $is_game -eq 1 ] && [ ! -f /tmp/new_res_available ] && ! { . "$sysdir/script/motor.sh"; motor_algum_ativo; }; then
                 # Jogo que nao saiu da biblioteca (volta depois de desligar,
                 # troca de jogo): "Abrindo o jogo..." no visual do launcher,
                 # no lugar do painel CARREGANDO do Onion. Sem &: o quadro fica

@@ -18,6 +18,8 @@
 motor_log() {
     _l=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}/logs
     mkdir -p "$_l" 2> /dev/null
+    # o log do motor cresce a cada jogo (linhas [perf] a cada 5 s): recomeca acima de ~200 KB
+    [ "$(wc -c < "$_l/motor.log" 2> /dev/null || echo 0)" -gt 200000 ] && : > "$_l/motor.log"
     echo "$(date +%T) $*" >> "$_l/motor.log" 2> /dev/null
 }
 
@@ -29,6 +31,20 @@ motor_ativo() {
     [ -x "$_sys/bin/insertMotor" ] || { motor_log "$1: binario ausente ou sem permissao ($_sys/bin/insertMotor)"; return 1; }
     [ -f "$_ra/.retroarch/cores/${1}_libretro.so" ] || { motor_log "$1: core ausente em $_ra/.retroarch/cores"; return 1; }
     motor_na_lista "$1" "$_sys/config/motor_cores.conf" || { motor_log "$1: fora de motor_cores.conf"; return 1; }
+}
+
+# motor_algum_ativo: 0 se o motor existe e ha algum core ligado em motor_cores.conf
+# (o runtime.sh pula o painel Abrindo o jogo: o proprio motor mostra o fundo na hora)
+motor_algum_ativo() {
+    _sys=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}
+    [ -x "$_sys/bin/insertMotor" ] || return 1
+    while IFS= read -r _linha || [ -n "$_linha" ]; do
+        case "$_linha" in
+            "" | "#"*) ;;
+            *) return 0 ;;
+        esac
+    done < "$_sys/config/motor_cores.conf" 2> /dev/null
+    return 1
 }
 
 # motor_na_lista <core> <arquivo>: linha exata, sem grep (o do Miyoo nao aceita -x)

@@ -197,6 +197,28 @@ static void medicao_zerar(medicao_t *m)
     m->audio0 = audio_quadros_core();
 }
 
+static long long t_inicio;
+
+// "+1234 ms etapa": onde o tempo de abertura do jogo vai
+static void marca(const char *etapa)
+{
+    fprintf(stderr, "[motor] +%lld ms %s\n", (agora_us() - t_inicio) / 1000, etapa);
+}
+
+// tela -> video: no aparelho passa por tela_hw (ver o comentario em main)
+static void apresentar(SDL_Surface *tela, SDL_Surface *tela_hw, SDL_Surface *janela)
+{
+    if (sim_escala > 1)
+        sim_ampliar(tela, janela);
+    else if (tela_hw) {
+        SDL_BlitSurface(tela, NULL, tela_hw, NULL);
+        SDL_BlitSurface(tela_hw, NULL, janela, NULL);
+    }
+    else
+        SDL_BlitSurface(tela, NULL, janela, NULL);
+    SDL_Flip(janela);
+}
+
 static void relatar(medicao_t *m, bool final)
 {
     if (!m->quadros)
@@ -219,8 +241,46 @@ int main(int argc, char **argv)
     }
     const char *caminho_core = argv[1], *rom = argv[2];
 
+    t_inicio = agora_us();
+    // Video primeiro: o fundo do launcher aparece na hora, enquanto o core e a
+    // ROM carregam (no aparelho, o gpSP leva mais de um segundo), em vez do
+    // painel CARREGANDO do runtime.sh.
+    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
+    sim_iniciar();
+    SDL_ShowCursor(SDL_DISABLE);
+    SDL_WM_SetCaption("insertMotor", NULL);
+    SDL_Surface *janela = SDL_SetVideoMode(TELA_L * sim_escala, TELA_A * sim_escala, 32, SDL_HWSURFACE);
+    if (!janela) {
+        fprintf(stderr, "[motor] SDL_SetVideoMode: %s\n", SDL_GetError());
+        return 1;
+    }
+    // O jogo e desenhado numa superficie de software 640x480 no formato da
+    // janela. No PC com janela ampliada, sim_ampliar copia para ela. No
+    // aparelho, o SDL do Miyoo gira a tela 180 graus na copia entre duas
+    // superficies de hardware (MI_GFX): escrever direto no video deixava a
+    // imagem de cabeca para baixo; por isso a tela pronta passa por tela_hw
+    // antes do video (a mesma passagem do apresentar do insertLauncher).
+    SDL_Surface *tela = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, janela->format->Rmask,
+                                             janela->format->Gmask, janela->format->Bmask, 0);
+    SDL_Surface *tela_hw = NULL;
+    if (sim_escala == 1)
+        tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, TELA_L, TELA_A, 32, 0, 0, 0, 0);
+    video_iniciar(tela);
+    // Pasta do launcher (INSERT_FUNDO, ou /tmp): insert_cheia liga a tela cheia
+    // e insert_fundo.raw e o fundo das bordas
+    const char *pasta_fundo = getenv("INSERT_FUNDO") ? getenv("INSERT_FUNDO") : "/tmp";
+    char caminho[512];
+    snprintf(caminho, sizeof(caminho), "%s/insert_cheia", pasta_fundo);
+    video_modo(access(caminho, F_OK) == 0);
+    snprintf(caminho, sizeof(caminho), "%s/insert_fundo.raw", pasta_fundo);
+    video_fundo(caminho);
+    video_limpar();
+    apresentar(tela, tela_hw, janela);
+    marca("video aberto");
+
     if (!core_abrir(&core, caminho_core))
         return 1;
+    marca("core carregado");
     struct retro_system_info info;
     memset(&info, 0, sizeof(info));
     core.get_system_info(&info);
@@ -256,6 +316,7 @@ int main(int argc, char **argv)
         free(dados_rom);
         return 1;
     }
+    marca("jogo carregado");
     core.get_system_av_info(&amb.av);
     core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
 
@@ -281,36 +342,6 @@ int main(int argc, char **argv)
     fprintf(stderr, "[motor] %ux%u, %.4f q/s, audio %.0f Hz\n", amb.av.geometry.base_width,
             amb.av.geometry.base_height, fps, amb.av.timing.sample_rate);
 
-    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
-    sim_iniciar();
-    SDL_ShowCursor(SDL_DISABLE);
-    SDL_WM_SetCaption("insertMotor", NULL);
-    SDL_Surface *janela = SDL_SetVideoMode(TELA_L * sim_escala, TELA_A * sim_escala, 32, SDL_HWSURFACE);
-    if (!janela) {
-        fprintf(stderr, "[motor] SDL_SetVideoMode: %s\n", SDL_GetError());
-        return 1;
-    }
-    // O jogo e desenhado numa superficie de software 640x480 no formato da
-    // janela. No PC com janela ampliada, sim_ampliar copia para ela. No
-    // aparelho, o SDL do Miyoo gira a tela 180 graus na copia entre duas
-    // superficies de hardware (MI_GFX): escrever direto no video deixava a
-    // imagem de cabeca para baixo; por isso a tela pronta passa por tela_hw
-    // antes do video (a mesma passagem do apresentar do insertLauncher).
-    SDL_Surface *tela = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, janela->format->Rmask,
-                                             janela->format->Gmask, janela->format->Bmask, 0);
-    SDL_Surface *tela_hw = NULL;
-    if (sim_escala == 1)
-        tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, TELA_L, TELA_A, 32, 0, 0, 0, 0);
-    video_iniciar(tela);
-    // Pasta do launcher (INSERT_FUNDO, ou /tmp): insert_cheia liga a tela cheia
-    // e insert_fundo.raw e o fundo das bordas
-    const char *pasta_fundo = getenv("INSERT_FUNDO") ? getenv("INSERT_FUNDO") : "/tmp";
-    char caminho[512];
-    snprintf(caminho, sizeof(caminho), "%s/insert_cheia", pasta_fundo);
-    video_modo(access(caminho, F_OK) == 0);
-    snprintf(caminho, sizeof(caminho), "%s/insert_fundo.raw", pasta_fundo);
-    video_fundo(caminho);
-
     const char *env_quadros = getenv("INSERT_QUADROS");
     const char *captura = getenv("INSERT_CAPTURA");
     long limite_quadros = env_quadros ? atol(env_quadros) : captura ? 300
@@ -334,6 +365,7 @@ int main(int argc, char **argv)
     medicao_zerar(&m);
     geral = m;
     bool sair = false;
+    bool primeiro_quadro = false;
 
     // Sem SA_RESTART: a escrita bloqueante no audio acorda e o laco ve a flag.
     struct sigaction sa;
@@ -352,8 +384,13 @@ int main(int argc, char **argv)
             if (sim_traduzir(&ev))
                 continue;
             if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) &&
-                entrada_tecla(ev.key.keysym.sym, ev.type == SDL_KEYDOWN))
-                sair = true; // MENU: no marco 3 salva antes de voltar a biblioteca
+                entrada_tecla(ev.key.keysym.sym, ev.type == SDL_KEYDOWN)) {
+#ifndef MOTOR_MIYOO
+                sair = true; // PC: MENU (Esc) encerra e grava
+#endif
+                // Aparelho: o keymon trata o MENU ao soltar (MENU+A abre o menu rapido, MENU
+                // sozinho manda SIGTERM). Sair aqui matava o combo e corria com o keymon.
+            }
         }
         if (sair)
             break;
@@ -372,15 +409,11 @@ int main(int argc, char **argv)
             }
         }
         if (video_quadro_novo()) {
-            if (sim_escala > 1)
-                sim_ampliar(tela, janela);
-            else if (tela_hw) {
-                SDL_BlitSurface(tela, NULL, tela_hw, NULL);
-                SDL_BlitSurface(tela_hw, NULL, janela, NULL);
+            if (!primeiro_quadro) {
+                primeiro_quadro = true;
+                marca("primeiro quadro");
             }
-            else
-                SDL_BlitSurface(tela, NULL, janela, NULL);
-            SDL_Flip(janela);
+            apresentar(tela, tela_hw, janela);
         }
         long long t2 = agora_us();
 

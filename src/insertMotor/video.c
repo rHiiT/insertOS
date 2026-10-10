@@ -7,6 +7,9 @@
 #include <time.h>
 
 #include "ambiente.h"
+#ifdef __ARM_NEON
+#include <arm_neon.h>
+#endif
 
 static SDL_Surface *alvo;
 static bool novo;
@@ -60,6 +63,27 @@ void video_iniciar(SDL_Surface *s)
     atual_l = atual_a = 0;
 }
 
+static void pintar_fundo(void)
+{
+    if (SDL_MUSTLOCK(alvo))
+        SDL_LockSurface(alvo);
+    for (int y = 0; y < alvo->h; y++) {
+        Uint8 *dst = (Uint8 *)alvo->pixels + y * alvo->pitch;
+        if (fundo)
+            memcpy(dst, fundo + y * TELA_L, (size_t)alvo->w * 4);
+        else
+            memset(dst, 0, (size_t)alvo->w * 4);
+    }
+    if (SDL_MUSTLOCK(alvo))
+        SDL_UnlockSurface(alvo);
+}
+
+void video_limpar(void)
+{
+    if (alvo)
+        pintar_fundo();
+}
+
 void video_modo(bool cheia)
 {
     modo_cheia = cheia && xrgb_direto && alvo; // o bilinear mistura canais na posicao 0x00RRGGBB
@@ -108,6 +132,32 @@ static inline Uint32 misturar(Uint32 a, Uint32 b, unsigned w)
     Uint32 rb = (((a & 0xFF00FF) * iw + (b & 0xFF00FF) * w) >> 8) & 0xFF00FF;
     Uint32 g = (((a & 0x00FF00) * iw + (b & 0x00FF00) * w) >> 8) & 0x00FF00;
     return rb | g;
+}
+
+// dst = a * (1 - w/256) + b * w/256 para n pixels, byte a byte. No ARM, 4
+// pixels por vez com NEON: a - b em 16 bits vezes o peso de 7 bits, sem
+// estourar o s16 (255 * 128 = 32640).
+static void misturar_linhas(Uint32 *dst, const Uint32 *a, const Uint32 *b, int n, unsigned w)
+{
+    int i = 0;
+#ifdef __ARM_NEON
+    int16_t w7 = (int16_t)((w + 1) >> 1); // 0..128
+    for (; i + 4 <= n; i += 4) {
+        uint8x16_t va = vld1q_u8((const uint8_t *)(a + i));
+        uint8x16_t vb = vld1q_u8((const uint8_t *)(b + i));
+        int16x8_t dl = vreinterpretq_s16_u16(vsubl_u8(vget_low_u8(vb), vget_low_u8(va)));
+        int16x8_t dh = vreinterpretq_s16_u16(vsubl_u8(vget_high_u8(vb), vget_high_u8(va)));
+        dl = vshrq_n_s16(vmulq_n_s16(dl, w7), 7);
+        dh = vshrq_n_s16(vmulq_n_s16(dh, w7), 7);
+        int16x8_t al = vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(va)));
+        int16x8_t ah = vreinterpretq_s16_u16(vmovl_u8(vget_high_u8(va)));
+        uint8x8_t rl = vqmovun_s16(vaddq_s16(al, dl));
+        uint8x8_t rh = vqmovun_s16(vaddq_s16(ah, dh));
+        vst1q_u8((uint8_t *)(dst + i), vcombine_u8(rl, rh));
+    }
+#endif
+    for (; i < n; i++)
+        dst[i] = misturar(a[i], b[i], w);
 }
 
 static void nova_geometria(unsigned l, unsigned a)
@@ -188,13 +238,7 @@ void video_refresh(const void *dados, unsigned largura, unsigned altura, size_t 
     if (SDL_MUSTLOCK(alvo))
         SDL_LockSurface(alvo);
     if (limpar_bordas > 0) {
-        for (int y = 0; y < alvo->h; y++) {
-            Uint8 *dst = (Uint8 *)alvo->pixels + y * alvo->pitch;
-            if (fundo)
-                memcpy(dst, fundo + y * TELA_L, (size_t)alvo->w * 4);
-            else
-                memset(dst, 0, (size_t)alvo->w * 4);
-        }
+        pintar_fundo();
         limpar_bordas--;
     }
 
@@ -214,10 +258,7 @@ void video_refresh(const void *dados, unsigned largura, unsigned altura, size_t 
             int i = lin0[y];
             Uint32 *dst = (Uint32 *)((Uint8 *)alvo->pixels + (y0 + y) * alvo->pitch) + x0;
             if (linw[y] && i + 1 < (int)altura) {
-                const Uint32 *a = hbuf[i], *b = hbuf[i + 1];
-                unsigned w = linw[y];
-                for (int x = 0; x < cheia_dl; x++)
-                    dst[x] = misturar(a[x], b[x], w);
+                misturar_linhas(dst, hbuf[i], hbuf[i + 1], cheia_dl, linw[y]);
             }
             else
                 memcpy(dst, hbuf[i], (size_t)cheia_dl * 4);

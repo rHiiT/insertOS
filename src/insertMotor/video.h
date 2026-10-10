@@ -21,6 +21,9 @@ void video_iniciar(SDL_Surface *alvo);
 // (Ajustes > Imagem do jogo > Tela cheia). Falso: escala inteira, sem filtro.
 void video_modo(bool cheia);
 
+// Pinta a tela toda com o fundo (ou preto), sem jogo.
+void video_limpar(void);
+
 // Fundo das bordas: `arquivo` e o insert_fundo.raw do launcher (640x480, tres
 // bytes R, G, B por pixel). Sem arquivo, as bordas ficam pretas.
 void video_fundo(const char *arquivo);
