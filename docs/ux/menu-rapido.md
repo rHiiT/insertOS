@@ -26,7 +26,7 @@ Filosofia "Desacelerar" (README): nada de salvar/carregar estado, acelerar ou tu
 | Bateria (topo, não é item) | sim | sim | porcentagem; "Carregando" na tomada; ícone de alerta abaixo de 10% |
 | Brilho | sim | sim | 0 a 10, barra de 10 segmentos |
 | Volume | sim | sim (VOL± também mexem na barra) | 0 a 20, barra de 20 segmentos |
-| Imagem do jogo | sim | sim, com o aviso "Ao reabrir" | Pixel perfect / Tela cheia (o mesmo estado dos Ajustes) |
+| Imagem do jogo | sim | sim, com o ícone ⓘ e **X** explicando | Pixel perfect / Tela cheia (o mesmo estado dos Ajustes) |
 | Wi-Fi | sim | sim | Ligado / Desligado ("Ligando..." enquanto o script trabalha); com rede, o nome dela ao lado |
 | Ajustes do RetroArch | sim, último item, discreto (sem ícone, texto secundário) | — | A abre o RetroArch sem jogo |
 
@@ -54,7 +54,7 @@ Porcentagem do batmon (`/tmp/percBat`) e "Carregando" com a mesma consulta do ke
 
 ### Imagem do jogo e Wi-Fi
 
-Imagem: o mesmo estado dos Ajustes (`imagem` no estado do launcher; ver [imagem-do-jogo.md](imagem-do-jogo.md)). O RetroArch só lê a escala e o fundo ao abrir o jogo: no jogo, a troca vale ao reabrir o cartucho, e o item diz isso ("Ao reabrir").
+Imagem: o mesmo estado dos Ajustes (`imagem` no estado do launcher; ver [imagem-do-jogo.md](imagem-do-jogo.md)). O RetroArch só lê a escala e o fundo ao abrir o jogo: no jogo, a troca vale ao reabrir o cartucho. O item mostra um ícone ⓘ no canto (com o botão **X** ao lado quando está em foco) e **X** abre um aviso por cima do painel: "O jogo lê a imagem só quando abre. A escolha vale na próxima vez que você abrir o jogo."; B, A ou X fecham só o aviso. Antes, o texto "Ao reabrir" ficava na mesma linha do rótulo "Imagem do jogo" e as duas coisas se sobrepunham no painel de 360 px.
 
 Wi-Fi: o mesmo interruptor dos Ajustes › Wi-Fi (`insert_wifi.sh ligar|desligar`, sem esperar o script; ver [wifi.md](wifi.md)). Escolher rede continua nos Ajustes.
 

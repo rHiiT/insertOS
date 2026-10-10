@@ -186,7 +186,6 @@ clear_logs() {
     cd $sysdir/logs
     rm -f \
         ./MainUI.log \
-        ./gameSwitcher.log \
         ./keymon.log \
         ./game_list_options.log \
         ./dnsmasq.log \
@@ -568,8 +567,16 @@ force_retroarch_cfg() {
         escala_inteira=true
         filtro_ipu=2
     fi
+    # Ajustes > Ao abrir o jogo > Do inicio: o launcher cria /tmp/insert_sem_retomar
+    # ao inserir o cartucho; sem ele, o jogo volta de onde parou (ponto salvo automatico)
+    if [ -f /tmp/insert_sem_retomar ]; then
+        auto_load=false
+    else
+        auto_load=true
+    fi
     cat > /tmp/onion_ra_patch.cfg <<- EOM
 network_cmd_enable = "true"
+savestate_auto_load = "$auto_load"
 video_scale_integer = "$escala_inteira"
 video_scale_integer_overscale = "false"
 video_smooth = "false"
