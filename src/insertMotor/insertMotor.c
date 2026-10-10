@@ -1,17 +1,20 @@
-// insertMotor: frontend libretro do insertOS (marcos 1 e 2: video, entrada e audio).
+// insertMotor: frontend libretro do insertOS (marcos 1 a 3: video, entrada, audio e saves).
 //
 // Carrega um core libretro (gpSP, Gambatte, fake-08) e roda a ROM em tela
 // cheia, em escala inteira e sem filtro, com som. O ritmo vem do audio, como
 // o RetroArch do insertOS (audio.c); sem audio, do timing.fps do core.
 // Sem turbo, fast-forward, rewind, hotkeys ou menu: MENU (Esc no PC)
-// encerra. Saves e estados chegam nos proximos marcos
-// (docs/motor/levantamento.md).
+// encerra. Ao abrir carrega a SRAM (.srm/.rtc) e o estado automatico
+// (.state.auto) do RetroArch; ao sair grava os dois no mesmo formato
+// (saves.c, docs/motor/levantamento.md).
 //
 // Uso: insertMotor <core.so> <rom>
 //
 // Variaveis (todas opcionais):
 //   INSERT_SAVES=<pasta>     base dos saves/estados/opcoes (padrao /mnt/SDCARD/Saves/CurrentProfile)
 //   INSERT_BIOS=<pasta>      pasta de sistema/BIOS do core (padrao /mnt/SDCARD/BIOS)
+//   INSERT_SEM_SAVES=1       nao le nem grava SRAM e estado (medicao e testes)
+//   INSERT_SO_SAVES=1        abre o jogo, carrega os saves, grava de volta e sai sem rodar quadros
 //   INSERT_QUADROS=N         encerra depois de N quadros (testes e medicao)
 //   INSERT_CAPTURA=arq.bmp   salva a tela ao encerrar (com INSERT_QUADROS, padrao 300)
 //   INSERT_SEM_LIMITE=1      nao espera o tempo do quadro (mede o maximo do core; sem som)
@@ -37,6 +40,7 @@
 #include "audio.h"
 #include "core.h"
 #include "entrada.h"
+#include "saves.h"
 #include "simulador.h"
 #include "video.h"
 
@@ -213,8 +217,7 @@ int main(int argc, char **argv)
 
     ambiente_iniciar(info.library_name ? info.library_name : "core", rom);
     entrada_iniciar(amb.base, amb.core, amb.jogo);
-    fprintf(stderr, "[motor] save: %s\n[motor] estado: %s (gravados a partir do marco 3)\n", amb.arquivo_srm,
-            amb.arquivo_estado);
+    fprintf(stderr, "[motor] save: %s\n[motor] estado: %s\n", amb.arquivo_srm, amb.arquivo_estado);
 
     // Ordem do RA: environment antes do retro_init (os cores registram as
     // opcoes ali), depois os callbacks de video, audio e entrada.
@@ -244,6 +247,22 @@ int main(int argc, char **argv)
     }
     core.get_system_av_info(&amb.av);
     core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+
+    // Como o RA: a SRAM entra ao carregar o jogo e o estado automatico logo depois.
+    bool com_saves = !getenv("INSERT_SEM_SAVES");
+    if (com_saves) {
+        saves_carregar_sram(&core);
+        saves_carregar_estado(&core, amb.arquivo_estado);
+    }
+    if (getenv("INSERT_SO_SAVES")) {
+        bool ok = com_saves && saves_gravar_sram(&core) && saves_gravar_estado(&core, amb.arquivo_estado);
+        core.unload_game();
+        core.deinit();
+        core_fechar(&core);
+        ambiente_liberar();
+        free(dados_rom);
+        return ok ? 0 : 1;
+    }
     double fps = amb.av.timing.fps > 1 ? amb.av.timing.fps : 60.0;
     fprintf(stderr, "[motor] %ux%u, %.4f q/s, audio %.0f Hz\n", amb.av.geometry.base_width,
             amb.av.geometry.base_height, fps, amb.av.timing.sample_rate);
@@ -360,6 +379,12 @@ int main(int argc, char **argv)
     relatar(&geral, true);
     audio_relatar(true);
     audio_encerrar();
+
+    // O RA grava a SRAM ao descarregar o jogo e o estado automatico ao sair.
+    if (com_saves) {
+        saves_gravar_sram(&core);
+        saves_gravar_estado(&core, amb.arquivo_estado);
+    }
 
     if (captura) {
         if (SDL_SaveBMP(janela, captura) == 0)

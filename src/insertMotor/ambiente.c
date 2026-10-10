@@ -198,6 +198,7 @@ void ambiente_iniciar(const char *core, const char *rom)
     snprintf(amb.pasta_saves, sizeof(amb.pasta_saves), "%s/saves/%s", base, core);
     snprintf(amb.pasta_estados, sizeof(amb.pasta_estados), "%s/states/%s", base, core);
     snprintf(amb.arquivo_srm, sizeof(amb.arquivo_srm), "%.500s/%.500s.srm", amb.pasta_saves, jogo);
+    snprintf(amb.arquivo_rtc, sizeof(amb.arquivo_rtc), "%.500s/%.500s.rtc", amb.pasta_saves, jogo);
     snprintf(amb.arquivo_estado, sizeof(amb.arquivo_estado), "%.500s/%.500s.state.auto", amb.pasta_estados, jogo);
 
     // game_specific_options = true e global_core_options = false no
