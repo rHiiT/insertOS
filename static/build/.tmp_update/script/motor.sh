@@ -14,19 +14,27 @@
 #
 # INSERT_MOTOR_SYS troca a pasta do sistema (teste no PC).
 
+# motor_log <texto>: uma linha em logs/motor.log (so para quem investiga)
+motor_log() {
+    _l=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}/logs
+    mkdir -p "$_l" 2> /dev/null
+    echo "$(date +%T) $*" >> "$_l/motor.log" 2> /dev/null
+}
+
 # motor_ativo <core>: 0 se o core abre no insertMotor (binario, core e lista)
 motor_ativo() {
     _sys=${INSERT_MOTOR_SYS:-/mnt/SDCARD/.tmp_update}
     _ra=${INSERT_MOTOR_RA:-/mnt/SDCARD/RetroArch}
 
-    [ -x "$_sys/bin/insertMotor" ] || return 1
-    [ -f "$_ra/.retroarch/cores/${1}_libretro.so" ] || return 1
-    grep -qx "$1" "$_sys/config/motor_cores.conf" 2> /dev/null || return 1
+    [ -x "$_sys/bin/insertMotor" ] || { motor_log "$1: binario ausente ou sem permissao ($_sys/bin/insertMotor)"; return 1; }
+    [ -f "$_ra/.retroarch/cores/${1}_libretro.so" ] || { motor_log "$1: core ausente em $_ra/.retroarch/cores"; return 1; }
+    grep -qx "$1" "$_sys/config/motor_cores.conf" 2> /dev/null || { motor_log "$1: fora de motor_cores.conf"; return 1; }
 }
 
 motor_se_ativo() {
     _core=$1
     _rom=$2
+    motor_log "$_core: motor_se_ativo chamado"
     motor_ativo "$_core" || return 0
 
     echo "insertMotor: $_core $_rom"
@@ -39,5 +47,6 @@ motor_se_ativo() {
     export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/customer/lib:/config/lib"
     # logs/motor.log: saida do ultimo jogo (erro de biblioteca, core, etc.)
     mkdir -p "$_sys/logs" 2> /dev/null
-    exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom" > "$_sys/logs/motor.log" 2>&1
+    motor_log "$_core: exec insertMotor $_rom"
+    exec "$_sys/bin/insertMotor" ".retroarch/cores/${_core}_libretro.so" "$_rom" >> "$_sys/logs/motor.log" 2>&1
 }
