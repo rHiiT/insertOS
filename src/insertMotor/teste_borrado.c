@@ -7,12 +7,12 @@
 #include "borrado.h"
 
 static int falhas;
-#define CONFERE(cond, msg)                                                                                             \
-    do {                                                                                                               \
-        if (!(cond)) {                                                                                                 \
-            printf("FALHOU: %s (linha %d)\n", msg, __LINE__);                                                          \
-            falhas++;                                                                                                  \
-        }                                                                                                              \
+#define CONFERE(cond, msg)                                    \
+    do {                                                      \
+        if (!(cond)) {                                        \
+            printf("FALHOU: %s (linha %d)\n", msg, __LINE__); \
+            falhas++;                                         \
+        }                                                     \
     } while (0)
 
 static uint32_t saida[640 * 480];
@@ -20,7 +20,8 @@ static uint32_t saida[640 * 480];
 int main(void)
 {
     // Quadro de cor lisa (200, 100, 50): a faixa sai com a mesma cor a ~55%
-    enum { W = 480, H = 320 };
+    enum { W = 480,
+           H = 320 };
     static uint32_t q[W * H];
     for (int i = 0; i < W * H; i++)
         q[i] = 200u << 16 | 100u << 8 | 50u;
