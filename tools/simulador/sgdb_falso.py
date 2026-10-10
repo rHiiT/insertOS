@@ -3,7 +3,9 @@
 Serve a API v2 (so o que o launcher usa) e um "CDN" com PNGs gerados na hora:
 
   /api/v2/search/autocomplete/<nome>  jogos encontrados
-  /api/v2/grids/game/<id>?dimensions= capas do jogo (quadradas ou largas no GBA)
+  /api/v2/grids/game/<id>?dimensions= capas do jogo (quadradas, verticais 2:3 ou largas no GBA)
+  /api/v2/icons/game/<id>             icones do jogo (quadrados)
+  /api/v2/heroes/game/<id>?dimensions= herois do jogo (banners largos, para o GBA)
   /cdn/grid/<id>-<n>-<l>x<a>.png      imagem de uma capa
 
 Regras para testar cada caminho do launcher:
@@ -11,6 +13,8 @@ Regras para testar cada caminho do launcher:
     simulador serve: o servidor falso nao a guarda nem a mostra)
   - "Tetris" devolve varios jogos, nenhum com o mesmo nome: o launcher mostra a lista
   - nome com "Alleyway" acha o jogo, mas sem capas (404)
+  - nome com "Kirby" so tem capas verticais 2:3, sem grades quadradas nem icones: GB e GBC caem na reserva
+  - nome com "Wario" so tem capas quadradas (sem verticais): o cartucho insert cai na reserva
   - nome com "Shantae" nao acha nada
   - qualquer outro nome acha o proprio jogo (e um "Deluxe"): o launcher vai direto as capas
 
@@ -129,18 +133,26 @@ class Api(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/api/v2/search/autocomplete/(.+)", url.path)
             if m:
                 return self.responder(200, {"success": True, "data": buscar(unquote(m.group(1)))})
-            m = re.fullmatch(r"/api/v2/grids/game/(\d+)", url.path)
+            m = re.fullmatch(r"/api/v2/(grids|icons|heroes)/game/(\d+)", url.path)
             if m:
-                id_jogo = int(m.group(1))
+                tipo_imagem, id_jogo = m.group(1), int(m.group(2))
                 if "alleyway" in NOMES.get(id_jogo, "").lower():
                     return self.responder(404, {"success": False, "errors": ["Game not found"]})
-                dim = parse_qs(url.query).get("dimensions", ["512x512"])[0].split(",")[0]
+                dims = parse_qs(url.query).get("dimensions", ["512x512"])[0].split(",")
+                if tipo_imagem == "icons":  # icones: sempre quadrados, sem filtro de dimensao
+                    dims = ["256x256"]
+                dim = dims[0]
+                nome_jogo = NOMES.get(id_jogo, "").lower()
+                quadrada, vertical = dim.split("x")[0] == dim.split("x")[1], dim == "600x900"
+                if ("kirby" in nome_jogo and quadrada) or ("wario" in nome_jogo and vertical):
+                    return self.responder(404, {"success": False, "errors": ["Game not found"]})
                 base = f"http://{self.headers.get('Host')}/cdn/grid/"
                 grades = [
                     {
                         "id": id_jogo * 10 + n,
                         "style": "alternate",
                         "mime": "image/png",
+                        "width": int(dim.split("x")[0]),
                         "url": f"{base}{id_jogo}-{n}-{dim}.png",
                         "thumb": f"{base}{id_jogo}-{n}-{dim}.jpg",  # como no CDN real: miniatura em JPEG
                         "author": {"name": f"Autor {n + 1}"},
@@ -153,7 +165,9 @@ class Api(BaseHTTPRequestHandler):
         if m:
             chave = m.groups()
             if chave not in CACHE:
-                CACHE[chave] = capa(int(chave[0]), int(chave[1]), int(chave[2]), int(chave[3]))
+                largura, altura = int(chave[2]), int(chave[3])
+                reduz = max(1, max(largura, altura) // 640)  # PNG em Python puro: capas grandes ficam menores
+                CACHE[chave] = capa(int(chave[0]), int(chave[1]), largura // reduz, altura // reduz)
             return self.responder(200, CACHE[chave], "image/png")
         self.responder(404, b"nao encontrado", "text/plain")
 

@@ -32,8 +32,6 @@ bool __get_path_recent(char *path_out)
             free(no_extension);
         }
     }
-    else if (system_state == MODE_SWITCHER)
-        strcat(path_out, "GameSwitcher");
     else if (system_state == MODE_MAIN_UI)
         strcat(path_out, "MainUI");
     else if (system_state == MODE_LAUNCHER)

@@ -252,9 +252,6 @@ void deepsleep(void)
         // SIGTERM vira SDL_QUIT: o launcher salva o estado e sai sozinho
         kill(system_state_pid, SIGTERM);
     }
-    else if (system_state == MODE_SWITCHER) {
-        kill(system_state_pid, SIGTERM);
-    }
     else if (system_state == MODE_GAME) {
         screenshot_system();
         retroarch_pause();

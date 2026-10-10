@@ -39,13 +39,16 @@ typedef enum { CAPA_AUTO,
 extern const char *CAPA_CHAVE[NUM_CAPAS];
 extern const char *CAPA_ROTULO[NUM_CAPAS];
 
+#define POSICAO_CENTRO 50
+
 typedef struct {
     char caminho[MAX_CAMINHO];
     char nome[MAX_NOME]; // de exibicao: o escolhido pela pessoa ou o limpo do arquivo
     sistema_t sistema;
-    capa_t capa;       // escolha de quem usa; AUTO por padrao
-    bool nome_proprio; // nome escolhido pela pessoa (Roms/.insertos/nomes)
-    bool oculto;       // fora do carrossel, mas no cartao (Roms/.insertos/ocultos)
+    capa_t capa;        // escolha de quem usa; AUTO por padrao
+    int capa_x, capa_y; // onde a arte fica no label quando sobra imagem: 0 a 100, POSICAO_CENTRO por padrao
+    bool nome_proprio;  // nome escolhido pela pessoa (Roms/.insertos/nomes)
+    bool oculto;        // fora do carrossel, mas no cartao (Roms/.insertos/ocultos)
 } jogo_t;
 
 // Sistema pela extensao do arquivo, ou -1 se nao for jogo.
@@ -66,8 +69,9 @@ void caminho_imagem(const char *rom, char *saida, size_t n);
 
 bool existe(const char *caminho);
 
-// Escolhas de capa, ao lado do estado do launcher: "<rom>\t<chave>" por linha,
-// so o que difere de AUTO.
+// Escolhas de capa, ao lado do estado do launcher: "<rom>\t<chave>" por linha
+// e, se a arte foi movida, "<rom>\t<chave>\t<x>\t<y>"; so o que difere de AUTO
+// e do centro.
 void carregar_capas(const char *arquivo, jogo_t *jogos, int n);
 void salvar_capas(const char *arquivo, const jogo_t *jogos, int n);
 

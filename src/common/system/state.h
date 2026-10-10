@@ -16,7 +16,6 @@
 typedef enum system_state_e {
     MODE_UNKNOWN,
     MODE_MAIN_UI,
-    MODE_SWITCHER,
     MODE_GAME,
     MODE_APPS,
     MODE_ADVMENU,
@@ -98,17 +97,6 @@ bool check_isAdvMenu(void)
     return false;
 }
 
-bool check_isGameSwitcher(void)
-{
-    pid_t pid;
-    if (exists("/mnt/SDCARD/.tmp_update/.runGameSwitcher") &&
-        (pid = process_searchpid("gameSwitcher")) != 0) {
-        system_state_pid = pid;
-        return true;
-    }
-    return false;
-}
-
 bool check_isDrastic(void)
 {
     pid_t pid;
@@ -121,9 +109,7 @@ bool check_isDrastic(void)
 
 void system_state_update(void)
 {
-    if (check_isGameSwitcher())
-        system_state = MODE_SWITCHER;
-    else if (check_isRetroArch() || check_isInsertMotor())
+    if (check_isRetroArch() || check_isInsertMotor())
         system_state = MODE_GAME;
     else if (check_isLauncher())
         system_state = MODE_LAUNCHER;
@@ -140,9 +126,6 @@ void system_state_update(void)
     switch (system_state) {
     case MODE_MAIN_UI:
         print_debug("System state: Main UI");
-        break;
-    case MODE_SWITCHER:
-        print_debug("System state: Game Switcher");
         break;
     case MODE_GAME:
         print_debug("System state: RetroArch");
@@ -447,8 +430,6 @@ void resumeGame(int index)
             fclose(file);
             file = NULL;
             sprintf(LaunchCommand, "LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so \"%s\" \"%s\"", launch, rompath);
-
-            remove("/mnt/SDCARD/.tmp_update/.runGameSwitcher");
 
             // move selected rom to top of recent list for quick switch
             if (lineCount > 1) {
