@@ -28,7 +28,15 @@ motor_ativo() {
 
     [ -x "$_sys/bin/insertMotor" ] || { motor_log "$1: binario ausente ou sem permissao ($_sys/bin/insertMotor)"; return 1; }
     [ -f "$_ra/.retroarch/cores/${1}_libretro.so" ] || { motor_log "$1: core ausente em $_ra/.retroarch/cores"; return 1; }
-    grep -qx "$1" "$_sys/config/motor_cores.conf" 2> /dev/null || { motor_log "$1: fora de motor_cores.conf"; return 1; }
+    motor_na_lista "$1" "$_sys/config/motor_cores.conf" || { motor_log "$1: fora de motor_cores.conf"; return 1; }
+}
+
+# motor_na_lista <core> <arquivo>: linha exata, sem grep (o do Miyoo nao aceita -x)
+motor_na_lista() {
+    while IFS= read -r _linha || [ -n "$_linha" ]; do
+        [ "$_linha" = "$1" ] && return 0
+    done < "$2" 2> /dev/null
+    return 1
 }
 
 motor_se_ativo() {
