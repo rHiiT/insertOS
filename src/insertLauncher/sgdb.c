@@ -25,13 +25,15 @@
 // B mata o curl. INSERT_SGDB_BASE e INSERT_SGDB_CDN apontam para um servidor
 // falso nos testes (tools/simulador/sgdb_falso.py).
 //
-// A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), ja no
-// tamanho do label do cartucho em foco: e o que o launcher mostra, sem perda.
+// A capa vai para a imagem do cartao (<pasta da ROM>/Imgs/<nome>.png), inteira
+// e com ao menos 240 px por lado: o launcher corta no tamanho do label do
+// cartucho em uso, na posicao escolhida em Opcoes > Posicionar arte.
 
 #define _GNU_SOURCE // memrchr
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -435,7 +437,7 @@ typedef struct {
 typedef struct {
     char url[MAX_CAMINHO];
     char autor[64];
-    SDL_Surface *label;    // imagem ja no tamanho do label: previa e o que se grava
+    SDL_Surface *label;    // a capa inteira (decodificar_capa): previa e o que se grava
     SDL_Surface *cartucho; // cartucho em foco com a imagem, para a tela
     const char *erro;      // previa que nao veio
 } grade_t;
@@ -568,9 +570,14 @@ static void url_fonte(int id, fonte_t f, char *url, size_t n)
                  f == FONTE_HEROI ? "heroes" : "grids", id, DIMENSOES[f]);
 }
 
-// Imagem baixada -> label do cartucho em foco (recorte pelo centro). Partes
-// transparentes ficam sobre preto, como num label impresso.
-static SDL_Surface *decodificar_label(sistema_t s)
+// Imagem baixada -> a que se guarda e se mostra. Sem recorte: a imagem inteira,
+// reduzida para ter ao menos CAPA_CAIXA px nos dois lados (nunca ampliada),
+// porque quem corta e o launcher, na posicao que a pessoa escolheu em
+// Posicionar arte. Partes transparentes ficam sobre preto, como num label
+// impresso.
+#define CAPA_CAIXA 240
+
+static SDL_Surface *decodificar_capa(void)
 {
     SDL_RWops *rw = SDL_RWFromConstMem(ped.buf, (int)ped.n);
     SDL_Surface *img = rw ? IMG_Load_RW(rw, 1) : NULL;
@@ -586,13 +593,15 @@ static SDL_Surface *decodificar_label(sistema_t s)
         SDL_FreeSurface(img);
         img = opaca;
     }
-    SDL_Rect lb = moldes[s].label_foco;
-    SDL_Surface *label = escalar_preencher(img, lb.w, lb.h);
+    double escala = fmax(CAPA_CAIXA / (double)img->w, CAPA_CAIXA / (double)img->h);
+    if (escala >= 1)
+        return img;
+    SDL_Surface *capa = escalar_preencher(img, (int)ceil(img->w * escala), (int)ceil(img->h * escala));
     SDL_FreeSurface(img);
-    return label;
+    return capa;
 }
 
-// Grava o label como a imagem do cartao do jogo (arquivo temporario e rename:
+// Grava a capa como a imagem do cartao do jogo (arquivo temporario e rename:
 // sem PNG pela metade se faltar energia).
 static bool gravar_capa(const jogo_t *j, SDL_Surface *label)
 {
@@ -789,7 +798,8 @@ static void aplicar(grade_t *g)
         return;
     }
     sync();
-    j->capa = CAPA_CARTAO; // quem escolheu a capa quer ve-la no cartucho
+    j->capa = CAPA_CARTAO;                  // quem escolheu a capa quer ve-la no cartucho
+    j->capa_x = j->capa_y = POSICAO_CENTRO; // capa nova, arte no centro
     salvar_capas(arq_capas, jogos, num_jogos);
     esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
     trocou = true;
@@ -904,10 +914,10 @@ static void concluir_previa(void)
         g->erro = "Sem internet.";
     else if (r != RES_OK)
         g->erro = "Não deu para baixar.";
-    else if (!(g->label = decodificar_label(jogos[jogo_idx].sistema)))
+    else if (!(g->label = decodificar_capa()))
         g->erro = "Não deu para abrir a imagem.";
     else
-        g->cartucho = compor_foco(jogos[jogo_idx].sistema, jogos[jogo_idx].nome, g->label);
+        g->cartucho = compor_foco(jogos[jogo_idx].sistema, jogos[jogo_idx].nome, g->label, POSICAO_CENTRO, POSICAO_CENTRO);
     if (aplicar_pendente && ped.alvo == grade_sel) {
         if (g->label) {
             aplicar(g);
@@ -1045,11 +1055,11 @@ static void lote_concluir(void)
         }
         return;
     }
-    SDL_Surface *label = decodificar_label(j->sistema);
+    SDL_Surface *label = decodificar_capa();
     if (label && gravar_capa(j, label)) {
         lote_aplicadas++;
         esvaziar_cache();
-        trocar_lote_cartucho(compor_foco(j->sistema, j->nome, label), lote[lote_i]);
+        trocar_lote_cartucho(compor_foco(j->sistema, j->nome, label, POSICAO_CENTRO, POSICAO_CENTRO), lote[lote_i]);
     }
     else
         lote_sem();
