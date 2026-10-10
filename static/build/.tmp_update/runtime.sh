@@ -276,6 +276,8 @@ launch_insert_launcher() {
     fi
 
     registro runtime launcher_lancado
+    # o launcher cria o proprio fundo; o gerado pelo runtime (--fundo-jogo) deixa de valer
+    rm -f /tmp/insert_fundo_gerado
     "$insert_launcher" \
         /mnt/SDCARD/Roms \
         $sysdir/res \
@@ -497,8 +499,17 @@ launch_game() {
                 # aparelho): o launcher nao criou o fundo e o marcador de tela
                 # cheia em /tmp. Gera a partir do estado, para a imagem seguir
                 # Ajustes > Imagem do jogo.
+                # /tmp/insert_fundo_gerado marca o fundo criado aqui (nao pelo
+                # launcher): ele e de um jogo anterior, entao descarta e gera de
+                # novo. O fundo do launcher (sem o marcador) e respeitado.
+                if [ -f /tmp/insert_fundo_gerado ]; then
+                    rm -f /tmp/insert_fundo.raw /tmp/insert_cheia /tmp/insert_fundo_gerado
+                fi
                 if [ ! -f /tmp/insert_fundo.raw ] && [ -x "$insert_launcher" ]; then
+                    t_fundo=$(registro_ms)
                     "$insert_launcher" --fundo-jogo "$sysdir/config/insertLauncher.state" "$rompath"
+                    touch /tmp/insert_fundo_gerado
+                    registro runtime fundo_jogo "ms=$(($(registro_ms) - t_fundo))"
                     log "fundo do jogo gerado a partir do estado"
                 fi
             else
@@ -518,8 +529,15 @@ launch_game() {
                     "historico_ms=$((t_lg5 - t_lg4))" "economia_ms=$((t_lg6 - t_lg5))" "ate_o_comando_ms=$((t_lg7 - t_lg6))"
             fi
             # make the cmd_to_run shell env aware of the new timezone
-            TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
+            # INSERT_SEM_ESTADO so vale para esta abertura: nao fica no cmd_to_run.sh,
+            # que o resumo ao ligar reexecuta e deve retomar o ponto salvo
+            if [ -n "$sem_estado_agora" ]; then
+                INSERT_SEM_ESTADO=1 TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
+            else
+                TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
+            fi
             retval=$?
+            sem_estado_agora=""
 
             if [ -f /tmp/new_res_available ]; then
                 # Restore resolution
@@ -670,11 +688,12 @@ override_game_core() {
             if motor_ativo "${retroarch_core%_libretro}"; then
                 # Troca de core (GBA: gpSP/mGBA) no insertMotor; "do inicio"
                 # vale tambem para o jogo que o RA abriria com /tmp/reset.cfg
-                semestado=""
+                # (so na execucao imediata: ver sem_estado_agora no lancamento)
+                sem_estado_agora=""
                 if [ -f /tmp/insert_sem_retomar ] || [ "$appendconfig" = "/tmp/reset.cfg" ]; then
-                    semestado="INSERT_SEM_ESTADO=1 "
+                    sem_estado_agora=1
                 fi
-                echo "${semestado}LD_PRELOAD=$miyoodir/lib/libpadsp.so $sysdir/bin/insertMotor \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+                echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so $sysdir/bin/insertMotor \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
                 log "insertMotor: core $retroarch_core"
             elif [ -z "$appendconfig" ]; then
                 # No appendconfig needed
