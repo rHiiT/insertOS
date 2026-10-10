@@ -1114,7 +1114,11 @@ void desenhar_topo(const char *centro, const char *posicao)
                         {IT_TEXTO, centro, 0, 0},
                         {IT_TEXTO, posicao, 0, COR_TEXTO_SECUNDARIO},
                         {IT_GATILHO, "R", 0, 0}};
-        if (posicao)
+        if (posicao && !posicao[0]) { // so os botoes L/R ao lado do titulo (o contador mora na base)
+            item_t so_botoes[] = {sis[0], sis[1], sis[3]};
+            chip(320, TOPO_CY, ANCORA_CENTRO, 0, so_botoes, 3);
+        }
+        else if (posicao)
             chip(320, TOPO_CY, ANCORA_CENTRO, 0, sis, 4);
         else
             chip(320, TOPO_CY, ANCORA_CENTRO, 0, &sis[1], 1);
@@ -3237,7 +3241,7 @@ int main(int argc, char **argv)
                 desenhar_pilha(sistema, pos, 0, 0);
                 desenhar_nome(sistema, 0);
             }
-            desenhar_topo(SISTEMAS[sistema].rotulo, NULL);
+            desenhar_topo(SISTEMAS[sistema].rotulo, ""); // L/R ao lado do sistema; o contador fica na base
             desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
             // Posicao no carrossel, no centro da base: o numero tem a largura do total (fonte
             // monoespacada), entao a pilula nao muda de tamanho ao andar
