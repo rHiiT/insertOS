@@ -1,0 +1,9 @@
+# Controles do Game Boy e do Game Boy Color no insertMotor (docs/motor/controles.md).
+# <botao do Miyoo> = <botao do core> | none. Dois botoes podem ir ao mesmo.
+# Vale so no motor; o RetroArch usa o Gambatte.rmp ao lado.
+y = b
+x = a
+l = none
+r = none
+l2 = none
+r2 = none
