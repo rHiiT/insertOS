@@ -1405,9 +1405,9 @@ static void desenhar_grades(void)
     const char *b = aplicar_pendente ? "Cancelar" : num_achados > 1 ? "Outro jogo"
                                                                     : "Voltar";
     if (aplicar_pendente)
-        desenhar_acoes("A", "Usar esta capa", COR_ACAO, "B", b);
+        desenhar_acoes("A", "Usar capa", COR_ACAO, "B", b);
     else
-        acoes_com_digitar("Usar capa", "A", b); // "Usar esta capa" nao cabe ao lado do X
+        acoes_com_digitar("Usar capa", "A", b);
 }
 
 static void barra(int cy, int feitos, int total)

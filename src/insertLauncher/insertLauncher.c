@@ -1649,12 +1649,10 @@ typedef enum { OP_CAPA,
                OP_APAGAR,
                NUM_OPCOES } opcao_t;
 
-static bool opcao_disponivel(opcao_t o)
-{
-    if (o == OP_POSICIONAR)
-        return previa_move_x || previa_move_y;
-    return o != OP_NOTA || info_tem_nota();
-}
+static bool opcao_disponivel(opcao_t o) { return o != OP_NOTA || info_tem_nota(); }
+
+// Posicionar arte aparece sempre, mas so abre quando sobra imagem alem do label
+static bool pode_posicionar(void) { return previa_move_x || previa_move_y; }
 
 // Proxima opcao disponivel na direcao `dir`, ou a mesma no fim da lista.
 static opcao_t opcao_vizinha(opcao_t atual, int dir)
@@ -1699,7 +1697,8 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
         int cy = y + AJUSTES_LINHA / 2;
         if (i == (int)sel)
             faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, AJUSTES_LINHA);
-        Uint32 cor = i == OP_APAGAR ? COR_PERIGO : COR_TEXTO;
+        Uint32 cor = i == OP_APAGAR ? COR_PERIGO : i == OP_POSICIONAR && !pode_posicionar() ? COR_TEXTO_DESABILITADO
+                                                                                            : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
         Uint32 cor_valor = i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO;
         if (i == OP_CAPA) {
@@ -1708,7 +1707,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             texto(fonte_body, valor, cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy,
                   false);
         }
-        else if (i == OP_SGDB || i == OP_POSICIONAR || i == OP_NOTA) // abrem uma tela
+        else if (i == OP_SGDB || (i == OP_POSICIONAR && pode_posicionar()) || i == OP_NOTA) // abrem uma tela
             texto(fonte_body, ">", cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
         y += AJUSTES_LINHA + ESPACO_2;
     }
@@ -1719,6 +1718,8 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
     else if (sel == OP_SGDB)
         desenhar_acoes("A", "Buscar", COR_ACAO, "B", "Voltar");
+    else if (sel == OP_POSICIONAR && !pode_posicionar())
+        desenhar_acoes("B", "Voltar", 0, NULL, NULL); // nada a mover: sem acao primaria
     else if (sel == OP_POSICIONAR)
         desenhar_acoes("A", "Posicionar", COR_ACAO, "B", "Voltar");
     else if (sel == OP_NOTA)
@@ -1739,12 +1740,13 @@ static void desenhar_posicionar(int s, const jogo_t *j, SDL_Surface *previa)
                        0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
     blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
-    static const atalho_t AJUDA[] = {
-        {NULL, "Mover a arte"},
-        {"←↑↓→", "Move"},
-        {"(X)", "Centraliza"},
-    };
-    coluna_atalhos(AJUDA, (int)(sizeof(AJUDA) / sizeof(AJUDA[0])), OPCOES_LISTA_X);
+    // So as setas que movem de verdade: tecla sem efeito parece defeito
+    static const atalho_t AJUDA_XY[] = {{NULL, "Mover a arte"}, {"←↑↓→", "Move"}, {"(X)", "Centraliza"}};
+    static const atalho_t AJUDA_X[] = {{NULL, "Mover a arte"}, {"←→", "Move"}, {"(X)", "Centraliza"}};
+    static const atalho_t AJUDA_Y[] = {{NULL, "Mover a arte"}, {"↑↓", "Move"}, {"(X)", "Centraliza"}};
+    coluna_atalhos(previa_move_x && previa_move_y ? AJUDA_XY : previa_move_x ? AJUDA_X
+                                                                             : AJUDA_Y,
+                   3, OPCOES_LISTA_X);
     char linha[48];
     int cy = CONTROLES_TOPO + 3 * CONTROLES_LINHA + 3 * ESPACO_2 + TIPO_BODY;
     if (previa_move_x) {
@@ -2910,7 +2912,7 @@ int main(int argc, char **argv)
                     }
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
                         sgdb_abrir_jogo(idx, arq_capas);
-                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_POSICIONAR) {
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_POSICIONAR && pode_posicionar()) {
                         posicionando = true;
                         pos_x0 = j->capa_x;
                         pos_y0 = j->capa_y;
