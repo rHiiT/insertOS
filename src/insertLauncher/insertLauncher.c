@@ -34,11 +34,11 @@
 #include "armazenamento.h"
 #include "atalhos.h"
 #include "biblioteca.h"
+#include "capturas.h"
 #include "controles_jogo.h"
 #include "entrada_hw.h"
 #include "fb.h"
 #include "interface.h"
-#include "capturas.h"
 #include "jogo_info.h"
 #include "keymap.h"
 #include "menu_rapido.h"
@@ -1740,7 +1740,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             faixa_foco(OPCOES_LISTA_X, y, 640 - MARGEM - OPCOES_LISTA_X, OPCOES_LINHA);
         bool apagado = (i == OP_POSICIONAR && !pode_posicionar()) || (i == OP_CAPTURAS && capturas_total() == 0);
         Uint32 cor = i == OP_APAGAR ? COR_PERIGO : apagado ? COR_TEXTO_DESABILITADO
-                                                          : COR_TEXTO;
+                                                           : COR_TEXTO;
         texto(fonte_body, rotulos[i], cor, OPCOES_LISTA_X + PILULA_PADDING, cy, false);
         Uint32 cor_valor = i == (int)sel ? COR_TEXTO : COR_TEXTO_SECUNDARIO;
         if (i == OP_CAPA) {
