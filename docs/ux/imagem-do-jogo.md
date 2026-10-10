@@ -53,10 +53,32 @@ O rótulo é "Buscar capa" (e não "Buscar no SteamGridDB"): a coluna das Opçõ
 
 1. **Buscando “<nome>”**, com reticências andando e **B Cancelar**. O nome vai como a página fazia: sem as tags do arquivo e com o artigo na frente ("Legend of Zelda, The - Link's Awakening" vira "The Legend of Zelda: Link's Awakening").
 2. Se só um jogo volta, ou um deles tem o mesmo nome (comparação sem acento, pontuação e caixa: "Pokémon Crystal Version" = "Pokemon: Crystal Version"), vai direto às capas. Senão, **"Qual destes é “Tetris”?"**: até 5 jogos com o ano; ↑/↓ escolhe, **A Ver capas**, **B Voltar**. O SteamGridDB devolve "Tetris Ultimate" antes de qualquer Tetris de Game Boy, por isso a lista.
-3. **Capas sobre o cartucho**, no layout das Opções: o cartucho com a capa à esquerda, "< 2 de 10 >" na pílula embaixo, à direita o jogo encontrado, o ano e o autor da capa. ←/→ troca; **A Usar esta capa**; **B Outro jogo** (volta à lista quando ela existe) ou **Voltar**. Enquanto a imagem não chega, o label fica liso e a coluna diz "Baixando a prévia..."; A nesse meio tempo aplica assim que ela chegar ("Baixando a capa...", B cancela).
+3. **Capas sobre o cartucho**, no layout das Opções: o cartucho com a capa à esquerda, "< 2 de 10 >" na pílula embaixo, à direita o jogo encontrado, o ano e o autor da capa. ←/→ troca; **A Usar capa**; **B Outro jogo** (volta à lista quando ela existe) ou **Voltar**. Enquanto a imagem não chega, o label fica liso e a coluna diz "Baixando a prévia..."; A nesse meio tempo aplica assim que ela chegar ("Baixando a capa...", B cancela).
 4. Aplicada, a tela fecha e as Opções já mostram o cartucho novo, com a capa em **Do cartão**.
 
-Capas pedidas: as estáticas, sem conteúdo adulto, em PNG. Quadradas (512×512 e 1024×1024) no GB, GBC e PICO-8; largas (460×215 e 920×430, quase 2:1 como o label) no GBA. Até 20 por jogo.
+**X Digitar** (na lista de jogos, nas capas e nos avisos "Nada encontrado" e "Nenhuma capa neste formato"): abre o teclado na tela, o mesmo do Wi-Fi, com o nome da busca já escrito (A digita, B apaga, Y espaço, L/R trocam o tipo de tecla, **START Buscar**). Buscar refaz tudo com o texto digitado: se vier um jogo só, ou um com o mesmo nome, vai direto às capas; senão, à lista. B cancela e volta à tela de onde saiu. Só caracteres ASCII, como o teclado do Wi-Fi: o SteamGridDB acha "Pokemon" sem acento.
+
+Capas pedidas: as estáticas, sem conteúdo adulto, em PNG, até 20 por jogo. **O formato segue a proporção do label do cartucho em uso** (e não o sistema), na ordem em que aparecem:
+
+| Label | Pede | Se não houver nenhuma |
+|---|---|---|
+| Quase quadrado (GB, GBC, PICO-8) | grades 1:1 (512 e 1024) **e** ícones | grades verticais 2:3 |
+| Vertical, ≤ 2:3 (cartucho **insert**) | grades verticais 2:3 (600×900, 342×482, 660×930) | grades 1:1 e ícones |
+| Largo, ≥ 3:2 (GBA) | grades 460×215 e 920×430 **e** heróis (1600×650, 1920×620) | — |
+
+As fontes do mesmo grupo se somam na lista ("1 de 8"); o grupo seguinte só é pedido se o anterior veio vazio. Ícones menores que 128 px ficam de fora (quando o JSON diz a largura). O herói de 3840×1240 não entra: o PNG passa dos 8 MB do limite de resposta. No lote (Ajustes › Buscar capas) vale a primeira capa da primeira fonte que tiver alguma.
+
+### Cartucho insert
+
+O **padrão de todos os sistemas** (Ajustes › Cartuchos troca; quem já tinha uma escolha salva mantém a dela). É o corpo do Game Boy, **na mesma largura (224 px em foco) e na mesma cor**, esticado para um label **2:3** de 168×252, a proporção das capas verticais do SteamGridDB (600×900): 224×328 em foco, 112×164 como vizinho. Com ele a busca começa pelas verticais. Gerado por `tools/gerar_cartuchos.py`.
+
+Por ser mais alto que os outros (256 px), o cartucho desce e a pílula do nome também (`cartucho_cy` e `nome_cy`, em `insertLauncher.c`): o cartucho fica centrado em y = 214 e o nome em y = 398, entre o topo e as ações. Isso vale na biblioteca, nas Opções, em Posicionar arte e nas telas de busca de capa.
+
+### Posicionar arte
+
+Opções (Y) › **Posicionar arte** abre quando a capa tem imagem sobrando além do label (4 px ou mais): capa 2:3 num label quadrado, ícone num label 2:3, herói no GBA. Sem sobra (label gerado, imagem do tamanho do label), a linha continua na lista, apagada, e só B volta: sumir deixava a pessoa sem saber onde ela estava. As setas movem a arte no sentido do botão, de 5% em 5%, só no eixo em que sobra imagem (a ajuda mostra só as setas que funcionam); **X** centraliza, **A** salva, **B** cancela. A tela mostra "Horizontal 50%" e "Vertical 50%" (onde a arte está: 0% = encostada em cima ou à esquerda). A posição é por jogo e fica em `estado.txt.capas` (`<rom>\t<capa>\t<x>\t<y>`, 0 a 100, 50 = centro). Uma capa nova volta ao centro.
+
+Para isso a capa do SteamGridDB passou a ser gravada **inteira** em `Imgs` (reduzida para ter ao menos 240 px por lado, nunca ampliada) em vez de já recortada no tamanho do label; o launcher corta ao compor o cartucho. Imagens antigas, já do tamanho do label, continuam valendo (não têm sobra).
 
 ### Todos: Ajustes › Buscar capas
 
@@ -77,8 +99,8 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 | Sem chave | "Falta a chave do SteamGridDB." / "Cadastre a chave pelo celular:" / "Conectar celular, aba Ajustes." |
 | Sem internet (curl 6, 7 ou 28) | "Sem internet." / "Ligue o Wi-Fi em Ajustes." (ícone de Wi-Fi em vermelho) |
 | Chave recusada (401/403) | "O SteamGridDB recusou a chave." / "Confira a chave pelo celular:" / "Conectar celular, aba Ajustes." |
-| Nada encontrado | "Nada encontrado para “<nome>”." / "Envie uma imagem pelo celular," / "em Conectar celular." |
-| Jogo sem capas no formato (404 ou lista vazia) | "Nenhuma capa neste formato." / "Este jogo não tem capas quadradas" (largas, no GBA) / "em PNG no SteamGridDB." |
+| Nada encontrado | "Nada encontrado para “<nome>”." / "Envie uma imagem pelo celular," / "em Conectar celular." (**X Digitar o nome** refaz a busca) |
+| Jogo sem capas no formato (404 ou lista vazia) | "Nenhuma capa neste formato." / "Sem capas quadradas, verticais" / "nem ícones no SteamGridDB." (no GBA: "Este jogo não tem capas largas" / "em PNG no SteamGridDB.") |
 | Outro erro do curl | "Não deu para falar com o SteamGridDB." / "Tente de novo daqui a pouco." |
 | Biblioteca toda com capa | "Todos os jogos já têm capa." (e, com PICO-8, "Os de PICO-8 usam o label do próprio cartucho.") |
 
@@ -88,7 +110,7 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 - **Chave fora do `ps`.** A chave vai pela entrada padrão (`-K -`, uma linha `header = "Authorization: Bearer …"`), nunca na linha de comando. Só passa chave com letras, números, `-` e `_`. Imagens só do CDN do SteamGridDB (`cdn2.steamgriddb.com`), sem chave.
 - **JSON** pelo cJSON do repositório (`include/cjson`).
 - **Só PNG.** O SDL_image do aparelho (`miyoo/lib`) não abre JPEG ("JPEG images are not supported"), e as miniaturas do CDN são quase sempre JPEG. Por isso a prévia é a própria imagem PNG (1024 px pesa ~1,3 MB) e aplicar não baixa de novo. Jogos que só têm capa em JPEG ficam sem capa.
-- **Gravação.** A imagem é recortada pelo centro e reduzida (média de cada área) ao tamanho do label do cartucho em foco (168×160 no GB/GBC, 192×96 no GBA, 128×128 no PICO-8): é exatamente o que o launcher mostra. Partes transparentes ficam sobre preto. Vai para `<pasta da ROM>/Imgs/<nome do arquivo>.png` (a pasta é criada se faltar), por um `.tmp` e `rename`, seguido de `sync`. Depois o cache do carrossel é esvaziado.
+- **Gravação.** A imagem inteira, reduzida (média de cada área) para ter ao menos 240 px por lado; o launcher corta no tamanho do label do cartucho em uso (168×160 no GB/GBC, 192×96 no GBA, 128×128 no PICO-8, 120×180 no insert), na posição de Posicionar arte. Partes transparentes ficam sobre preto. Vai para `<pasta da ROM>/Imgs/<nome do arquivo>.png` (a pasta é criada se faltar), por um `.tmp` e `rename`, seguido de `sync`. Depois o cache do carrossel é esvaziado.
 - **Teste sem internet nem chave:** `tools/simulador/sgdb_falso.py` (ver `tools/simulador/README.md`), apontado por `INSERT_SGDB_BASE` e `INSERT_SGDB_CDN`.
 
 ### Só no aparelho
