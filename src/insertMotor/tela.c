@@ -6,12 +6,25 @@
 // GFX_Quit, sem overlay, sem callback e sem o modo de superficie unica.
 #include "tela.h"
 
+#include "borrado.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static Uint32 fundo[TELA_L * TELA_A]; // 0x00RRGGBB
 static bool tem_fundo;
+
+// Fundo borrado: refeito a cada BORRADO_CADA quadros (o fundo nao precisa dos 60
+// q/s e a conta e na CPU), ver borrado.c.
+#define BORRADO_CADA 6
+static bool borrado_ligado;
+static unsigned borrado_conta;
+
+static borrado_rect_t rect_do_jogo(const SDL_Rect *d)
+{
+    return (borrado_rect_t){d->x, d->y, d->w, d->h};
+}
 
 // Le o arquivo do launcher para `fundo`; sem ele, preto.
 static void ler_fundo(const char *arquivo)
@@ -66,6 +79,13 @@ static SDL_Surface *quadro_atual;
 static MI_PHY quadro_pa;
 static void *quadro_va;
 static uint32_t quadro_bytes;
+
+// Fundo borrado em MMA, 640x480 sem giro (o MI_GFX gira ao copiar, como o jogo).
+// Duas copias: a CPU escreve numa enquanto o acelerador ainda pode estar lendo a outra.
+#define BORRADO_BYTES (TELA_L * TELA_A * 4)
+static MI_PHY borrado_pa[2];
+static void *borrado_va[2];
+static int borrado_atual;
 
 // Troca de pagina: o framebuffer tem tres paginas (yres_virtual = 3 * yres).
 // A copia do MI_GFX vai para a proxima pagina; esta thread espera a copia
@@ -188,6 +208,20 @@ void tela_fundo(const char *arquivo)
     }
 }
 
+void tela_fundo_borrado(bool ligado)
+{
+    if (!ligado || borrado_ligado)
+        return;
+    for (int i = 0; i < 2; i++) {
+        if (MI_SYS_MMA_Alloc(NULL, ALIGN4K(BORRADO_BYTES), &borrado_pa[i]))
+            return; // sem memoria: fica o fundo do launcher
+        MI_SYS_Mmap(borrado_pa[i], ALIGN4K(BORRADO_BYTES), &borrado_va[i], TRUE);
+        memset(borrado_va[i], 0, BORRADO_BYTES);
+    }
+    borrado_ligado = true;
+    borrado_conta = 0;
+}
+
 SDL_Surface *tela_quadro(int largura, int altura)
 {
     liberar_quadro();
@@ -220,11 +254,29 @@ void tela_apresentar(SDL_Surface *quadro, const SDL_Rect *d)
     stDstRect.u32Height = (uint32_t)d->h;
 
     MI_SYS_FlushInvCache(quadro_va, ALIGN4K(quadro_bytes));
+    if (borrado_ligado && borrado_conta++ % BORRADO_CADA == 0) {
+        borrado_atual ^= 1;
+        borrado_gerar(quadro->pixels, quadro->w, quadro->h, quadro->pitch / 4, borrado_va[borrado_atual], TELA_L,
+                      rect_do_jogo(d));
+        MI_SYS_FlushInvCache(borrado_va[borrado_atual], ALIGN4K(BORRADO_BYTES));
+    }
     pthread_mutex_lock(&flip_mx);
     uint32_t target_offset = vinfo.yoffset + res_y;
     if (target_offset == res_y * 3)
         target_offset = 0;
     stDst.phyAddr = finfo.smem_start + (res_x * target_offset * 4);
+    if (borrado_ligado) {
+        // Cada pagina do framebuffer pode estar com uma versao diferente do
+        // fundo: copia a tela toda a cada quadro, antes do jogo
+        MI_GFX_Surface_t fonte = {.phyAddr = borrado_pa[borrado_atual],
+                                  .eColorFmt = E_MI_GFX_FMT_ARGB8888,
+                                  .u32Width = TELA_L,
+                                  .u32Height = TELA_A,
+                                  .u32Stride = TELA_L * 4};
+        MI_GFX_Rect_t tudo = {0, 0, TELA_L, TELA_A};
+        MI_U16 fundo_fence;
+        MI_GFX_BitBlit(&fonte, &tudo, &stDst, &tudo, &stOpt, &fundo_fence);
+    }
     MI_GFX_BitBlit(&stSrc, &stSrcRect, &stDst, &stDstRect, &stOpt, &flipFence);
     if (!now_flipping) {
         now_flipping = 1;
@@ -250,6 +302,13 @@ void tela_sair(void)
     pthread_join(flip_pt, NULL);
     MI_GFX_WaitAllDone(TRUE, 0);
     liberar_quadro();
+    for (int i = 0; i < 2; i++)
+        if (borrado_va[i]) {
+            MI_SYS_Munmap(borrado_va[i], ALIGN4K(BORRADO_BYTES));
+            MI_SYS_MMA_Free(borrado_pa[i]);
+            borrado_va[i] = NULL;
+        }
+    borrado_ligado = false;
     freemma();
     // A imagem que ficou na tela vira a pagina 0: o proximo programa (launcher,
     // painel) parte dela, sem piscar
@@ -304,8 +363,17 @@ SDL_Surface *tela_quadro(int largura, int altura)
     return quadro_atual;
 }
 
+void tela_fundo_borrado(bool ligado)
+{
+    borrado_ligado = ligado;
+    borrado_conta = 0;
+}
+
 void tela_apresentar(SDL_Surface *quadro, const SDL_Rect *d)
 {
+    if (borrado_ligado && borrado_conta++ % BORRADO_CADA == 0)
+        borrado_gerar(quadro->pixels, quadro->w, quadro->h, quadro->pitch / 4, composto->pixels, composto->pitch / 4,
+                      rect_do_jogo(d));
     SDL_Rect dst = *d;
     if (quadro->w == d->w && quadro->h == d->h)
         SDL_BlitSurface(quadro, NULL, composto, &dst);

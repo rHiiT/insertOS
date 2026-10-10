@@ -259,7 +259,7 @@ static int carregar_estado(const char *arquivo)
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
         if (tab && strncmp(linha, "imagem\t", 7) == 0) {
-            imagem_cheia = strcmp(tab + 1, "cheia") == 0;
+            imagem_cheia = strcmp(tab + 1, "cheia") == 0 || strcmp(tab + 1, "borrada") == 0; // "borrada": estado da build de teste
             continue;
         }
         if (tab && strncmp(linha, "cartucho_", 9) == 0) {
@@ -933,7 +933,7 @@ static void reler_aparencia(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         if (strncmp(linha, "imagem\t", 7) == 0)
-            imagem_cheia = strcmp(linha + 7, "cheia") == 0;
+            imagem_cheia = strcmp(linha + 7, "cheia") == 0 || strcmp(linha + 7, "borrada") == 0;
         else if (strncmp(linha, "tema\t", 5) == 0)
             novo = strcmp(linha + 5, TEMA_CLARO.chave) == 0 ? &TEMA_CLARO : &TEMA_ESCURO;
     }

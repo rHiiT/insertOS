@@ -25,7 +25,7 @@ BUILD_DIR ?= .
 
 all: $(BUILD_DIR)/$(TARGET)
 
-FONTES = $(filter-out teste_entrada.c,$(wildcard *.c))
+FONTES = $(filter-out teste_entrada.c teste_borrado.c,$(wildcard *.c))
 
 $(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h $(LAUNCHER)/simulador.h
 	@mkdir -p $(BUILD_DIR)
@@ -38,9 +38,14 @@ run: $(BUILD_DIR)/$(TARGET)
 clean:
 	rm -f $(BUILD_DIR)/$(TARGET)
 
-# Remapeamento de controles (entrada.c), sem aparelho
-test: $(BUILD_DIR)/teste_entrada
+# Remapeamento de controles (entrada.c) e fundo borrado (borrado.c), sem aparelho
+test: $(BUILD_DIR)/teste_entrada $(BUILD_DIR)/teste_borrado
 	$(BUILD_DIR)/teste_entrada
+	$(BUILD_DIR)/teste_borrado
+
+$(BUILD_DIR)/teste_borrado: teste_borrado.c borrado.c borrado.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(AVISOS) -o $@ teste_borrado.c borrado.c
 
 $(BUILD_DIR)/teste_entrada: teste_entrada.c entrada.c entrada.h $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h
 	@mkdir -p $(BUILD_DIR)
