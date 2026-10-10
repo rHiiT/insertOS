@@ -276,6 +276,7 @@ launch_insert_launcher() {
         recents=$recentlist_hidden
     fi
 
+    registro runtime launcher_lancado
     "$insert_launcher" \
         /mnt/SDCARD/Roms \
         $sysdir/res \
@@ -284,6 +285,7 @@ launch_insert_launcher() {
         $sysdir/config/insertLauncher.state \
         "$recents" 2>&1 > /dev/null
 
+    t_saida_launcher=$(registro_ms) # medicao: do launcher fechar ate o jogo abrir
     # Libera a memoria de video antes do jogo, como depois do MainUI
     $sysdir/bin/freemma
     # Jogo escolhido na biblioteca: o ultimo quadro do launcher e o mapa dos
@@ -356,6 +358,7 @@ change_resolution() {
 
 launch_game() {
     log "\n:: Launch game"
+    t_lg0=$(registro_ms)
     cmd=$(cat $sysdir/cmd_to_run.sh)
     TZ_VALUE=$(cat "$sysdir/config/.tz")
 
@@ -418,6 +421,7 @@ launch_game() {
             override_game_core "$romcfgpath" "$launch_script"
         fi
 
+        t_lg2=$(registro_ms)
         # Handle dollar sign
         if echo "$rompath" | grep -q "\$"; then
             temp=$(cat $sysdir/cmd_to_run.sh)
@@ -433,13 +437,17 @@ launch_game() {
             done
         fi
 
+        t_lg3=$(registro_ms)
         playActivity start "$rompath"
+        t_lg4=$(registro_ms)
         # Historico de versoes do save (docs/ux/conectar-celular.md): guarda o
         # .srm de agora, se mudou desde a ultima versao (saves copiados por fora)
         [ -x "$insert_launcher" ] && "$insert_launcher" --historico "$rompath"
 
+        t_lg5=$(registro_ms)
         # Economia fixa do processador (desempenho.sh)
         $sysdir/script/desempenho.sh aplicar
+        t_lg6=$(registro_ms)
     fi
 
     # Prevent quick switch loop
@@ -486,6 +494,12 @@ launch_game() {
                 t_jogo=$(registro_ms)
             fi
 
+            if [ $is_game -eq 1 ]; then # onde os segundos entre o launcher fechar e o jogo abrir vao
+                t_lg7=$(registro_ms)
+                registro runtime abrindo_fases "desde_launcher_ms=$((t_lg0 - ${t_saida_launcher:-t_lg0}))" \
+                    "preparo_ms=$((t_lg2 - t_lg0))" "servicos_ms=$((t_lg3 - t_lg2))" "atividade_ms=$((t_lg4 - t_lg3))" \
+                    "historico_ms=$((t_lg5 - t_lg4))" "economia_ms=$((t_lg6 - t_lg5))" "ate_o_comando_ms=$((t_lg7 - t_lg6))"
+            fi
             # make the cmd_to_run shell env aware of the new timezone
             TZ="$TZ_VALUE" $sysdir/cmd_to_run.sh
             retval=$?

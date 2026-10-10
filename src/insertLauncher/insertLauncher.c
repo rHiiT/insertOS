@@ -2286,6 +2286,32 @@ bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h)
     return ok;
 }
 
+// Fases da abertura (CLOCK_MONOTONIC, ms): vao no evento launcher_fases do primeiro
+// quadro, para medir o que o launcher faz antes de aparecer
+static long long fase_t[10];
+static int fase_c;
+
+static void fase(const char *nome)
+{
+    if (fase_c >= 10)
+        return;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    fase_t[fase_c] = (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+    fase_c++;
+    (void)nome; // o nome so documenta a chamada: a ordem fixa esta em registrar_fases
+}
+
+static void registrar_fases(void)
+{
+    if (fase_c < 7)
+        return;
+    registro_evento(REG_LAUNCHER, "launcher_fases",
+                    "video=%lld fontes=%lld biblioteca=%lld moldes=%lld capas_estado=%lld primeiro_quadro=%lld",
+                    fase_t[1] - fase_t[0], fase_t[2] - fase_t[1], fase_t[3] - fase_t[2], fase_t[4] - fase_t[3],
+                    fase_t[5] - fase_t[4], fase_t[6] - fase_t[5]);
+}
+
 // Le a ROM para o cache do Linux enquanto o cartucho entra (~2,4 s de animacao):
 // o core, ao abrir, nao espera o cartao SD (a primeira leitura de uma ROM de
 // 32 MB levava ~2 s no gpSP). Processo neto, de baixa prioridade, que ninguem
@@ -2675,6 +2701,7 @@ int main(int argc, char **argv)
         arq_capas = arq_capas_buf;
     }
     Uint32 t_inicio = SDL_GetTicks();
+    fase("inicio");
 
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
     sim_iniciar();
@@ -2696,6 +2723,7 @@ int main(int argc, char **argv)
     if (sim_escala == 1)
         tela_hw = SDL_CreateRGBSurface(SDL_HWSURFACE, 640, 480, 32, 0, 0, 0, 0);
 
+    fase("video");
     fonte_body = TTF_OpenFont(argv[3], TIPO_BODY);
     fonte_display = TTF_OpenFont(argv[3], TIPO_DISPLAY);
     if (!fonte_body || !fonte_display) {
@@ -2706,20 +2734,24 @@ int main(int argc, char **argv)
         for (int i = 0; i < JANELA_CACHE; i++)
             cache[s][i].indice = -1;
 
+    fase("fontes");
     definir_raiz_roms(argv[1]);
     num_jogos = escanear_biblioteca(argv[1], jogos, MAX_JOGOS);
     montar_pilhas();
+    fase("biblioteca");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         estilo_cartucho[s] = EST_INSERT; // o padrao; o estado salvo troca
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
     registrar_superficies();
+    fase("moldes");
 
     time_t agora = time(NULL);
     SDL_AddTimer((60 - localtime(&agora)->tm_sec) * 1000, tique_do_relogio, NULL);
 
     carregar_capas(arq_capas, jogos, num_jogos);
     int sistema = carregar_estado(arq_estado);
+    fase("capas_estado");
     aplicar_tema(tema); // o estado pode ter trazido o tema claro
     if (sistema < 0 || tam_pilha[sistema] == 0)
         sistema = proximo_sistema(NUM_SISTEMAS - 1, 1);
@@ -3350,6 +3382,8 @@ int main(int argc, char **argv)
             fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", SDL_GetTicks() - t_inicio,
                     num_jogos);
             primeiro_quadro = false;
+            fase("primeiro_quadro");
+            registrar_fases();
             registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", SDL_GetTicks() - t_inicio,
                                "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
                                tema == &TEMA_CLARO ? "claro" : "escuro");
