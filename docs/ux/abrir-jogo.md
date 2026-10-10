@@ -1,24 +1,21 @@
-# Ao abrir o jogo: retomar ou do início
+# Jogar do início
 
-> Pedido em 2026-10-10, no teste da alpha.7b: abrir o jogo **sem** carregar o ponto salvo, como opção em Ajustes.
+> Pedido em 2026-10-10, no teste da alpha.7b: abrir o jogo **sem** carregar o ponto salvo. Primeiro foi uma opção dos Ajustes ("Ao abrir o jogo"); o usuário corrigiu: é **exclusiva das Opções do jogo**, não precisa estar em outras telas.
 
-**Ajustes › Ao abrir o jogo** troca entre dois valores (A, ← ou →, vale na hora):
+**Caso de uso:** quem não quer apenas apertar A e voltar de onde estava entra nas **Opções do jogo (Y)**, escolhe **Jogar do início** e o jogo dá boot como na primeira vez. A opção vale só para aquela abertura: na próxima, o A retoma como sempre.
 
-| Valor | O que faz |
-|---|---|
-| **Retomar** (padrão) | O jogo volta de onde parou: o RetroArch carrega o ponto salvo automático (`savestate_auto_load`). É o comportamento de um console que dorme. |
-| **Do início** | O jogo abre sem carregar o ponto salvo. A ajuda avisa: "Do início; ao sair, troca o ponto salvo." |
+## Fluxo
 
-O save do próprio jogo (a SRAM, `.srm`) nunca é ignorado: "Do início" vale para o *estado* do emulador, não para o save in-game. Quem quer jogar do zero de verdade apaga o save em Opções (Y) › Apagar jogo › Só o save.
+1. Na biblioteca, **Y** abre as Opções do jogo. **Jogar do início** é a primeira linha (a seleção continua começando em Capa, para o A não recomeçar um jogo sem querer).
+2. **A** abre uma confirmação, sozinha na tela: "Jogar do início?" / "O jogo abre como na primeira vez." / "Os saves do jogo ficam." / **"Ao sair, o ponto salvo é trocado."** (em vermelho). **A Jogar**, **B Cancelar**.
+3. Confirmada, o cartucho entra como no A da biblioteca e aparece o mapa dos controles; **A** abre o jogo, **B** desiste (e o marcador some, então o jogo seguinte retoma).
+
+O save do próprio jogo (SRAM, `.srm`) nunca é ignorado: "do início" vale para o *estado* do emulador, não para o save in-game. Para jogar do zero de verdade, apague o save em Opções › Apagar jogo › Só o save.
 
 ## Como funciona
 
-- O launcher guarda a escolha no estado (`retomar\tsim|nao`) e, ao inserir o cartucho, cria (ou apaga) `/tmp/insert_sem_retomar`, ao lado de `/tmp/insert_cheia` (Imagem do jogo).
+- O launcher cria `/tmp/insert_sem_retomar` quando o cartucho é inserido (`gerar_fundo_jogo`, ao lado de `/tmp/insert_cheia`) e o apaga a cada inserção seguinte.
 - O `runtime.sh` (`force_retroarch_cfg`) lê o marcador e grava `savestate_auto_load = "false"` no patch do `retroarch.cfg`; sem o marcador, `"true"`.
-- **Ao sair, o ponto salvo é trocado** (o RetroArch grava o estado automático ao fechar, para o desligar e o MENU voltarem ao jogo). Não dá para evitar sem perder o "desliga e volta": por isso o aviso na ajuda.
-- Depois de desligar o aparelho com um jogo aberto, o boot reabre o jogo e **retoma**: `/tmp` é limpo no boot, então o marcador não existe e o ponto salvo é carregado.
-- O insertMotor ainda não lê o marcador (pendente: `motor.sh` exportar `INSERT_SEM_ESTADO` e o motor pular só o carregar do estado).
-
-## Lista de Ajustes
-
-Com 10 itens a lista não cabe mais na tela: ela **rola** (o item selecionado e a ajuda dele sempre ficam visíveis) e mostra uma seta pequena em cima ou embaixo quando há itens escondidos. Ícone novo: `history` do Lucide (`tools/gerar_icones.py`).
+- O `motor.sh` exporta `INSERT_SEM_ESTADO=1` com o marcador, e o insertMotor pula só o carregar do estado (branch do motor).
+- **Ao sair, o ponto salvo é trocado** (o RetroArch grava o estado automático ao fechar, para o desligar e o MENU voltarem ao jogo). Não dá para evitar sem perder o "desliga e volta"; por isso a confirmação avisa.
+- Depois de desligar o aparelho com um jogo aberto, o boot reabre o jogo e **retoma**: `/tmp` é limpo no boot, então o marcador não existe.

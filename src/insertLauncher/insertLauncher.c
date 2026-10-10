@@ -74,7 +74,12 @@ molde_t moldes[NUM_SISTEMAS]; // o cartucho que cada sistema usa agora (copia de
 #define EST_INSERT NUM_SISTEMAS
 #define NUM_ESTILOS (NUM_SISTEMAS + 1)
 static molde_t estilos[NUM_ESTILOS];
-static int estilo_cartucho[NUM_SISTEMAS];
+static int estilo_cartucho[NUM_SISTEMAS]; // iniciado com EST_INSERT (o padrao) em main
+
+// O cartucho insert (328 px) e mais alto que o do GB (256): desce o cartucho e
+// a pilula do nome para caberem entre o topo e as acoes.
+int cartucho_cy(sistema_t s) { return moldes[s].foco->h > 280 ? 214 : CARTUCHO_CY; }
+int nome_cy(sistema_t s) { return moldes[s].foco->h > 280 ? 398 : NOME_CY; }
 
 static const char *estilo_chave(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].chave; }
 static const char *estilo_rotulo(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].rotulo; }
@@ -88,6 +93,9 @@ static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito
 // Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
 // tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
 bool imagem_cheia = false;
+// Opcoes > Jogar do inicio: so este jogo abre sem carregar o ponto salvo. Vale
+// ate o cartucho entrar (gerar_fundo_jogo cria /tmp/insert_sem_retomar).
+static bool jogar_do_inicio = false;
 
 static const Uint32 PALETA_LABEL[] = {
     0xC83C2E,
@@ -685,9 +693,9 @@ static void usar_estilos(void)
 static void carregar_moldes(const char *res)
 {
     static const SDL_Rect LABEL_FOCO[NUM_ESTILOS] = {
-        {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}, {28, 44, 120, 180}};
+        {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}, {28, 32, 168, 252}};
     static const SDL_Rect LABEL_VIZINHO[NUM_ESTILOS] = {
-        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}, {14, 22, 60, 90}};
+        {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}, {14, 16, 84, 126}};
     for (int s = 0; s < NUM_ESTILOS; s++) {
         char nome[64];
         snprintf(nome, sizeof(nome), "cartucho-%s.png", estilo_chave(s));
@@ -1157,13 +1165,13 @@ static void desenhar_pilha(int s, double pos, int dx, int dy_foco)
             continue;
         cache_t *c = obter(s, k);
         if (k == foco) {
-            SDL_Rect sombra = {cx - c->foco->w / 2 + SOMBRA_DESLOC, CARTUCHO_CY - c->foco->h / 2 + SOMBRA_DESLOC + dy_foco,
-                               0, 0};
+            SDL_Rect sombra = {cx - c->foco->w / 2 + SOMBRA_DESLOC,
+                               cartucho_cy(s) - c->foco->h / 2 + SOMBRA_DESLOC + dy_foco, 0, 0};
             SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
-            blit_centro(c->foco, cx, CARTUCHO_CY + dy_foco);
+            blit_centro(c->foco, cx, cartucho_cy(s) + dy_foco);
         }
         else
-            blit_centro(c->vizinho[k < foco ? LADO_ESQ : LADO_DIR], cx, CARTUCHO_CY);
+            blit_centro(c->vizinho[k < foco ? LADO_ESQ : LADO_DIR], cx, cartucho_cy(s));
     }
 }
 
@@ -1177,7 +1185,7 @@ static void desenhar_nome(int s, int dx)
     int max = 640 - 2 * MARGEM - 2 * PILULA_PADDING - BOTAO_TAM - PILULA_ESPACO;
     quebrar(fonte_body, jogos[pilha[s][foco_pilha[s]]].nome, max, linha, 1);
     item_t nome[] = {{IT_BOTAO, "A", 0, 0}, {IT_TEXTO, linha[0], 0, 0}};
-    chip(320 + dx, NOME_CY, ANCORA_CENTRO, COR_ACAO, nome, 2);
+    chip(320 + dx, nome_cy(s), ANCORA_CENTRO, COR_ACAO, nome, 2);
 }
 
 static void desenhar_vazio(void)
@@ -1651,7 +1659,8 @@ SDL_Surface *montar_previa(int s, const jogo_t *j)
     return p;
 }
 
-typedef enum { OP_CAPA,
+typedef enum { OP_INICIO, // Jogar do inicio (abre uma confirmacao)
+               OP_CAPA,
                OP_SGDB,
                OP_POSICIONAR, // so com imagem sobrando alem do label
                OP_NOTA,       // so com nota (escrita pelo celular)
@@ -1682,9 +1691,9 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     desenhar_topo("Opções", NULL);
 
     SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC,
-                       CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
+                       cartucho_cy(s) - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
-    blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+    blit_centro(previa, OPCOES_CARTUCHO_CX, cartucho_cy(s));
     // Nome em ate 2 linhas: a pilula cresce para baixo, o topo fica onde a
     // pilula de uma linha comeca. Centrada no cartucho, ela nao passa da margem.
     char nome[2][MAX_NOME];
@@ -1694,12 +1703,14 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
         if (largura_texto(fonte_body, nome[i]) > w)
             w = largura_texto(fonte_body, nome[i]);
     w += 2 * PILULA_PADDING;
-    int topo = NOME_CY - PILULA_ALTURA / 2;
+    int topo = nome_cy(s) - PILULA_ALTURA / 2;
     pilula(OPCOES_CARTUCHO_CX - w / 2, topo, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
     for (int i = 0; i < n; i++)
-        texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
+        texto(fonte_body, nome[i], COR_TEXTO, OPCOES_CARTUCHO_CX, nome_cy(s) + i * TIPO_BODY, true);
 
-    const char *rotulos[NUM_OPCOES] = {"Capa", "Buscar capa", "Posicionar arte", "Nota", "Ocultar jogo", "Apagar jogo"};
+    const char *rotulos[NUM_OPCOES] = {"Jogar do início", "Capa", "Buscar capa",
+                                       "Posicionar arte", "Nota", "Ocultar jogo",
+                                       "Apagar jogo"};
     int y = AJUSTES_TOPO;
     for (int i = 0; i < NUM_OPCOES; i++) {
         if (!opcao_disponivel(i))
@@ -1717,7 +1728,7 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
             texto(fonte_body, valor, cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valor), cy,
                   false);
         }
-        else if (i == OP_SGDB || (i == OP_POSICIONAR && pode_posicionar()) || i == OP_NOTA) // abrem uma tela
+        else if (i == OP_INICIO || i == OP_SGDB || (i == OP_POSICIONAR && pode_posicionar()) || i == OP_NOTA) // abrem uma tela
             texto(fonte_body, ">", cor_valor, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, ">"), cy, false);
         y += AJUSTES_LINHA + ESPACO_2;
     }
@@ -1726,6 +1737,8 @@ static void desenhar_opcoes(int s, opcao_t sel, SDL_Surface *previa)
     // Como nos Ajustes, a capa vale na hora: A (ou <- / ->) so alterna
     if (sel == OP_APAGAR)
         desenhar_acoes("A", "Apagar", COR_PERIGO, "B", "Voltar");
+    else if (sel == OP_INICIO)
+        desenhar_acoes("A", "Jogar", COR_ACAO, "B", "Voltar");
     else if (sel == OP_SGDB)
         desenhar_acoes("A", "Buscar", COR_ACAO, "B", "Voltar");
     else if (sel == OP_POSICIONAR && !pode_posicionar())
@@ -1746,10 +1759,10 @@ static void desenhar_posicionar(int s, const jogo_t *j, SDL_Surface *previa)
 {
     desenhar_fundo();
     desenhar_topo("Posicionar arte", NULL);
-    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC, CARTUCHO_CY - previa->h / 2 + SOMBRA_DESLOC,
-                       0, 0};
+    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - previa->w / 2 + SOMBRA_DESLOC,
+                       cartucho_cy(s) - previa->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
-    blit_centro(previa, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+    blit_centro(previa, OPCOES_CARTUCHO_CX, cartucho_cy(s));
     // So as setas que movem de verdade: tecla sem efeito parece defeito
     static const atalho_t AJUDA_XY[] = {{NULL, "Mover a arte"}, {"←↑↓→", "Move"}, {"(X)", "Centraliza"}};
     static const atalho_t AJUDA_X[] = {{NULL, "Mover a arte"}, {"←→", "Move"}, {"(X)", "Centraliza"}};
@@ -1769,6 +1782,24 @@ static void desenhar_posicionar(int s, const jogo_t *j, SDL_Surface *previa)
         texto(fonte_body, linha, COR_TEXTO_SECUNDARIO, OPCOES_LISTA_X, cy, false);
     }
     desenhar_acoes("A", "Salvar", COR_ACAO, "B", "Cancelar");
+}
+
+// Jogar do inicio: o jogo abre como na primeira vez, sem carregar o ponto
+// salvo. Confirma porque, ao sair, o ponto salvo deste jogo e trocado.
+static void desenhar_confirmar_inicio(const jogo_t *j)
+{
+    desenhar_fundo();
+    desenhar_topo("Jogar do início", NULL);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 140, h = 200;
+    pilula(x, y, w, h, 0);
+    texto(fonte_body, "Jogar do início?", COR_TEXTO, 320, y + 36, true);
+    char nome[1][MAX_NOME];
+    quebrar(fonte_body, j->nome, w - 2 * PILULA_PADDING, nome, 1);
+    texto(fonte_body, nome[0], COR_TEXTO_SECUNDARIO, 320, y + 70, true);
+    texto(fonte_body, "O jogo abre como na primeira vez.", COR_TEXTO, 320, y + 116, true);
+    texto(fonte_body, "Os saves do jogo ficam.", COR_TEXTO, 320, y + 144, true);
+    texto(fonte_body, "Ao sair, o ponto salvo é trocado.", COR_PERIGO, 320, y + h - 22, true);
+    desenhar_acoes("A", "Jogar", COR_ACAO, "B", "Cancelar");
 }
 
 // Confirmacao de apagar: sozinha na tela (so fundo, topo e o painel). Por
@@ -2257,11 +2288,20 @@ static void gerar_fundo_jogo(const jogo_t *j)
     snprintf(png, sizeof(png), "%s/insert_fundo.png", pasta ? pasta : "/tmp");
     snprintf(cfg, sizeof(cfg), "%s/insert_fundo.cfg", pasta ? pasta : "/tmp");
     snprintf(cheia, sizeof(cheia), "%s/insert_cheia", pasta ? pasta : "/tmp");
+    char sem_retomar[MAX_CAMINHO];
+    snprintf(sem_retomar, sizeof(sem_retomar), "%s/insert_sem_retomar", pasta ? pasta : "/tmp");
     remove(png);
     remove(cfg);
     remove(cheia);
+    remove(sem_retomar);
     if (!j)
         return;
+    if (jogar_do_inicio) { // o runtime.sh e o insertMotor abrem sem carregar o ponto salvo
+        FILE *m = fopen(sem_retomar, "w");
+        if (m)
+            fclose(m);
+        jogar_do_inicio = false;
+    }
     if (imagem_cheia) {
         FILE *m = fopen(cheia, "w");
         if (m)
@@ -2614,6 +2654,8 @@ int main(int argc, char **argv)
     definir_raiz_roms(argv[1]);
     num_jogos = escanear_biblioteca(argv[1], jogos, MAX_JOGOS);
     montar_pilhas();
+    for (int s = 0; s < NUM_SISTEMAS; s++)
+        estilo_cartucho[s] = EST_INSERT; // o padrao; o estado salvo troca
     carregar_moldes(argv[2]);
     carregar_icones(argv[2]);
     registrar_superficies();
@@ -2657,6 +2699,7 @@ int main(int argc, char **argv)
     // muda a previa e e gravada. Apagar e ocultar passam por uma confirmacao.
     bool em_opcoes = false, confirmando = false, confirmando_ocultar = false;
     bool posicionando = false;                            // Opcoes > Posicionar arte
+    bool confirmando_inicio = false;                      // Opcoes > Jogar do inicio
     bool arm_apagando = false;                            // Ajustes > Armazenamento > A: confirmacao de apagar
     int pos_x0 = POSICAO_CENTRO, pos_y0 = POSICAO_CENTRO; // a posicao de antes, se B cancelar
     apagar_modo_t apagar_modo = APAGA_JOGO;
@@ -2712,9 +2755,11 @@ int main(int argc, char **argv)
                     cj_resposta_t cj = controles_jogo_tecla(k);
                     if (cj == CJ_JOGAR)
                         inserido = sair = true;
-                    else if (cj == CJ_VOLTAR)
+                    else if (cj == CJ_VOLTAR) {
+                        jogar_do_inicio = false; // desistiu: o proximo jogo retoma
                         registro_evento(REG_LAUNCHER, "insercao_cancelada", "sistema=%s nome=%s etapa=controles",
                                         SISTEMAS[sistema].chave, jogos[pilha[sistema][foco_pilha[sistema]]].nome);
+                    }
                     continue;
                 }
                 if (menu_rapido_aberto()) { // por cima de qualquer tela da biblioteca
@@ -2887,6 +2932,22 @@ int main(int argc, char **argv)
                             confirmando = false;
                         }
                     }
+                    else if (confirmando_inicio) {
+                        if (k == BTN_B)
+                            confirmando_inicio = false;
+                        else if (k == BTN_A) {
+                            confirmando_inicio = false;
+                            em_opcoes = false;
+                            SDL_FreeSurface(previa);
+                            previa = NULL;
+                            pos = foco_pilha[sistema];
+                            jogar_do_inicio = true;
+                            anim = ANIM_INSERIR; // como o A na biblioteca
+                            anim_t0 = SDL_GetTicks();
+                            t_inserir = anim_t0;
+                            anim_dur = MOVIMENTO_INSERT;
+                        }
+                    }
                     else if (confirmando_ocultar) {
                         if (k == BTN_B)
                             confirmando_ocultar = false;
@@ -2942,6 +3003,8 @@ int main(int argc, char **argv)
                             previa = montar_previa(sistema, j);
                         }
                     }
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_INICIO)
+                        confirmando_inicio = true;
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
                         sgdb_abrir_jogo(idx, arq_capas);
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_POSICIONAR && pode_posicionar()) {
@@ -3126,6 +3189,10 @@ int main(int argc, char **argv)
         else if (em_opcoes && confirmando) {
             reg_tela("apagar");
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], apagar_modo);
+        }
+        else if (em_opcoes && confirmando_inicio) {
+            reg_tela("jogar_do_inicio");
+            desenhar_confirmar_inicio(&jogos[pilha[sistema][foco_pilha[sistema]]]);
         }
         else if (em_opcoes && confirmando_ocultar) {
             desenhar_confirmar_ocultar(&jogos[pilha[sistema][foco_pilha[sistema]]]);

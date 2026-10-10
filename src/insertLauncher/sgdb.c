@@ -1288,13 +1288,13 @@ static void andando(const char *s, Uint32 cor, int x, int cy)
 // Cartucho a esquerda, com sombra, como nas Opcoes.
 static void desenhar_cartucho(SDL_Surface *c, sistema_t s)
 {
-    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - c->w / 2 + SOMBRA_DESLOC, CARTUCHO_CY - c->h / 2 + SOMBRA_DESLOC, 0, 0};
+    SDL_Rect sombra = {OPCOES_CARTUCHO_CX - c->w / 2 + SOMBRA_DESLOC, cartucho_cy(s) - c->h / 2 + SOMBRA_DESLOC, 0, 0};
     SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
-    blit_centro(c, OPCOES_CARTUCHO_CX, CARTUCHO_CY);
+    blit_centro(c, OPCOES_CARTUCHO_CX, cartucho_cy(s));
 }
 
 // Pilula sob o cartucho, em ate 2 linhas (mesma regra do nome nas Opcoes).
-static void pilula_cartucho(const char *s)
+static void pilula_cartucho(const char *s, sistema_t sis)
 {
     char linhas[2][MAX_NOME];
     int n = quebrar(fonte_body, s, 2 * (OPCOES_CARTUCHO_CX - MARGEM - PILULA_PADDING), linhas, 2);
@@ -1303,9 +1303,9 @@ static void pilula_cartucho(const char *s)
         if (largura_texto(fonte_body, linhas[i]) > w)
             w = largura_texto(fonte_body, linhas[i]);
     w += 2 * PILULA_PADDING;
-    pilula(OPCOES_CARTUCHO_CX - w / 2, NOME_CY - PILULA_ALTURA / 2, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
+    pilula(OPCOES_CARTUCHO_CX - w / 2, nome_cy(sis) - PILULA_ALTURA / 2, w, PILULA_ALTURA + (n - 1) * TIPO_BODY, 0);
     for (int i = 0; i < n; i++)
-        texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, NOME_CY + i * TIPO_BODY, true);
+        texto(fonte_body, linhas[i], COR_TEXTO, OPCOES_CARTUCHO_CX, nome_cy(sis) + i * TIPO_BODY, true);
 }
 
 // Barra de acoes com tres botoes: esquerda, X no meio e direita.
@@ -1380,7 +1380,7 @@ static void desenhar_grades(void)
         snprintf(pos, sizeof(pos), "< %d de %d >", grade_sel + 1, num_grades);
     else
         snprintf(pos, sizeof(pos), "1 capa");
-    pilula_cartucho(pos);
+    pilula_cartucho(pos, jogos[jogo_idx].sistema);
 
     const achado_t *a = &achados[achado_sel];
     int cy = coluna(a->nome, COR_TEXTO, COL_TOPO, 3);
@@ -1396,11 +1396,11 @@ static void desenhar_grades(void)
     }
     // Situacao da previa, na altura da pilula sob o cartucho
     if (aplicar_pendente && !g->erro)
-        andando("Baixando a capa", COR_TEXTO, COL_X, NOME_CY);
+        andando("Baixando a capa", COR_TEXTO, COL_X, nome_cy(jogos[jogo_idx].sistema));
     else if (g->erro)
-        coluna(g->erro, COR_PERIGO, NOME_CY, 2);
+        coluna(g->erro, COR_PERIGO, nome_cy(jogos[jogo_idx].sistema), 2);
     else if (!g->label)
-        andando("Baixando a prévia", COR_TEXTO_SECUNDARIO, COL_X, NOME_CY);
+        andando("Baixando a prévia", COR_TEXTO_SECUNDARIO, COL_X, nome_cy(jogos[jogo_idx].sistema));
 
     const char *b = aplicar_pendente ? "Cancelar" : num_achados > 1 ? "Outro jogo"
                                                                     : "Voltar";
@@ -1423,7 +1423,7 @@ static void desenhar_lote(void)
 {
     if (lote_cartucho && lote_cartucho_idx >= 0) {
         desenhar_cartucho(lote_cartucho, jogos[lote_cartucho_idx].sistema);
-        pilula_cartucho(jogos[lote_cartucho_idx].nome);
+        pilula_cartucho(jogos[lote_cartucho_idx].nome, jogos[lote_cartucho_idx].sistema);
     }
     char linha[MAX_NOME + 32];
     int cy = COL_TOPO;

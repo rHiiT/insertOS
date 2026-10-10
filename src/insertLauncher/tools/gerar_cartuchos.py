@@ -73,20 +73,21 @@ def gb(t, aba=False):
 
 
 def insert(t):
-    """insert: o mesmo corpo do Game Boy, mais alto, com o label em 2:3.
+    """insert: o corpo do Game Boy (mesma largura, 56) esticado para o label em 2:3.
 
-    A janela do label tem 30x45 pixels de arte (120x180 de tela no 4x): a
-    proporcao 2:3 das capas verticais do SteamGridDB (600x900).
+    A janela do label tem 42x63 pixels de arte (168x252 de tela no 4x): a
+    proporcao 2:3 das capas verticais do SteamGridDB (600x900), na largura
+    do label do Game Boy. A cor e a do GB (o insert herda o cinza dele).
     """
-    w, h = 44, 69
+    w, h = 56, 82
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     corpo(d, w, h, t, chanfro=6)
-    d.rectangle([6, 4, 24, 6], fill=t["escuro"])
-    d.polygon([(30, 4), (36, 4), (33, 7)], fill=t["escuro"])
-    label = (7, 11, 36, 55)
+    d.rectangle([6, 3, 30, 5], fill=t["escuro"])
+    d.polygon([(40, 3), (46, 3), (43, 6)], fill=t["escuro"])
+    label = (7, 8, 48, 70)
     rebaixo(d, label[0] - 1, label[1] - 1, label[2] + 1, label[3] + 1, t)
-    estrias(d, 10, 33, 60, 3, t)
+    estrias(d, 10, 45, 74, 3, t)
     return im, label
 
 
@@ -133,7 +134,7 @@ SISTEMAS = {
     "gbc": lambda: gb(tons((0x3E, 0x5E, 0x66), (0x5E, 0x86, 0x8E), (0x26, 0x3C, 0x42)), aba=True),
     "gba": lambda: gba(tons((0x6E, 0x6E, 0x78), (0x90, 0x90, 0x9A), (0x4C, 0x4C, 0x56))),
     "pico8": pico8,
-    "insert": lambda: insert(tons((0x5C, 0x6B, 0x8C), (0x7C, 0x8D, 0xB0), (0x3E, 0x4A, 0x66))),
+    "insert": lambda: insert(tons((0x9E, 0x9C, 0xA2), (0xC0, 0xBE, 0xC4), (0x72, 0x70, 0x78))),
 }
 
 

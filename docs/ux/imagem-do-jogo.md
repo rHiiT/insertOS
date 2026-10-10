@@ -70,7 +70,9 @@ As fontes do mesmo grupo se somam na lista ("1 de 8"); o grupo seguinte só é p
 
 ### Cartucho insert
 
-Ajustes › Cartuchos tem um quinto modelo, **insert**: o corpo do Game Boy, mais alto (176×276 em foco), com o label **2:3** (120×180), a proporção das capas verticais do SteamGridDB. Com ele a busca inverte a prioridade (vertical primeiro). Gerado por `tools/gerar_cartuchos.py`.
+O **padrão de todos os sistemas** (Ajustes › Cartuchos troca; quem já tinha uma escolha salva mantém a dela). É o corpo do Game Boy, **na mesma largura (224 px em foco) e na mesma cor**, esticado para um label **2:3** de 168×252, a proporção das capas verticais do SteamGridDB (600×900): 224×328 em foco, 112×164 como vizinho. Com ele a busca começa pelas verticais. Gerado por `tools/gerar_cartuchos.py`.
+
+Por ser mais alto que os outros (256 px), o cartucho desce e a pílula do nome também (`cartucho_cy` e `nome_cy`, em `insertLauncher.c`): o cartucho fica centrado em y = 214 e o nome em y = 398, entre o topo e as ações. Isso vale na biblioteca, nas Opções, em Posicionar arte e nas telas de busca de capa.
 
 ### Posicionar arte
 
