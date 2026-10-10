@@ -3237,14 +3237,16 @@ int main(int argc, char **argv)
                 desenhar_pilha(sistema, pos, 0, 0);
                 desenhar_nome(sistema, 0);
             }
-            // Posicao no carrossel: o numero tem a largura do total (fonte
+            desenhar_topo(SISTEMAS[sistema].rotulo, NULL);
+            desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
+            // Posicao no carrossel, no centro da base: o numero tem a largura do total (fonte
             // monoespacada), entao a pilula nao muda de tamanho ao andar
             char posicao[16];
             int total = tam_pilha[sistema];
             snprintf(posicao, sizeof(posicao), "%*d/%d", snprintf(NULL, 0, "%d", total), foco_pilha[sistema] + 1,
                      total);
-            desenhar_topo(SISTEMAS[sistema].rotulo, posicao);
-            desenhar_acoes("X", "Ajustes", 0, "Y", "Opções");
+            item_t contador[] = {{IT_TEXTO, posicao, 0, COR_TEXTO_SECUNDARIO}};
+            chip(320, BASE_CY, ANCORA_CENTRO, 0, contador, 1);
             letra_na_tela = SDL_GetTicks() < letra_ate;
             if (letra_na_tela) {
                 // pilula atras da letra: sobre o texto do label ela ficava ilegivel
