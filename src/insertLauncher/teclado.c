@@ -16,6 +16,7 @@
 #define FILEIRAS_CARACTERES 4
 #define FILEIRAS (FILEIRAS_CARACTERES + 1)
 #define NUM_CAMADAS 3
+#define TECLADO_SELECAO_FOLGA 2 // px de realce em volta do texto selecionado
 
 // Todo o ASCII imprimivel cabe nas tres camadas (o espaco tem tecla propria)
 static const char *const CAMADAS[NUM_CAMADAS][FILEIRAS_CARACTERES] = {
@@ -39,6 +40,7 @@ static struct {
     int min, max;
     int camada, fileira, coluna;
     Uint32 ultimo_b; // ms do ultimo B: segurado, ele apaga tudo mas nao volta
+    bool selecionado; // texto inicial em realce: o proximo caractere ou B substitui/limpa tudo
 } t;
 
 static especial_t especial_na(int coluna)
@@ -63,8 +65,14 @@ void teclado_abrir(const char *titulo, const char *rotulo, const char *acao, con
 
 const char *teclado_texto(void) { return t.texto; }
 
+void teclado_selecionar_tudo(void) { t.selecionado = t.texto[0] != '\0'; }
+
 static void inserir(char c)
 {
+    if (t.selecionado) { // o primeiro caractere substitui o texto selecionado
+        t.texto[0] = '\0';
+        t.selecionado = false;
+    }
     size_t n = strlen(t.texto);
     if ((int)n >= t.max) {
         snprintf(t.aviso, sizeof(t.aviso), "Máximo de %d caracteres.", t.max);
@@ -76,6 +84,11 @@ static void inserir(char c)
 
 static void apagar(void)
 {
+    if (t.selecionado) { // apagar com selecao limpa tudo de uma vez
+        t.texto[0] = '\0';
+        t.selecionado = false;
+        return;
+    }
     size_t n = strlen(t.texto);
     if (n > 0)
         t.texto[n - 1] = '\0';
@@ -197,6 +210,14 @@ static void desenhar_campo(void)
     while (*inicio && largura_texto(fonte_body, visivel) > livre)
         snprintf(visivel, sizeof(visivel), "…%s", ++inicio);
     int tx = x + PILULA_PADDING;
+    if (t.selecionado) { // realce atras do texto; sem cursor
+        SDL_Rect sel = {tx - TECLADO_SELECAO_FOLGA, cy - TIPO_BODY / 2 - TECLADO_SELECAO_FOLGA,
+                        largura_texto(fonte_body, visivel) + 2 * TECLADO_SELECAO_FOLGA,
+                        TIPO_BODY + 2 * TECLADO_SELECAO_FOLGA};
+        SDL_FillRect(screen, &sel, mapear(screen, COR_ACAO));
+        texto(fonte_body, visivel, COR_ACAO_TEXTO, tx, cy, false);
+        return;
+    }
     texto(fonte_body, visivel, COR_TEXTO, tx, cy, false);
     SDL_Rect cursor = {tx + (t.texto[0] ? largura_texto(fonte_body, visivel) : 0), cy - TIPO_BODY / 2, BORDA,
                        TIPO_BODY};
@@ -252,7 +273,7 @@ void teclado_desenhar(void)
 
     acao_start();
     item_t dir[] = {{IT_BOTAO, "B", 0, 0},
-                    {IT_TEXTO, t.texto[0] ? "Apagar" : "Voltar", 0, 0},
+                    {IT_TEXTO, t.selecionado ? "Apagar tudo" : t.texto[0] ? "Apagar" : "Voltar", 0, 0},
                     {IT_BOTAO, "Y", 0, 0},
                     {IT_TEXTO, "Espaço", 0, 0}};
     chip(640 - MARGEM, BASE_CY, ANCORA_DIR, 0, dir, 4);

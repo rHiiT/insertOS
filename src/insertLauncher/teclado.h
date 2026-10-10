@@ -23,4 +23,9 @@ teclado_resultado_t teclado_tecla(SDLKey k);
 void teclado_desenhar(void);
 const char *teclado_texto(void);
 
+// Opcional, logo apos teclado_abrir: seleciona o texto inicial (realce). O
+// primeiro caractere digitado o substitui e B/Apagar limpa tudo de uma vez;
+// mover o foco entre as teclas mantem a selecao. Sem chamar, nada muda.
+void teclado_selecionar_tudo(void);
+
 #endif

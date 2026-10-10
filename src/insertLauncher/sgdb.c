@@ -856,7 +856,7 @@ static void concluir_busca(void)
         snprintf(l1, sizeof(l1), "Nada encontrado para “%s”.", termo);
         registro_resultado(REG_LAUNCHER, "capa_busca", "nada_encontrado", REGISTRO_SEM_MS, "pedido=busca termo=%s",
                            termo);
-        mostrar_aviso((aviso_t){{l1, "Envie uma imagem pelo celular,", "em Conectar celular."}, IC_CAPAS},
+        mostrar_aviso((aviso_t){{l1, "Tente digitar outro nome.", "Ou envie a imagem pelo celular."}, IC_CAPAS},
                       false, ET_FECHADO);
         aviso_digitar = true;
         return;
@@ -901,9 +901,8 @@ static void concluir_grades(void)
         bool largo = plano[0].fonte == FONTE_LARGA;
         registro_resultado(REG_LAUNCHER, "capa_busca", "sem_formato", REGISTRO_SEM_MS, "pedido=grades nome=%s",
                            jogos[jogo_idx].nome);
-        mostrar_aviso((aviso_t){{"Nenhuma capa neste formato.",
-                                 largo ? "Este jogo não tem capas largas" : "Sem capas quadradas, verticais",
-                                 largo ? "em PNG no SteamGridDB." : "nem ícones no SteamGridDB."},
+        mostrar_aviso((aviso_t){{largo ? "Nenhuma capa larga para este jogo." : "Nenhuma capa neste formato.",
+                                 "Tente digitar outro nome.", "Ou envie a imagem pelo celular."},
                                 IC_CAPAS},
                       false, depois);
         aviso_digitar = true;
@@ -1156,6 +1155,7 @@ static void abrir_digitar(void)
         return;
     digitar_volta = etapa;
     teclado_abrir("SteamGridDB", "Nome do jogo", "Buscar", termo, 1, MAX_NOME - 1);
+    teclado_selecionar_tudo(); // trocar o nome e o caso comum: digitar ja substitui
     etapa = ET_DIGITAR;
 }
 
@@ -1165,14 +1165,15 @@ static void buscar_digitado(const char *texto)
     cancelar_pedido();
     liberar_grades();
     num_achados = 0;
+    digitar_volta = ET_FECHADO; // lista e capas antigas se foram: cancelar o teclado depois fecha a tela
     snprintf(termo, sizeof(termo), "%s", texto);
     registro_evento(REG_LAUNCHER, "capa_busca_digitada", "sistema=%s nome=%s", SISTEMAS[jogos[jogo_idx].sistema].chave,
                     jogos[jogo_idx].nome);
     url_busca(termo, url, sizeof(url));
     if (!pedir(PED_BUSCA, 0, url, true))
-        falha_pedido(ET_FECHADO);
+        falha_pedido(ET_DIGITAR);
     else
-        esperar("Buscando", termo, ET_FECHADO);
+        esperar("Buscando", termo, ET_DIGITAR); // B cancela e volta ao teclado, com o texto digitado
 }
 
 // ----------------------------------------------------------------- teclas
@@ -1186,13 +1187,15 @@ void sgdb_tecla(SDLKey k)
             buscar_digitado(teclado_texto());
         else if (r == TECLADO_CANCELA) {
             etapa = digitar_volta;
-            if (etapa == ET_GRADES)
+            if (etapa == ET_FECHADO)
+                sgdb_fechar();
+            else if (etapa == ET_GRADES)
                 proxima_previa(); // as previas que faltam seguem baixando
         }
         break;
     }
     case ET_MENSAGEM:
-        if (k == BTN_X && aviso_digitar)
+        if ((k == BTN_A || k == BTN_X) && aviso_digitar)
             abrir_digitar();
         else if (k == BTN_B || k == BTN_A) {
             etapa = volta;
@@ -1312,7 +1315,7 @@ static void pilula_cartucho(const char *s, sistema_t sis)
 static void acoes_com_digitar(const char *rotulo_esq, const char *botao_esq, const char *rotulo_dir)
 {
     const item_t esq[] = {{IT_BOTAO, botao_esq, 0, 0}, {IT_TEXTO, rotulo_esq, 0, 0}};
-    const item_t meio[] = {{IT_BOTAO, "X", 0, 0}, {IT_TEXTO, "Digitar", 0, 0}};
+    const item_t meio[] = {{IT_BOTAO, "X", 0, 0}, {IT_TEXTO, "Digitar nome", 0, 0}};
     const item_t dir[] = {{IT_BOTAO, "B", 0, 0}, {IT_TEXTO, rotulo_dir, 0, 0}};
     chip(MARGEM, BASE_CY, ANCORA_ESQ, COR_ACAO, esq, 2);
     chip(320, BASE_CY, ANCORA_CENTRO, 0, meio, 2);
@@ -1336,7 +1339,7 @@ static void desenhar_aviso(void)
     texto_cortado(fonte_body, aviso[1], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA2_CY, 640 - 2 * MARGEM, true);
     texto_cortado(fonte_body, aviso[2], COR_TEXTO_SECUNDARIO, 320, AVISO_LINHA3_CY, 640 - 2 * MARGEM, true);
     if (aviso_digitar)
-        desenhar_acoes("X", "Digitar o nome", COR_ACAO, "B", "Voltar");
+        desenhar_acoes("A", "Digitar o nome", COR_ACAO, "B", "Voltar");
     else
         desenhar_acoes("B", "Voltar", 0, NULL, NULL);
 }
