@@ -885,6 +885,21 @@ int ler_bateria(void)
     return nivel;
 }
 
+// Fundo com a grade de pontos (cor da borda), desenhado uma vez: a cada
+// quadro so se copia esta superficie.
+static void fazer_fundo_grade(void)
+{
+    if (fundo_grade)
+        SDL_FreeSurface(fundo_grade);
+    fundo_grade = SDL_ConvertSurface(screen, screen->format, SDL_SWSURFACE);
+    SDL_FillRect(fundo_grade, NULL, mapear(fundo_grade, COR_FUNDO));
+    for (int y = GRADE_PASSO / 2; y < 480; y += GRADE_PASSO)
+        for (int x = GRADE_PASSO / 2; x < 640; x += GRADE_PASSO) {
+            SDL_Rect p = {x, y, GRADE_PONTO, GRADE_PONTO};
+            SDL_FillRect(fundo_grade, &p, mapear(fundo_grade, COR_BORDA));
+        }
+}
+
 // Troca o tema e refaz o que guarda cor do tema: a sombra dos moldes, os
 // cartuchos compostos no cache (os vizinhos desbotam para o fundo) e o fundo.
 static void aplicar_tema(const tema_t *novo)
@@ -902,17 +917,7 @@ static void aplicar_tema(const tema_t *novo)
     }
     usar_estilos();
 
-    // Fundo com a grade de pontos (cor da borda), desenhado uma vez: a cada
-    // quadro so se copia esta superficie.
-    if (fundo_grade)
-        SDL_FreeSurface(fundo_grade);
-    fundo_grade = SDL_ConvertSurface(screen, screen->format, SDL_SWSURFACE);
-    SDL_FillRect(fundo_grade, NULL, mapear(fundo_grade, COR_FUNDO));
-    for (int y = GRADE_PASSO / 2; y < 480; y += GRADE_PASSO)
-        for (int x = GRADE_PASSO / 2; x < 640; x += GRADE_PASSO) {
-            SDL_Rect p = {x, y, GRADE_PONTO, GRADE_PONTO};
-            SDL_FillRect(fundo_grade, &p, mapear(fundo_grade, COR_BORDA));
-        }
+    fazer_fundo_grade();
 }
 
 // O celular (Conectar celular > Ajustes) muda o tema e a imagem direto no
@@ -2466,6 +2471,36 @@ static SDLKey tecla_roteiro(char c)
 
 // ------------------------------------------------- menu rapido no jogo
 //
+// insertLauncher --fundo-jogo <arquivo-estado> <rom>
+// Gera o fundo e o marcador de tela cheia de um jogo sem abrir o launcher (sem
+// video): o runtime.sh chama quando o jogo abre fora da biblioteca, como o
+// resumo ao ligar o aparelho, e o /tmp (onde o launcher os grava ao inserir o
+// cartucho) esta vazio. Le o tema e a imagem do estado, como o launcher.
+static int modo_fundo_jogo(int argc, char **argv)
+{
+    if (argc < 4) {
+        fprintf(stderr, "uso: %s --fundo-jogo <arquivo-estado> <rom>\n", argv[0]);
+        return 2;
+    }
+    jogo_t j;
+    memset(&j, 0, sizeof(j));
+    snprintf(j.caminho, sizeof(j.caminho), "%s", argv[3]);
+    j.sistema = NUM_SISTEMAS;
+    for (int s = 0; s < NUM_SISTEMAS; s++) {
+        char pasta[64];
+        snprintf(pasta, sizeof(pasta), "/Roms/%s/", SISTEMAS[s].pasta);
+        if (strstr(argv[3], pasta))
+            j.sistema = s;
+    }
+    if (j.sistema == NUM_SISTEMAS)
+        return 1; // ROM fora das pastas conhecidas: sem fundo
+    screen = superficie_32(640, 480);
+    carregar_estado(argv[2]); // tema e imagem
+    fazer_fundo_grade();
+    gerar_fundo_jogo(&j);
+    return 0;
+}
+
 // insertLauncher --menu-rapido <pasta-res> <fonte.otf> <arquivo-estado>
 //                [--fb <dispositivo>] [--fundo <imagem>] [--jogo <rom>]
 //
@@ -2679,6 +2714,8 @@ int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
+    if (argc > 1 && strcmp(argv[1], "--fundo-jogo") == 0)
+        return modo_fundo_jogo(argc, argv);
     // insertLauncher --historico <rom>: o runtime.sh guarda as versoes do
     // save antes e depois de cada jogo (biblioteca.h). Sem SDL.
     if (argc > 2 && strcmp(argv[1], "--historico") == 0) {
