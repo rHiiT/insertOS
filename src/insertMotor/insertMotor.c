@@ -44,6 +44,7 @@
 #include "audio.h"
 #include "core.h"
 #include "entrada.h"
+#include "registro/registro.h"
 #include "saves.h"
 #include "simulador.h"
 #include "tela.h"
@@ -204,6 +205,27 @@ static void medicao_zerar(medicao_t *m)
 }
 
 static long long t_inicio;
+// ms desde o inicio em cada etapa da abertura (registro de uso: evento "abertura")
+static long long f_sdl, f_tela, f_video, f_core, f_jogo;
+
+static long long ms_desde_inicio(void)
+{
+    return (agora_us() - t_inicio) / 1000;
+}
+
+// Sinal de falha (SEGV, BUS, ABRT...): deixa o numero no motor.log, que o runtime
+// guarda ao ver o jogo cair, e segue com o comportamento padrao (core dump, codigo 128+n).
+// So write(): nada mais e seguro dentro de um tratador de sinal.
+static void ao_falhar(int sinal)
+{
+    char msg[] = "[motor] FALHA: sinal 00\n";
+    msg[sizeof(msg) - 4] = '0' + (sinal / 10) % 10;
+    msg[sizeof(msg) - 3] = '0' + sinal % 10;
+    if (write(2, msg, sizeof(msg) - 1) < 0)
+        _exit(128 + sinal);
+    signal(sinal, SIG_DFL);
+    raise(sinal);
+}
 
 // "+1234 ms etapa": onde o tempo de abertura do jogo vai
 static void marca(const char *etapa)
@@ -244,16 +266,21 @@ int main(int argc, char **argv)
     // Video primeiro: o fundo do launcher aparece na hora, enquanto o core e a
     // ROM carregam (no aparelho, o gpSP leva mais de um segundo), em vez do
     // painel CARREGANDO do runtime.sh.
+    int falhas[] = {SIGSEGV, SIGBUS, SIGABRT, SIGFPE, SIGILL};
+    for (size_t i = 0; i < sizeof(falhas) / sizeof(falhas[0]); i++)
+        signal(falhas[i], ao_falhar);
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
     sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
     SDL_WM_SetCaption("insertMotor", NULL);
+    f_sdl = ms_desde_inicio();
     // A tela (tela.c) mostra o jogo pelo MI_GFX no aparelho: gira 180 graus
     // (painel de cabeca para baixo) e amplia sem gastar a CPU
     if (!tela_iniciar(sim_escala)) {
         fprintf(stderr, "[motor] nao abriu o video: %s\n", SDL_GetError());
         return 1;
     }
+    f_tela = ms_desde_inicio();
     video_iniciar();
     // Pasta do launcher (INSERT_FUNDO, ou /tmp): insert_cheia liga a tela cheia
     // e insert_fundo.raw e o fundo das bordas
@@ -266,10 +293,12 @@ int main(int argc, char **argv)
     // Faixas em volta do jogo (pixel perfect ou tela cheia): o proprio quadro, borrado
     tela_fundo_borrado(true);
     marca("video aberto");
+    f_video = ms_desde_inicio();
 
     if (!core_abrir(&core, caminho_core))
         return 1;
     marca("core carregado");
+    f_core = ms_desde_inicio();
     struct retro_system_info info;
     memset(&info, 0, sizeof(info));
     core.get_system_info(&info);
@@ -306,6 +335,7 @@ int main(int argc, char **argv)
         return 1;
     }
     marca("jogo carregado");
+    f_jogo = ms_desde_inicio();
     core.get_system_av_info(&amb.av);
     core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
 
@@ -401,6 +431,12 @@ int main(int argc, char **argv)
             if (!primeiro_quadro) {
                 primeiro_quadro = true;
                 marca("primeiro quadro");
+                const char *nome_rom = strrchr(rom, '/');
+                registro_evento("motor", "abertura",
+                                "arquivo=%s sdl_ms=%lld tela_ms=%lld video_ms=%lld core_ms=%lld jogo_ms=%lld "
+                                "primeiro_quadro_ms=%lld desde_boot_ms=%lld",
+                                nome_rom ? nome_rom + 1 : rom, f_sdl, f_tela, f_video, f_core, f_jogo,
+                                ms_desde_inicio(), registro_inicio());
             }
             video_apresentar();
         }
