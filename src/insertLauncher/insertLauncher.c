@@ -778,6 +778,7 @@ static cache_t *obter(sistema_t s, int pos)
             livre = c;
         }
     }
+    Uint32 t_falta = SDL_GetTicks();
     liberar_cache(livre);
     livre->indice = idx;
     // a capa e lida do disco uma vez e serve ao foco e aos dois vizinhos
@@ -787,6 +788,7 @@ static cache_t *obter(sistema_t s, int pos)
         livre->vizinho[l] = compor_vizinho(s, jogos[idx].nome, capa, jogos[idx].capa_x, jogos[idx].capa_y, l);
     if (capa)
         SDL_FreeSurface(capa);
+    reg_nav_cache(SDL_GetTicks() - t_falta);
     return livre;
 }
 
@@ -2451,6 +2453,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_SISTEMA,
                ANIM_INSERIR,
                ANIM_EJETAR } anim_t;
+static const char *const NOME_ANIM[] = {"nenhuma", "carrossel", "sistema", "inserir", "ejetar"}; // na ordem de anim_t
 
 // Modo de verificacao sem aparelho: INSERT_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
@@ -3298,6 +3301,7 @@ int main(int argc, char **argv)
         }
 
         Uint32 t_quadro = SDL_GetTicks();
+        anim_t anim_do_quadro = anim; // o fim da animacao (abaixo) ainda conta este quadro
         double prog = anim_dur ? (double)(t_quadro - anim_t0) / anim_dur : 1;
         if (prog > 1)
             prog = 1;
@@ -3468,6 +3472,10 @@ int main(int argc, char **argv)
         }
 
         Uint32 ms = SDL_GetTicks() - t_quadro;
+        if (anim_do_quadro != ANIM_NENHUMA)
+            reg_nav_quadro(NOME_ANIM[anim_do_quadro], anim_t0, t_quadro, ms);
+        else
+            reg_nav_fim();
         quadros++;
         soma_ms += ms;
         if (ms > pior_ms)

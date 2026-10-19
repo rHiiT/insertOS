@@ -52,6 +52,7 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `launcher_fechado` | `motivo`: `retroarch` (ajustes do RetroArch) ou `saiu` (desligou, janela fechada) | ms aberto. Não aparece quando um jogo entra (vale o `jogo_inserido`) |
 | `tela_aberta` | `tela`: `ajustes`, `wifi`, `conectar`, `buscar_capas`, `controles`, `sobre`, `opcoes`, `apagar`, `atalhos`, `vazio`, `biblioteca`; `anterior` | ms que a `anterior` ficou aberta |
 | `sistema_trocado` | `de`, `para` (L1/R1) | |
+| `navegacao` | `tipo` (`carrossel`, `sistema`, `inserir`, `ejetar`), `quadros`, `resposta_ms` (da tecla ao 1º quadro), `render_medio_ms`, `render_pior_ms`, `intervalo_pior_ms` (maior espaço entre dois quadros seguidos: é o que aparece como travadinha), `cache_faltas`, `cache_ms`, `cache_pior_ms` (capas lidas do disco fora do cache durante a animação) | `ok`; ms da animação inteira (tecla segurada vira um evento só, não um por passo) |
 | `jogo_inserido` | `sistema`, `nome`, `arquivo`, `capa` (a que o cartucho mostra: `jogo`, `cartao`, `gerada`), `escolha` (`auto` ou a escolhida nas Opções), `na_biblioteca_ms` | `ok`; ms do A até o launcher sair (inclui o mapa dos controles) |
 | `capturas_aberto` | `sistema`, `nome`, `total` (capturas do jogo, MENU+R1) | |
 | `captura_apagada` | `sistema`, `nome`, `arquivo`, `restantes` | |
