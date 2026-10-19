@@ -145,6 +145,27 @@ registro() {
     return 0
 }
 
+# Bateria do momento: um evento "bateria" com nivel (%), tensao (mV) e se carrega, do axp_test
+# (o mesmo do diagnostico). Um processo curto: so em momentos raros e de preferencia em segundo plano
+# (registro_bateria runtime jogo_aberto &). Sem axp_test, fica o nivel do batmon (/tmp/percBat).
+registro_bateria() {
+    _rb_out=$(cd /customer/app 2> /dev/null && ./axp_test 2> /dev/null)
+    _rb_nivel=${_rb_out#*\"battery\":}
+    _rb_nivel=${_rb_nivel%%[!0-9]*}
+    _rb_tensao=${_rb_out#*\"voltage\":}
+    _rb_tensao=${_rb_tensao%%[!0-9]*}
+    _rb_carga=${_rb_out#*\"charging\":}
+    _rb_carga=${_rb_carga%%[!0-9]*}
+    case $_rb_out in
+    *battery*) ;;
+    *)
+        _rb_nivel="" _rb_tensao="" _rb_carga=""
+        read -r _rb_nivel 2> /dev/null < /tmp/percBat
+        ;;
+    esac
+    registro "$1" bateria "momento=$2" "nivel=${_rb_nivel:--1}" "tensao_mv=${_rb_tensao:--1}" "carregando=${_rb_carga:--1}"
+}
+
 # Chamado como comando (nao com "."): grava um evento e sai
 case "${0##*/}" in
 registro.sh) registro "$@" ;;

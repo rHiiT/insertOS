@@ -158,6 +158,7 @@ main() {
     # ms: do kernel ate aqui (o launcher abre em seguida)
     registro runtime sistema_ligado "modelo=$DEVICE_ID" "versao=$(cat $sysdir/onionVersion/version.txt 2> /dev/null)" \
         "ms=$(registro_ms)"
+    registro_bateria runtime ligado &
     # Main runtime loop
     while true; do
         state_change check_main_ui
@@ -519,6 +520,7 @@ launch_game() {
             if [ $is_game -eq 1 ]; then
                 registro_jogo
                 registro runtime jogo_aberto "sistema=$reg_sistema" "core=$reg_core" "arquivo=${rompath##*/}"
+                registro_bateria runtime jogo_aberto &
                 t_jogo=$(registro_ms)
             fi
 
@@ -571,6 +573,10 @@ launch_game() {
         fi
         registro runtime jogo_fechado "sistema=$reg_sistema" "core=$reg_core" "arquivo=${rompath##*/}" \
             "codigo=$retval" "resultado=$reg_resultado" $reg_ms
+        registro_bateria runtime jogo_fechado &
+        if [ "$reg_resultado" = fechou_sozinho ]; then
+            guardar_falha "$retval" "$reg_sistema" "$reg_core" "${rompath##*/}"
+        fi
     fi
 
     if [ $retval -eq 404 ]; then
@@ -586,6 +592,24 @@ launch_game() {
 
 # Sistema (pasta do Emu) e core do jogo, para o registro de uso: o core do
 # .game_config (override_game_core) ou o que o launch.sh chama
+# Jogo que caiu sozinho (sinal, nao o desligar do keymon): alem do jogo_fechado, um evento
+# jogo_falhou com o sinal (11 = SEGV, 7 = BUS, 6 = ABRT) e o arquivo falha_<mono>.txt com a cauda do
+# motor.log, para ver o que o motor disse antes de cair. Guarda so as 5 ultimas.
+guardar_falha() {
+    _gf_dir=$sysdir/logs
+    _gf_arq=$_gf_dir/falha_$(registro_ms).txt
+    {
+        echo "codigo=$1 sinal=$(($1 - 128)) sistema=$2 core=$3 arquivo=$4"
+        echo "--- cauda do motor.log (so vale se o core e do motor)"
+        tail -n 60 "$_gf_dir/motor.log" 2> /dev/null
+    } > "$_gf_arq" 2> /dev/null
+    registro runtime jogo_falhou "sistema=$2" "core=$3" "arquivo=$4" "codigo=$1" "sinal=$(($1 - 128))" \
+        "log=${_gf_arq##*/}"
+    ls -t "$_gf_dir"/falha_*.txt 2> /dev/null | tail -n +6 | while read -r _gf_velho; do
+        rm -f "$_gf_velho"
+    done
+}
+
 registro_jogo() {
     reg_sistema=${launch_script%/*}
     reg_sistema=${reg_sistema##*/}
