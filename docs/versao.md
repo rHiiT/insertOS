@@ -30,3 +30,5 @@ A numeração é do insertOS, independente da do Onion. A versão do Onion de qu
 ## Atualização no aparelho
 
 A atualização pela rede (OTA) herdada do Onion está **desligada** (`script/ota_update.sh`): ela consultava os releases do `OnionUI/Onion` e instalaria o Onion por cima do insertOS, e o repositório do insertOS é privado (o aparelho não conseguiria baixar dele). Atualizar é copiar um release novo para o cartão.
+
+**Pelo PC, sem refazer a instalação**: `tools/instalar-no-cartao.sh` (cartão montado em `/run/media/$USER/ORANGEOS`) abre o zip do release (o mais novo de `release/`, ou `-z`), compara com o cartão, mostra o que muda (`-n` só mostra), guarda os arquivos antigos em `~/backup-cartao-insertos/<data>/`, copia só o que mudou e confere tudo com `cmp`. Sem argumentos, só mexe em `.tmp_update/` e **não** toca `config/` (ajustes) nem `logs/`; jogos, saves, capas e temas nunca entram. Para incluir um arquivo de `config/`, ou para acelerar (a comparação lê o cartão inteiro e leva minutos), passe os caminhos: `tools/instalar-no-cartao.sh .tmp_update/bin .tmp_update/runtime.sh`.
