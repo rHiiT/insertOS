@@ -42,7 +42,7 @@ Cada página de sistema de Ajustes › Controles (GB, GBC, GBA, PICO-8) passou a
 
 - **↑ / ↓** escolhe o botão do Miyoo (A, B, X, Y, L1, R1, L2, R2); **← / →** muda o botão do console que ele aperta, só entre os que o sistema tem (GB e GBC: A, B; GBA: A, B, L, R; PICO-8: X e O, que são o A e o B do core) ou **Nenhum**. **L1 / R1** trocam de sistema; **X** volta ao padrão; **B** volta. Cada mudança grava na hora o `<Saves>/CurrentProfile/config/remaps/<core>/<core>.btn`, com as oito linhas explícitas.
 - À direita, "Não mudam": direcional, START, SELECT (menos no PICO-8) e MENU.
-- **Aviso:** se o core do sistema não está em `config/motor_cores.conf`, a página diz "Este sistema abre no RetroArch. O mapa vale no insertMotor." O arquivo é gravado do mesmo jeito, para valer quando o motor for ligado.
+- **Aviso:** se o core do sistema não está em `config/motor_cores.conf`, a página diz "O mapa ainda não vale neste sistema." (o sistema abre no RetroArch, e o mapa só vale no insertMotor; a tela não cita o RetroArch) O arquivo é gravado do mesmo jeito, para valer quando o motor for ligado.
 - **Tela antes do jogo:** com o motor ligado para o sistema, o mapa que aparece ao inserir o cartucho vem do `.btn` (por exemplo "(A) (X) → A"); senão continua o mapa fixo do RetroArch.
 - O padrão do PICO-8 ainda está em revisão: hoje cada botão é ele mesmo.
 

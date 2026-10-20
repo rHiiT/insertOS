@@ -10,7 +10,7 @@
 - **MENOR** sobe com funcionalidades novas; **CORREÇÃO**, só com correções.
 - **Pré-releases** para teste no aparelho: `-alpha.N` (primeiros testes, pode faltar coisa) e `-beta.N` (completa, em teste). Ex.: `0.1.0-alpha.1` → `0.1.0-alpha.2` → `0.1.0-beta.1` → `0.1.0`.
 
-A numeração é do insertOS, independente da do Onion. A versão do Onion de que ele partiu fica registrada à parte (`ONION_BASE`) e aparece em Ajustes › Sobre ("Baseado em").
+A numeração é do insertOS, independente da do Onion. A versão do Onion de que ele partiu fica registrada à parte (`ONION_BASE`, em `base.txt`) só para o diagnóstico: as telas não citam o Onion nem o RetroArch (o crédito fica no README).
 
 ## Onde a versão vive
 
