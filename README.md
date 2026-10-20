@@ -2,7 +2,7 @@
 
 SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game Boy, Game Boy Color, Game Boy Advance**) e no **PICO-8**.
 
-A proposta é ser **simples e amigável**: copiar os jogos para o cartão SD e jogar, com bons padrões e cada escolha clara. A biblioteca é um carrossel de cartuchos em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
+A proposta é ser **simples e amigável**: copiar os jogos para o cartão SD e jogar, com bons padrões e cada escolha clara. A biblioteca é um carrossel de cartuchos 3D em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
 
 > Em desenvolvimento inicial. Ainda não há imagem para instalar. Versão de teste: **0.1.0-alpha.5**: [como instalar](docs/instalacao.md), [mudanças](CHANGELOG.md), [versões](docs/versao.md).
 
@@ -26,7 +26,7 @@ Desacelerar não é perder nada. É reencontrar a paciência, o silêncio entre 
 - **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
 - **Jogar como no console original**: sem turbo, fast-forward, rewind ou save state; só os botões que o console tinha. Ao inserir o cartucho, uma tela mostra o mapa dos controles enquanto o jogo carrega. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
 - **Pixels nítidos**: escala inteira, sem filtro (GB, GBC e PICO-8 em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
-- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave. Sem capa, o label é gerado.
+- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave (só capas quadradas). Sem capa, o cartucho fica sem adesivo.
 - **Conectar celular**: o console cria a própria rede e mostra dois QR codes; o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves.
 - **Wi-Fi**: em Ajustes, desligado por padrão; lista as redes e a senha se digita num teclado na tela. Serve para buscar capas.
 - **Temas escuro e claro**, paleta zinc, fonte Departure Mono e ícones Lucide.
@@ -89,7 +89,7 @@ O insertOS é um **derivado do [Onion OS](https://github.com/OnionUI/Onion)**, c
 - Componentes de terceiros mantêm as próprias licenças (ver `third-party/` e `lib/`).
 - Fonte [Departure Mono](https://departuremono.com) de Helena Zhang, sob a SIL Open Font License 1.1 (ver `static/build/.tmp_update/res/fonts/DepartureMono-OFL.txt`).
 - Ícones do [Lucide](https://lucide.dev), sob a licença ISC (ver `src/insertLauncher/res/icones/LUCIDE-LICENSE.txt`).
-- Modelo 3D e textura do cartucho (estilo "3D" em Ajustes › Cartuchos): modelo de cartucho e caixa de Game Boy de [leafthief](https://leafthief.itch.io/gbcartridge), que libera o uso e pede crédito (ver `src/insertLauncher/res/cartucho-3d-CREDITO.txt`).
+- Modelo 3D e textura do cartucho: modelo de cartucho e caixa de Game Boy de [leafthief](https://leafthief.itch.io/gbcartridge), que libera o uso e pede crédito (ver `src/insertLauncher/res/cartucho-3d-CREDITO.txt`).
 - Servidor HTTP [CivetWeb](https://github.com/civetweb/civetweb) 1.16 e gerador de QR code [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) 1.8.0 de Project Nayuki, ambos sob a licença MIT (ver `third-party/civetweb/` e `third-party/qrcodegen/`; as licenças vão para o cartão em `.tmp_update/res/licencas/`).
 - Certificados raiz da Mozilla (`static/build/.tmp_update/etc/ssl/cacert.pem`, extraídos pelo projeto [curl](https://curl.se/docs/caextract.html)), sob a Mozilla Public License 2.0: verificam o TLS da busca de capas no SteamGridDB.
 - Capas buscadas no [SteamGridDB](https://www.steamgriddb.com) com a chave de API de cada pessoa. O insertOS não distribui nenhuma capa.

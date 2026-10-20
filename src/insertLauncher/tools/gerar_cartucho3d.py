@@ -3,6 +3,11 @@
 O launcher nao le .obj: a malha vira uma tabela de triangulos em
 `cartucho3d_modelo.h`, e a textura vai para `res/cartucho-3d.png`.
 
+Tambem desenha `res/cartucho-3d-frente.png`: o cartucho de frente, no tamanho
+e com a mesma conta do launcher (render_3d_frente). A pagina do celular o usa
+na previa da capa (/api/cartucho); o retangulo do label e a cor do rebaixo
+vazio saem no fim, para conferir com as constantes de index.html.
+
 Modelo de origem: cartucho e caixa de Game Boy de leafthief (https://leafthief.itch.io/gbcartridge).
 O arquivo traz tres pecas (caixa, cartucho deitado, cartucho em pe); so a
 peca escolhida (`--peca`, padrao 2: o cartucho em pe) entra.
@@ -15,6 +20,7 @@ descartar as faces de costas.
 UV: em pixels da textura, com y para baixo (o .obj usa y para cima).
 
 Uso: python3 -I gerar_cartucho3d.py <modelo.obj> <textura.png> <pasta-do-launcher>
+     (no launcher: `make res`, com o modelo de tools/cartucho-3d.obj)
      [--peca N] [--label x,y,w,h]
 """
 
@@ -26,6 +32,12 @@ from PIL import Image
 
 # Area do label na textura (pixels): o quadrado cinza-claro da frente do cartucho.
 LABEL_PADRAO = "20,91,29,28"
+
+# Iguais ao launcher: CARTUCHO_3D_ALTURA (tokens.h), C3D_CAMERA e
+# C3D_SEM_LABEL_SOMBRA (cartucho3d.c).
+ALTURA = 248
+CAMERA = 4.0
+SEM_LABEL_SOMBRA = 85
 
 
 def ler_pecas(caminho):
@@ -109,7 +121,9 @@ def main():
 
     lx, ly, lw, lh = (int(x) for x in a.label.split(","))
     destino = Path(a.launcher)
-    shutil.copyfile(a.textura, destino / "res" / "cartucho-3d.png")
+    textura = destino / "res" / "cartucho-3d.png"
+    if Path(a.textura).resolve() != textura.resolve():
+        shutil.copyfile(a.textura, textura)
     with open(destino / "cartucho3d_modelo.h", "w") as out:
         out.write("// Gerado por tools/gerar_cartucho3d.py: nao editar a mao.\n")
         out.write('// Modelo de cartucho de Game Boy de leafthief (https://leafthief.itch.io/gbcartridge).\n')
@@ -129,6 +143,49 @@ def main():
             out.write(f"    {{{cantos}}},\n")
         out.write("};\n\n#endif\n")
     print(f"{len(tris)} triangulos, textura {lado}px, largura {larg:.3f}, profundidade {prof:.3f}")
+    desenhar_frente(tris, tex.convert("RGBA"), larg, (lx, ly, lw, lh), destino / "res" / "cartucho-3d-frente.png")
+
+
+def desenhar_frente(tris, tex, larg, label, saida):
+    """O cartucho de frente, como render_3d_frente no launcher. De frente so a
+    face da frente aparece (as laterais ficam de perfil), e ela esta toda a
+    mesma distancia da camera: a textura mapeia sem correcao de perspectiva."""
+    # os mesmos numeros que o cabecalho guarda (6 casas)
+    tris = [[tuple(round(c, 6) for c in canto) for canto in t] for t in tris]
+    larg = round(larg, 6)
+    w = int(ALTURA * larg + 0.5) + ALTURA // 16
+    h = ALTURA + ALTURA // 16
+    cx, cy = w // 2, h // 2
+    foco = ALTURA * CAMERA
+    zf = max(c[2] for t in tris for c in t)
+    frente = [t for t in tris if all(abs(c[2] - zf) < 1e-6 for c in t)]
+    lx, ly, lw, lh = label
+    img = Image.new("RGBA", (w, h))
+    px, tx = img.load(), tex.load()
+    caixa = [w, h, -1, -1]
+    for t in frente:
+        p = [(cx + c[0] * foco / (CAMERA - c[2]), cy - c[1] * foco / (CAMERA - c[2]), c[3], c[4]) for c in t]
+        area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])
+        x0, x1 = int(min(q[0] for q in p)), int(max(q[0] for q in p)) + 1
+        y0, y1 = int(min(q[1] for q in p)), int(max(q[1] for q in p)) + 1
+        for y in range(max(y0, 0), min(y1, h - 1) + 1):
+            for x in range(max(x0, 0), min(x1, w - 1) + 1):
+                sx, sy = x + 0.5, y + 0.5
+                l0 = ((p[2][0] - p[1][0]) * (sy - p[1][1]) - (p[2][1] - p[1][1]) * (sx - p[1][0])) / area
+                l1 = ((p[0][0] - p[2][0]) * (sy - p[2][1]) - (p[0][1] - p[2][1]) * (sx - p[2][0])) / area
+                l2 = 1 - l0 - l1
+                if min(l0, l1, l2) < -1e-4:
+                    continue
+                u = min(max(int(l0 * p[0][2] + l1 * p[1][2] + l2 * p[2][2]), 0), tex.width - 1)
+                v = min(max(int(l0 * p[0][3] + l1 * p[1][3] + l2 * p[2][3]), 0), tex.height - 1)
+                px[x, y] = tx[u, v][:3] + (255,)
+                if lx <= u < lx + lw and ly <= v < ly + lh:
+                    caixa = [min(caixa[0], x), min(caixa[1], y), max(caixa[2], x), max(caixa[3], y)]
+    img.save(saida)
+    r, g, b = tex.load()[lx - 4, ly + lh // 2][:3]
+    vazio = tuple(c * SEM_LABEL_SOMBRA // 100 for c in (r, g, b))
+    print(f"frente {w}x{h}: label [{caixa[0]}, {caixa[1]}, {caixa[2] - caixa[0] + 1}, {caixa[3] - caixa[1] + 1}],"
+          f" rebaixo vazio #{vazio[0]:02X}{vazio[1]:02X}{vazio[2]:02X}")
 
 
 if __name__ == "__main__":

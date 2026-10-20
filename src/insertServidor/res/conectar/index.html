@@ -380,7 +380,7 @@ body { padding-top: env(safe-area-inset-top); }
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const CAPAS = { auto: "Automática", gerada: "Gerada", jogo: "Do jogo", cartao: "Do cartão" };
+const CAPAS = { auto: "Automática", gerada: "Sem capa", jogo: "Do jogo", cartao: "Do cartão" };
 let biblioteca = null, sistemaAtual = null, aberto = null;
 let entrou = false; // ja passou do PIN: perder a sessao depois disso e a tela ter fechado
 
@@ -698,34 +698,20 @@ function detalhe(sis, j) {
 
 // ------------------------------------------------- previa do cartucho
 //
-// Mesmas regras do launcher (insertLauncher.c): molde do sistema, area do
-// label, capa recortada pelo centro ou, sem capa, o nome sobre uma cor da
-// paleta escolhida pelo CRC32 do nome.
-const LABEL = { gb: [28, 44, 168, 160], gbc: [28, 56, 168, 160], gba: [20, 40, 192, 96], pico8: [16, 16, 128, 128] };
-const PALETA = ["#C83C2E", "#E89A1E", "#2E8B57", "#246BB8", "#7A3EA8", "#D95D8C", "#1E9A9A", "#EED89E"];
-const moldes = {};
-
-function crc32(texto) {
-  let crc = 0xFFFFFFFF;
-  for (const b of new TextEncoder().encode(texto)) {
-    crc ^= b;
-    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
-  }
-  return (~crc) >>> 0;
-}
-
-function labelClaro(hex) {
-  const c = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255)
-    .map(v => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
-}
+// Mesmas regras do launcher (insertLauncher.c): o cartucho 3D de frente
+// (/api/cartucho, igual em todos os sistemas), a capa recortada pelo centro na
+// area do label ou, sem capa, o rebaixo vazio no cinza do plastico.
+// Os numeros saem de src/insertLauncher/tools/gerar_cartucho3d.py (make res).
+const LABEL = [44, 73, 149, 143];
+const SEM_CAPA = "#63605B";
+let molde = null;
 
 function carregarImagem(url) {
   return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
 }
 
 // De onde vem a imagem da capa: a do cartao (Imgs), a do proprio .p8.png ou
-// nenhuma (gerada). Automatica: a do jogo, depois a do cartao.
+// nenhuma (sem capa). Automatica: a do jogo, depois a do cartao.
 function fonteDaCapa(sis, j, capa) {
   const p8png = sis.chave === "pico8" && /\.p8\.png$/i.test(j.arquivo);
   if (capa === "cartao") return "cartao";
@@ -735,15 +721,15 @@ function fonteDaCapa(sis, j, capa) {
 }
 
 async function desenharCartucho(tela, sis, j, capa) {
-  moldes[sis.chave] = moldes[sis.chave] || carregarImagem("/api/cartucho?sistema=" + sis.chave);
-  const molde = await moldes[sis.chave];
-  if (!molde) { tela.hidden = true; return; }
-  tela.width = molde.width;
-  tela.height = molde.height;
+  molde = molde || carregarImagem("/api/cartucho");
+  const img0 = await molde;
+  if (!img0) { tela.hidden = true; return; }
+  tela.width = img0.width;
+  tela.height = img0.height;
   const g = tela.getContext("2d");
   g.imageSmoothingEnabled = false;
-  g.drawImage(molde, 0, 0);
-  const [x, y, w, h] = LABEL[sis.chave];
+  g.drawImage(img0, 0, 0);
+  const [x, y, w, h] = LABEL;
   const fonte = fonteDaCapa(sis, j, capa);
   const img = fonte && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&fonte=${fonte}&t=${Date.now()}`));
   if (img) {
@@ -757,29 +743,8 @@ async function desenharCartucho(tela, sis, j, capa) {
     g.drawImage(img, sx, sy, aw, ah, x, y, w, h);
     return;
   }
-  const cor = PALETA[crc32(j.nome) % PALETA.length];
-  g.fillStyle = cor;
+  g.fillStyle = SEM_CAPA;
   g.fillRect(x, y, w, h);
-  await document.fonts.load('22px "Departure Mono"');
-  g.font = '22px "Departure Mono", monospace';
-  g.fillStyle = labelClaro(cor) ? "#09090B" : "#FAFAFA";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  const max = Math.min(6, Math.floor((h - 12) / 22));
-  const linhas = [];
-  for (const p of j.nome.split(" ")) {
-    const atual = linhas.length ? linhas[linhas.length - 1] : null;
-    if (atual !== null && g.measureText(atual + " " + p).width <= w - 12) linhas[linhas.length - 1] = atual + " " + p;
-    else linhas.push(p);
-  }
-  if (linhas.length > max) {
-    linhas.length = max;
-    let u = linhas[max - 1];
-    while (u && g.measureText(u + "…").width > w - 12) u = u.slice(0, -1);
-    linhas[max - 1] = u + "…";
-  }
-  const y0 = y + (h - linhas.length * 22) / 2 + 11;
-  linhas.forEach((l, i) => g.fillText(l, x + w / 2, y0 + i * 22));
 }
 
 // A imagem vai reduzida para no maximo 384 px e em PNG: o launcher so le PNG

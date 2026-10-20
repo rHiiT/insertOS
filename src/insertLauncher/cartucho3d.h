@@ -16,7 +16,7 @@ typedef struct {
     float giro, inclinacao, rolagem;
 } pose3d_t;
 
-// Textura do modelo (res/cartucho-3d.png). Falso se faltar: o estilo 3D some.
+// Textura do modelo (res/cartucho-3d.png). Falso se faltar.
 bool c3d_carregar(const char *res);
 bool c3d_disponivel(void);
 
@@ -28,7 +28,7 @@ Uint32 c3d_cor_sem_label(void);
 int c3d_largura(int altura);
 
 // Desenha em `dst` (32 bits) centrado em (cx, cy), com `altura` px de cartucho
-// de frente. `label`: imagem do label (capa ou label gerado), esticada na area
+// de frente. `label`: imagem do label (a capa ou o rebaixo vazio), esticada na area
 // do label; NULL deixa o label da textura. `solido` != 0 pinta tudo numa cor
 // (0xRRGGBB | 0x1000000), para a sombra. Em superficie com alfa, o pixel
 // desenhado sai opaco e o resto fica como estava. `label_rect`, se dado,

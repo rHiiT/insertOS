@@ -50,11 +50,11 @@ typedef struct {
     Uint32 cor; // 0: cor padrao do tipo
 } item_t;
 
-// Molde de cartucho de cada sistema e a area do label (foco e vizinho).
+// Molde do cartucho (o modelo 3D de frente, cartucho3d.c) e a area do label
+// (foco e vizinho). Hoje e o mesmo em todos os sistemas.
 typedef struct {
     SDL_Surface *foco, *foco_sombra, *vizinho;
     SDL_Rect label_foco, label_vizinho;
-    bool tres_d; // cartucho 3D (cartucho3d.c): foco e vizinho sao o modelo de frente
 } molde_t;
 
 // Linha da tabela de atalhos (Ajustes > Controles e mapa do jogo): as teclas
@@ -111,9 +111,9 @@ void desenhar_qr(const char *conteudo, int cx, int y, int lado_max);
 void texto_cortado(TTF_Font *f, const char *s, Uint32 cor, int x, int y, int w, bool centralizado);
 void texto_andando(const char *s, Uint32 cor, int cy);
 bool salvar_png(const char *arquivo, const Uint8 *rgba, int w, int h);
-SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa, int fx, int fy);
+SDL_Surface *compor_foco(sistema_t s, SDL_Surface *capa, int fx, int fy);
 SDL_Surface *montar_previa(int s, const jogo_t *j);
-int cartucho_cy(sistema_t s); // centro do cartucho em foco e da pilula do nome: o cartucho alto (insert) desce
+int cartucho_cy(sistema_t s); // centro do cartucho em foco e da pilula do nome (iguais em todos os sistemas)
 int nome_cy(sistema_t s);
 void desenhar_tabela_atalhos(bool no_jogo); // Controles e tela do MENU segurado (atalhos.c)
 int ler_bateria(void);                      // 0 a 100, -1 sem informacao

@@ -104,10 +104,6 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define COR_AVISO (tema->aviso)
 #define COR_PERIGO (tema->perigo)
 
-// O label gerado tem cor propria (do nome do jogo), entao o texto dele nao muda com o tema
-#define COR_LABEL_TEXTO_ESCURO ZINC_950
-#define COR_LABEL_TEXTO_CLARO ZINC_50
-
 // tipo: Departure Mono so e nitida em multiplos de 11 px
 #define TIPO_BODY 22
 #define TIPO_DISPLAY 66
@@ -169,7 +165,7 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define LETRA_DURACAO 500
 #define LETRA_FUNDO 96 // quadrado atras da letra do salto (66 px + folga)
 
-// cartucho 3D (estilo "3D" em Ajustes > Cartuchos): so o do centro gira
+// cartucho 3D (o unico modelo): so o do centro gira
 #define CARTUCHO_3D_ALTURA 248 // px do cartucho de frente em foco (o vizinho, metade)
 #define GIRO_VELOCIDADE 90     // graus por segundo: uma volta a cada 4 s
 #define GIRO_ACELERACAO 600    // ms para sair de frente e chegar na velocidade

@@ -29,7 +29,8 @@ extern const sistema_info_t SISTEMAS[NUM_SISTEMAS];
 
 // De onde vem a imagem do label. AUTO usa a melhor disponivel: a do proprio
 // jogo (so PICO-8), a imagem do cartao (pasta Imgs, como o scraper do Onion
-// grava) e, sem nenhuma, o label gerado.
+// grava) e, sem nenhuma, o label vazio (CAPA_GERADA: a chave "gerada" segue
+// gravada no cartao, mas o cartucho fica sem adesivo, no cinza do plastico).
 typedef enum { CAPA_AUTO,
                CAPA_GERADA,
                CAPA_JOGO,
