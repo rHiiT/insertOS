@@ -54,6 +54,7 @@ typedef struct {
 typedef struct {
     SDL_Surface *foco, *foco_sombra, *vizinho;
     SDL_Rect label_foco, label_vizinho;
+    bool tres_d; // cartucho 3D (cartucho3d.c): foco e vizinho sao o modelo de frente
 } molde_t;
 
 // Linha da tabela de atalhos (Ajustes > Controles e mapa do jogo): as teclas

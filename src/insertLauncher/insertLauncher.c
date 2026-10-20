@@ -35,6 +35,7 @@
 #include "atalhos.h"
 #include "biblioteca.h"
 #include "capturas.h"
+#include "cartucho3d.h"
 #include "controles_jogo.h"
 #include "entrada_hw.h"
 #include "fb.h"
@@ -60,6 +61,7 @@ typedef enum { LADO_ESQ,
 typedef struct {
     int indice; // indice global em `jogos`, -1 se livre
     SDL_Surface *foco, *vizinho[NUM_LADOS];
+    SDL_Surface *label3d; // cartucho 3D: o label de `foco`, sem copia (ver label_do_foco)
 } cache_t;
 
 jogo_t jogos[MAX_JOGOS];
@@ -71,11 +73,14 @@ static int foco_pilha[NUM_SISTEMAS];
 
 molde_t moldes[NUM_SISTEMAS]; // o cartucho que cada sistema usa agora (copia de um dos estilos)
 // Os modelos de cartucho: um por sistema, na ordem de SISTEMAS (GB, GBC, GBA,
-// PICO-8), e o "insert" (corpo do GB, label vertical 2:3). Estilo de cada
-// sistema: o padrao e o do GB para todos; Ajustes > Cartuchos troca.
+// PICO-8), o "insert" (corpo do GB, label vertical 2:3) e o "3D" (modelo
+// girando, cartucho3d.c). Estilo de cada sistema: o padrao e o insert;
+// Ajustes > Cartuchos troca. Sem a textura do 3D, o estilo some (num_estilos).
 #define EST_INSERT NUM_SISTEMAS
-#define NUM_ESTILOS (NUM_SISTEMAS + 1)
+#define EST_3D (NUM_SISTEMAS + 1)
+#define NUM_ESTILOS (NUM_SISTEMAS + 2)
 static molde_t estilos[NUM_ESTILOS];
+static int num_estilos = NUM_ESTILOS - 1;
 static int estilo_cartucho[NUM_SISTEMAS]; // iniciado com EST_INSERT (o padrao) em main
 
 // O cartucho insert (328 px) e mais alto que o do GB (256): desce o cartucho e
@@ -83,8 +88,16 @@ static int estilo_cartucho[NUM_SISTEMAS]; // iniciado com EST_INSERT (o padrao) 
 int cartucho_cy(sistema_t s) { return moldes[s].foco->h > 280 ? 214 : CARTUCHO_CY; }
 int nome_cy(sistema_t s) { return moldes[s].foco->h > 280 ? 398 : NOME_CY; }
 
-static const char *estilo_chave(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].chave; }
-static const char *estilo_rotulo(int e) { return e == EST_INSERT ? "insert" : SISTEMAS[e].rotulo; }
+static const char *estilo_chave(int e)
+{
+    return e == EST_INSERT ? "insert" : e == EST_3D ? "3d"
+                                                    : SISTEMAS[e].chave;
+}
+static const char *estilo_rotulo(int e)
+{
+    return e == EST_INSERT ? "insert" : e == EST_3D ? "3D"
+                                                    : SISTEMAS[e].rotulo;
+}
 static cache_t cache[NUM_SISTEMAS][JANELA_CACHE];
 TTF_Font *fonte_body, *fonte_display;
 SDL_Surface *screen;
@@ -267,7 +280,7 @@ static int carregar_estado(const char *arquivo)
             for (int s = 0; s < NUM_SISTEMAS; s++)
                 if (strlen(SISTEMAS[s].chave) == (size_t)(tab - linha - 9) &&
                     strncmp(linha + 9, SISTEMAS[s].chave, tab - linha - 9) == 0)
-                    for (int e = 0; e < NUM_ESTILOS; e++)
+                    for (int e = 0; e < num_estilos; e++)
                         if (strcmp(tab + 1, estilo_chave(e)) == 0)
                             estilo_cartucho[s] = e;
             continue;
@@ -691,14 +704,28 @@ static void usar_estilos(void)
         moldes[s] = estilos[estilo_cartucho[s]];
 }
 
+// Molde do cartucho 3D: o modelo de frente, numa superficie transparente do
+// tamanho dele. De frente, a face do label fica num plano so: o label projetado
+// e um retangulo exato, e a capa se cola nele como nos moldes de PNG.
+static SDL_Surface *render_3d_frente(int altura, SDL_Rect *label)
+{
+    // folga: a frente fica um pouco mais perto da camera que o centro
+    int w = c3d_largura(altura) + altura / 16, h = altura + altura / 16;
+    SDL_Surface *s = superficie_sw(w, h, formato_argb());
+    SDL_FillRect(s, NULL, 0);
+    pose3d_t frente = {0, 0, 0};
+    c3d_desenhar(s, w / 2, h / 2, altura, frente, NULL, 0, label);
+    return s;
+}
+
 // Retangulos do label, iguais a res/cartuchos.json (gerado por tools/gerar_cartuchos.py).
 static void carregar_moldes(const char *res)
 {
-    static const SDL_Rect LABEL_FOCO[NUM_ESTILOS] = {
+    static const SDL_Rect LABEL_FOCO[] = {
         {28, 44, 168, 160}, {28, 56, 168, 160}, {20, 40, 192, 96}, {16, 16, 128, 128}, {28, 32, 168, 252}};
-    static const SDL_Rect LABEL_VIZINHO[NUM_ESTILOS] = {
+    static const SDL_Rect LABEL_VIZINHO[] = {
         {14, 22, 84, 80}, {14, 28, 84, 80}, {10, 20, 96, 48}, {8, 8, 64, 64}, {14, 16, 84, 126}};
-    for (int s = 0; s < NUM_ESTILOS; s++) {
+    for (int s = 0; s < EST_3D; s++) {
         char nome[64];
         snprintf(nome, sizeof(nome), "cartucho-%s.png", estilo_chave(s));
         estilos[s].foco = carregar_png(res, nome);
@@ -707,7 +734,18 @@ static void carregar_moldes(const char *res)
         estilos[s].foco_sombra = NULL; // feita em aplicar_tema: depende da cor do tema
         estilos[s].label_foco = LABEL_FOCO[s];
         estilos[s].label_vizinho = LABEL_VIZINHO[s];
+        estilos[s].tres_d = false;
     }
+    if (c3d_carregar(res)) {
+        molde_t *m = &estilos[EST_3D];
+        m->foco = render_3d_frente(CARTUCHO_3D_ALTURA, &m->label_foco);
+        m->vizinho = render_3d_frente(CARTUCHO_3D_ALTURA / 2, &m->label_vizinho);
+        m->foco_sombra = NULL;
+        m->tres_d = true;
+        num_estilos = NUM_ESTILOS;
+    }
+    else
+        reg_imagem_falhou("cartucho-3d.png", IMG_GetError());
     usar_estilos();
 }
 
@@ -718,6 +756,10 @@ SDL_Surface *compor_foco(sistema_t s, const char *nome, SDL_Surface *capa, int f
     SDL_Rect lb = m->label_foco;
     if (capa) {
         colar_capa(c, lb, capa, fx, fy);
+        return c;
+    }
+    if (m->tres_d) { // 3D sem capa: o rebaixo vazio, sem adesivo nem texto
+        SDL_FillRect(c, &lb, mapear(c, c3d_cor_sem_label()));
         return c;
     }
     Uint32 fundo = cor_label(nome);
@@ -746,13 +788,15 @@ static SDL_Surface *compor_vizinho(sistema_t s, const char *nome, SDL_Surface *c
     if (capa)
         colar_capa(c, m->label_vizinho, capa, fx, fy);
     else
-        SDL_FillRect(c, &m->label_vizinho, mapear(c, cor_label(nome)));
+        SDL_FillRect(c, &m->label_vizinho, mapear(c, m->tres_d ? c3d_cor_sem_label() : cor_label(nome)));
     tingir_degrade(c, COR_FUNDO, lado);
     return c;
 }
 
 static void liberar_cache(cache_t *c)
 {
+    if (c->label3d) // aponta para os pixels de `foco`: sai antes dele
+        SDL_FreeSurface(c->label3d);
     if (c->foco)
         SDL_FreeSurface(c->foco);
     for (int l = 0; l < NUM_LADOS; l++)
@@ -906,7 +950,7 @@ static void fazer_fundo_grade(void)
 static void aplicar_tema(const tema_t *novo)
 {
     tema = novo;
-    for (int e = 0; e < NUM_ESTILOS; e++) {
+    for (int e = 0; e < num_estilos; e++) { // sem a textura, o 3D nao tem molde
         if (estilos[e].foco_sombra)
             SDL_FreeSurface(estilos[e].foco_sombra);
         estilos[e].foco_sombra = copiar(estilos[e].foco);
@@ -1158,9 +1202,141 @@ void desenhar_acoes(const char *botao_esq, const char *rotulo_esq, Uint32 cheia_
     }
 }
 
+// ------------------------------------------------------------ giro do 3D
+//
+// So o cartucho do centro gira. A volta comeca de frente (igual ao cartucho
+// guardado no cache) e acelera; GIRO_TEMPO ms sem botao, ela freia ate fechar
+// a volta e parar de frente, e o launcher volta a dormir. Um botao durante o
+// freio retoma do angulo em que esta; trocar de jogo ou de sistema recomeca de
+// frente. Ao inserir, giro_alinhar fecha a volta mais depressa.
+
+static Uint32 giro_t0, giro_botao; // inicio da volta atual e ultimo botao
+static double giro_base;           // angulo de onde a volta atual partiu
+static bool giro_parado = true;
+static bool giro_freando;
+static Uint32 giro_freio_t0, giro_freio_dur;
+static double giro_freio_a0, giro_freio_alvo;
+
+static double giro_livre(Uint32 t) // angulo girado t ms depois de partir parado
+{
+    double v = GIRO_VELOCIDADE / 1000.0;
+    if (t < GIRO_ACELERACAO)
+        return v * t * t / (2.0 * GIRO_ACELERACAO);
+    return v * (t - GIRO_ACELERACAO / 2.0);
+}
+
+// Freia de a0 ate `alvo` (uma volta inteira) em `dur` ms, desacelerando por igual.
+static void giro_frear(double a0, double alvo, Uint32 dur)
+{
+    giro_freando = true;
+    giro_freio_t0 = SDL_GetTicks();
+    giro_freio_a0 = a0;
+    giro_freio_alvo = alvo;
+    giro_freio_dur = dur ? dur : 1;
+}
+
+// Angulo agora; falso se esta parado de frente.
+static bool giro_angulo(double *a)
+{
+    if (giro_parado)
+        return false;
+    Uint32 agora = SDL_GetTicks();
+    if (!giro_freando && agora - giro_botao >= GIRO_TEMPO) {
+        // no ritmo da volta: a velocidade cai a zero na proxima volta inteira
+        // (pelo menos um quarto adiante)
+        double a0 = giro_base + giro_livre(agora - giro_t0);
+        double alvo = ceil((a0 + 90) / 360) * 360;
+        giro_frear(a0, alvo, (Uint32)(2 * (alvo - a0) / (GIRO_VELOCIDADE / 1000.0)));
+    }
+    if (giro_freando) {
+        double x = (double)(agora - giro_freio_t0) / giro_freio_dur;
+        if (x >= 1) {
+            giro_parado = true;
+            giro_freando = false;
+            return false;
+        }
+        *a = giro_freio_a0 + (giro_freio_alvo - giro_freio_a0) * (1 - (1 - x) * (1 - x));
+        return true;
+    }
+    *a = giro_base + giro_livre(agora - giro_t0);
+    return true;
+}
+
+// Parte de `base` graus, do repouso.
+static void giro_partir(double base)
+{
+    giro_t0 = giro_botao = SDL_GetTicks();
+    giro_base = base;
+    giro_parado = giro_freando = false;
+}
+
+static void giro_recomecar(void) { giro_partir(0); }
+
+// Botao que nao troca o jogo: adia a parada, ou volta a girar do angulo atual.
+static void giro_botao_apertado(void)
+{
+    double a = 0;
+    if (giro_parado)
+        giro_partir(0);
+    else if (giro_freando) {
+        giro_angulo(&a);
+        giro_partir(fmod(a, 360));
+    }
+    else
+        giro_botao = SDL_GetTicks();
+}
+
+// Ao inserir: fecha a volta e para de frente. Devolve quantos ms leva (0: ja de frente).
+static Uint32 giro_alinhar(void)
+{
+    double a;
+    if (getenv("INSERT_GIRO") || !giro_angulo(&a))
+        return 0;
+    double alvo = ceil(a / 360) * 360;
+    if (alvo - a < 1) {
+        giro_parado = true;
+        return 0;
+    }
+    Uint32 dur = GIRO_ALINHAR_MIN + (Uint32)((alvo - a) * GIRO_ALINHAR_GRAU);
+    giro_frear(a, alvo, dur);
+    return dur;
+}
+
+// Pose do cartucho do centro agora; falso se esta parado de frente.
+// INSERT_GIRO fixa um angulo (capturas de teste) e nunca anima.
+static bool giro_pose(pose3d_t *pose)
+{
+    const char *fixo = getenv("INSERT_GIRO");
+    double a;
+    if (fixo)
+        a = atof(fixo);
+    else if (!giro_angulo(&a))
+        return false;
+    // o balanco depende do angulo: zera de frente, entao a volta comeca e
+    // termina igual ao cartucho parado
+    double r = a * M_PI / 180;
+    pose->giro = (float)a;
+    pose->inclinacao = (float)(GIRO_INCLINACAO * sin(r));
+    pose->rolagem = (float)(GIRO_ROLAGEM * sin(2 * r));
+    return true;
+}
+
+// O label do cartucho composto, como superficie que aponta para os pixels de
+// `foco` (sem copia): o 3D ao vivo o estica sobre a face do label.
+static SDL_Surface *label_do_foco(cache_t *c, const molde_t *m)
+{
+    if (!c->label3d) {
+        SDL_Rect lb = m->label_foco;
+        SDL_PixelFormat *f = c->foco->format;
+        c->label3d = SDL_CreateRGBSurfaceFrom((Uint8 *)c->foco->pixels + lb.y * c->foco->pitch + lb.x * 4, lb.w,
+                                              lb.h, 32, c->foco->pitch, f->Rmask, f->Gmask, f->Bmask, f->Amask);
+    }
+    return c->label3d;
+}
+
 // `pos` e a posicao animada (fracionaria) do carrossel; `dx`/`dy` deslocam
 // a pilha inteira na troca de sistema e na insercao.
-static void desenhar_pilha(int s, double pos, int dx, int dy_foco)
+static void desenhar_pilha(int s, double pos, int dx, int dy_foco, const pose3d_t *giro)
 {
     int foco = (int)floor(pos + 0.5);
     // Parada, a pilha mostra o foco e um vizinho de cada lado; o segundo so
@@ -1175,7 +1351,13 @@ static void desenhar_pilha(int s, double pos, int dx, int dy_foco)
         if (cx < -200 || cx > 840)
             continue;
         cache_t *c = obter(s, k);
-        if (k == foco) {
+        if (k == foco && giro && moldes[s].tres_d) { // girando: desenhado ao vivo
+            int cy = cartucho_cy(s) + dy_foco;
+            c3d_desenhar(screen, cx + SOMBRA_DESLOC, cy + SOMBRA_DESLOC, CARTUCHO_3D_ALTURA, *giro, NULL,
+                         C3D_SOLIDO(COR_SOMBRA), NULL);
+            c3d_desenhar(screen, cx, cy, CARTUCHO_3D_ALTURA, *giro, label_do_foco(c, &moldes[s]), 0, NULL);
+        }
+        else if (k == foco) {
             SDL_Rect sombra = {cx - c->foco->w / 2 + SOMBRA_DESLOC,
                                cartucho_cy(s) - c->foco->h / 2 + SOMBRA_DESLOC + dy_foco, 0, 0};
             SDL_BlitSurface(moldes[s].foco_sombra, NULL, screen, &sombra);
@@ -2449,6 +2631,7 @@ static void gerar_fundo_jogo(const jogo_t *j)
 typedef enum { ANIM_NENHUMA,
                ANIM_CARROSSEL,
                ANIM_SISTEMA,
+               ANIM_ALINHAR, // cartucho 3D: fecha a volta e para de frente antes de inserir
                ANIM_INSERIR,
                ANIM_EJETAR } anim_t;
 
@@ -2834,6 +3017,10 @@ int main(int argc, char **argv)
             gerar_fundo_jogo(NULL); // o proximo launcher so anima se houver um jogo novo
         }
     }
+    giro_recomecar(); // o cartucho 3D do centro comeca a girar ao abrir
+    // So o cartucho 3D do centro, girando na biblioteca, mantem o launcher
+    // acordado (GIRO_QUADRO ms por quadro); parado, ele dorme como os outros.
+    bool girando = false;
     // A letra do salto precisa de um quadro final sem ela antes do launcher
     // dormir; sem isso o ultimo quadro (com a letra) ficava na tela.
     bool letra_na_tela = false;
@@ -2877,7 +3064,7 @@ int main(int argc, char **argv)
     while (!sair) {
         SDL_Event ev;
         bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir() &&
-                      !controles_jogo_contando();
+                      !controles_jogo_contando() && !girando;
         if (ocioso && roteiro && *roteiro) {
             SDL_Event e = {0};
             char c = *roteiro++;
@@ -2913,6 +3100,7 @@ int main(int argc, char **argv)
                 if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
+                giro_botao_apertado();         // o cartucho 3D do centro volta a girar
                 if (controles_jogo_aberto()) { // mapa dos controles antes do jogo
                     cj_resposta_t cj = controles_jogo_tecla(k);
                     if (cj == CJ_JOGAR)
@@ -3017,7 +3205,7 @@ int main(int argc, char **argv)
                             cartucho_sel++;
                         else if (k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) {
                             int e = estilo_cartucho[cartucho_sel];
-                            estilo_cartucho[cartucho_sel] = (e + (k == BTN_LEFT ? NUM_ESTILOS - 1 : 1)) % NUM_ESTILOS;
+                            estilo_cartucho[cartucho_sel] = (e + (k == BTN_LEFT ? num_estilos - 1 : 1)) % num_estilos;
                             usar_estilos();
                             esvaziar_cache(); // os cartuchos compostos mudam de molde
                             registro_evento(REG_LAUNCHER, "cartucho_trocado", "sistema=%s estilo=%s",
@@ -3231,7 +3419,7 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
-                if (anim == ANIM_INSERIR) {
+                if (anim == ANIM_INSERIR || anim == ANIM_ALINHAR) {
                     if (k == BTN_B) { // cancela
                         anim = ANIM_NENHUMA;
                         registro_evento(REG_LAUNCHER, "insercao_cancelada", "sistema=%s nome=%s etapa=animacao",
@@ -3249,6 +3437,7 @@ int main(int argc, char **argv)
                     pos_de = repetindo ? foco_pilha[sistema] : pos;
                     foco_pilha[sistema] += k == BTN_LEFT ? -1 : 1;
                     anim = ANIM_CARROSSEL;
+                    giro_recomecar(); // o jogo novo chega de frente, como os vizinhos
                     anim_t0 = SDL_GetTicks();
                     anim_dur = repetindo ? MOVIMENTO_FAST / 2 : MOVIMENTO_FAST;
                 }
@@ -3262,6 +3451,7 @@ int main(int argc, char **argv)
                         dir_sistema = k == BTN_L1 ? -1 : 1;
                         pos = foco_pilha[sistema];
                         anim = ANIM_SISTEMA;
+                        giro_recomecar();
                         anim_t0 = SDL_GetTicks();
                         anim_dur = MOVIMENTO_BASE;
                     }
@@ -3283,6 +3473,7 @@ int main(int argc, char **argv)
                     }
                     foco_pilha[sistema] = alvo;
                     pos = alvo;
+                    giro_recomecar();
                     snprintf(letra, sizeof(letra), "%c", toupper((unsigned char)jogos[pilha[sistema][alvo]].nome[0]));
                     letra_ate = SDL_GetTicks() + LETRA_DURACAO;
                     letra_na_tela = true;
@@ -3298,6 +3489,17 @@ int main(int argc, char **argv)
         }
 
         Uint32 t_quadro = SDL_GetTicks();
+        girando = false; // so a biblioteca, abaixo, liga
+        // A (ou Jogar do inicio) acabou de pedir a insercao com o cartucho 3D
+        // girando: antes de descer, ele fecha a volta e para de frente.
+        if (anim == ANIM_INSERIR && anim_t0 == t_inserir && moldes[sistema].tres_d) {
+            Uint32 dur = giro_alinhar();
+            if (dur) {
+                anim = ANIM_ALINHAR;
+                anim_t0 = t_quadro;
+                anim_dur = dur;
+            }
+        }
         double prog = anim_dur ? (double)(t_quadro - anim_t0) / anim_dur : 1;
         if (prog > 1)
             prog = 1;
@@ -3398,6 +3600,9 @@ int main(int argc, char **argv)
         else {
             reg_tela("biblioteca");
             desenhar_fundo();
+            pose3d_t pose;
+            const pose3d_t *giro = moldes[sistema].tres_d && giro_pose(&pose) ? &pose : NULL;
+            girando = giro && !getenv("INSERT_GIRO"); // angulo fixo (capturas) nao anima
             if (anim == ANIM_CARROSSEL)
                 pos = pos_de + (foco_pilha[sistema] - pos_de) * ease_out(prog);
             else if (anim != ANIM_SISTEMA)
@@ -3405,15 +3610,15 @@ int main(int argc, char **argv)
 
             if (anim == ANIM_SISTEMA) {
                 int dx = (int)(640 * ease_in_out(prog)) * dir_sistema;
-                desenhar_pilha(sistema_de, foco_pilha[sistema_de], -dx, 0);
-                desenhar_pilha(sistema, pos, dir_sistema * 640 - dx, 0);
+                desenhar_pilha(sistema_de, foco_pilha[sistema_de], -dx, 0, NULL);
+                desenhar_pilha(sistema, pos, dir_sistema * 640 - dx, 0, giro);
                 desenhar_nome(sistema_de, -dx);
                 desenhar_nome(sistema, dir_sistema * 640 - dx);
             }
             else if (anim == ANIM_EJETAR) {
                 // o cartucho volta de baixo da tela para o lugar dele
                 int dy = (int)((480 - CARTUCHO_CY + 8 + 120) * (1 - ease_out(prog)));
-                desenhar_pilha(sistema, pos, 0, dy);
+                desenhar_pilha(sistema, pos, 0, dy, giro);
                 if (prog > 0.7) // o nome volta quando o cartucho ja chegou quase la
                     desenhar_nome(sistema, 0);
             }
@@ -3421,10 +3626,10 @@ int main(int argc, char **argv)
                 // antecipacao: sobe 8 px no primeiro quinto, depois desce para fora da tela
                 int dy = prog < 0.2 ? -(int)(8 * ease_out(prog / 0.2))
                                     : -8 + (int)((480 - CARTUCHO_CY + 8 + 120) * ease_in((prog - 0.2) / 0.8));
-                desenhar_pilha(sistema, pos, 0, dy);
+                desenhar_pilha(sistema, pos, 0, dy, giro);
             }
             else {
-                desenhar_pilha(sistema, pos, 0, 0);
+                desenhar_pilha(sistema, pos, 0, 0, giro);
                 desenhar_nome(sistema, 0);
             }
             desenhar_topo(SISTEMAS[sistema].rotulo, ""); // L/R ao lado do sistema; o contador fica na base
@@ -3458,7 +3663,13 @@ int main(int argc, char **argv)
                                tema == &TEMA_CLARO ? "claro" : "escuro");
         }
 
-        if (anim != ANIM_NENHUMA && prog >= 1) {
+        if (anim == ANIM_ALINHAR && prog >= 1) { // de frente: agora desce
+            giro_parado = true;
+            anim = ANIM_INSERIR;
+            anim_t0 = SDL_GetTicks();
+            anim_dur = MOVIMENTO_INSERT;
+        }
+        else if (anim != ANIM_NENHUMA && prog >= 1) {
             if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
                 controles_jogo_abrir(sistema, !captura);
                 controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
@@ -3484,6 +3695,8 @@ int main(int argc, char **argv)
              controles_jogo_contando()) &&
             ms < 16)
             SDL_Delay(16 - ms);
+        else if (girando && ms < GIRO_QUADRO) // so o giro: meio ritmo basta
+            SDL_Delay(GIRO_QUADRO - ms);
     }
 
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)
