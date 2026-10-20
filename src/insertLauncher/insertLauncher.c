@@ -3468,8 +3468,12 @@ int main(int argc, char **argv)
         else {
             reg_tela("biblioteca");
             desenhar_fundo();
+            // Deslizando (carrossel ou troca de sistema), o cartucho do centro e o
+            // de frente do cache: desenha-lo ao vivo dobrava o custo do quadro no
+            // aparelho (~15 para ~30 ms). O giro comeca quando o deslize termina.
             pose3d_t pose;
-            const pose3d_t *giro = giro_pose(&pose) ? &pose : NULL;
+            bool deslizando = anim == ANIM_CARROSSEL || anim == ANIM_SISTEMA;
+            const pose3d_t *giro = !deslizando && giro_pose(&pose) ? &pose : NULL;
             girando = giro && !getenv("INSERT_GIRO"); // angulo fixo (capturas) nao anima
             if (anim == ANIM_CARROSSEL)
                 pos = pos_de + (foco_pilha[sistema] - pos_de) * ease_out(prog);
@@ -3540,6 +3544,8 @@ int main(int argc, char **argv)
             anim_dur = MOVIMENTO_INSERT;
         }
         else if (anim != ANIM_NENHUMA && prog >= 1) {
+            if (anim == ANIM_CARROSSEL || anim == ANIM_SISTEMA)
+                giro_recomecar();       // o jogo chegou ao centro: o giro parte de frente agora
             if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
                 controles_jogo_abrir(sistema, !captura);
                 controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
