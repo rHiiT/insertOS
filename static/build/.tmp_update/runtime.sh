@@ -159,6 +159,13 @@ main() {
     registro runtime sistema_ligado "modelo=$DEVICE_ID" "versao=$(cat $sysdir/onionVersion/version.txt 2> /dev/null)" \
         "ms=$(registro_ms)"
     registro_bateria runtime ligado &
+    # Bateria a cada 5 min em qualquer estado (jogo, biblioteca, suspenso): o %/hora sai de uma sessao
+    # longa, sem depender de abrir e fechar jogo. A analise separa os estados pela linha do tempo.
+    (
+        while sleep 300; do
+            registro_bateria runtime periodico
+        done
+    ) &
     # Main runtime loop
     while true; do
         state_change check_main_ui
