@@ -61,7 +61,8 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | `launcher_fechado` | `motivo`: `retroarch` (ajustes do RetroArch) ou `saiu` (desligou, janela fechada) | ms aberto. Não aparece quando um jogo entra (vale o `jogo_inserido`) |
 | `tela_aberta` | `tela`: `ajustes`, `wifi`, `conectar`, `buscar_capas`, `controles`, `sobre`, `opcoes`, `apagar`, `atalhos`, `vazio`, `biblioteca`; `anterior` | ms que a `anterior` ficou aberta |
 | `sistema_trocado` | `de`, `para` (L1/R1) | |
-| `navegacao` | `tipo` (`carrossel`, `sistema`, `inserir`, `ejetar`), `quadros`, `resposta_ms` (da tecla ao 1º quadro), `render_medio_ms`, `render_pior_ms`, `intervalo_pior_ms` (maior espaço entre dois quadros seguidos: é o que aparece como travadinha), `cache_faltas`, `cache_ms`, `cache_pior_ms` (capas lidas do disco fora do cache durante a animação) | `ok`; ms da animação inteira (tecla segurada vira um evento só, não um por passo) |
+| `navegacao` | `tipo` (`carrossel`, `sistema`, `inserir`, `ejetar`), `quadros`, `resposta_ms` (da tecla ao 1º quadro), `render_medio_ms`, `render_pior_ms`, `intervalo_pior_ms` (maior espaço entre dois quadros seguidos: é o que aparece como travadinha), `cache_faltas`, `cache_ms`, `cache_pior_ms` (capas lidas do disco fora do cache durante a animação), `lentos` (quadros que chegaram mais de 50 ms depois do anterior) e o pior de cada fase do quadro: `eventos_pior_ms` (do topo do laço ao início do desenho: teclas, registro, o que roda antes de desenhar), `desenho_pior_ms`, `apresentar_pior_ms` (cópia para a tela e flip) e `texto_pior_ms` (dentro do desenho) | `ok`; ms da animação inteira (tecla segurada vira um evento só, não um por passo) |
+| `quadro_lento` | `tipo`, `intervalo_ms` (do quadro anterior a este, só acima de 80 ms; até 3 por animação), `eventos_ms`, `render_anterior_ms`, `espera_ms` (o `SDL_Delay` do ritmo de 60 q/s), `desenho_ms`, `apresentar_ms`, `texto_ms`, `resto_ms` (o que nenhuma fase explica: intervalo − render anterior − espera − eventos; deve ficar perto de 0) | Mostra em qual fase o quadro lento gastou o tempo |
 | `jogo_inserido` | `sistema`, `nome`, `arquivo`, `capa` (a que o cartucho mostra: `jogo`, `cartao`, `gerada`), `escolha` (`auto` ou a escolhida nas Opções), `na_biblioteca_ms` | `ok`; ms do A até o launcher sair (inclui o mapa dos controles) |
 | `capturas_aberto` | `sistema`, `nome`, `total` (capturas do jogo, MENU+R1) | |
 | `captura_apagada` | `sistema`, `nome`, `arquivo`, `restantes` | |
@@ -117,7 +118,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `jogo_fechado` | `sistema`, `core`, `arquivo`, `codigo` (saída do RetroArch) | `ok`, `fechou_sozinho` ou `nao_encontrado`; ms da partida (inclui o tempo suspenso) |
 | `economia_aplicada` | `anterior_khz`, `governor`, `max_khz` — só quando o teto muda de fato | |
 | `sistema_desligado` | `tela` | ms desde o boot |
-| `bateria` | `momento`: `ligado`, `jogo_aberto` ou `jogo_fechado`; `nivel`, `tensao_mv`, `carregando` (como no keymon) | |
+| `bateria` | `momento`: `ligado`, `jogo_aberto`, `jogo_fechado` ou `periodico` (a cada 5 min, em qualquer estado, até suspenso se o runtime seguir rodando); `nivel`, `tensao_mv`, `carregando` (como no keymon) | |
 | `jogo_falhou` | `sistema`, `core`, `arquivo`, `codigo`, `sinal` (11 = SEGV, 7 = BUS, 6 = ABRT), `log` (arquivo `falha_<mono>.txt` em `.tmp_update/logs` com a cauda do `motor.log`; guarda os 5 últimos) | Só quando o jogo caiu sozinho (`fechou_sozinho` no `jogo_fechado`) |
 
 ### wifi e conectar (scripts de rede)
