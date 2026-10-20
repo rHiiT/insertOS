@@ -164,6 +164,7 @@ main() {
     (
         while sleep 300; do
             registro_bateria runtime periodico
+            sync # descarregar ate apagar: sem isso o ultimo ponto da curva fica no cache e se perde
         done
     ) &
     # Main runtime loop
