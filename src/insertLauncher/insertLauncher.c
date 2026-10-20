@@ -59,6 +59,7 @@ typedef enum { LADO_ESQ,
 
 typedef struct {
     int indice; // indice global em `jogos`, -1 se livre
+    int pos;    // posicao na pilha (carrossel) da ultima vez que foi pedido
     SDL_Surface *foco, *vizinho[NUM_LADOS];
 } cache_t;
 
@@ -762,7 +763,11 @@ static void liberar_cache(cache_t *c)
     c->indice = -1;
 }
 
-// Cache em janela: so os cartuchos perto do foco ficam em memoria.
+// Cache em janela: so os cartuchos perto do foco ficam em memoria. Cheio, sai
+// o mais longe no carrossel. A distancia e pela posicao na pilha (ordem
+// alfabetica), nao pelo indice em `jogos` (ordem em que o cartao foi lido):
+// com mais jogos que JANELA_CACHE, medir pelo indice descartava os vizinhos
+// da tela e cada passo do carrossel recompunha 2 ou 3 cartuchos (~40 ms cada).
 static cache_t *obter(sistema_t s, int pos)
 {
     int idx = pilha[s][pos];
@@ -770,9 +775,11 @@ static cache_t *obter(sistema_t s, int pos)
     int pior = -1;
     for (int i = 0; i < JANELA_CACHE; i++) {
         cache_t *c = &cache[s][i];
-        if (c->indice == idx)
+        if (c->indice == idx) {
+            c->pos = pos; // a pilha muda ao apagar ou ocultar um jogo
             return c;
-        int dist = c->indice < 0 ? 1 << 30 : abs(c->indice - idx);
+        }
+        int dist = c->indice < 0 ? 1 << 30 : abs(c->pos - pos);
         if (dist > pior) {
             pior = dist;
             livre = c;
@@ -780,6 +787,7 @@ static cache_t *obter(sistema_t s, int pos)
     }
     liberar_cache(livre);
     livre->indice = idx;
+    livre->pos = pos;
     // a capa e lida do disco uma vez e serve ao foco e aos dois vizinhos
     SDL_Surface *capa = carregar_capa(&jogos[idx], jogos[idx].capa);
     livre->foco = compor_foco(s, jogos[idx].nome, capa, jogos[idx].capa_x, jogos[idx].capa_y);
