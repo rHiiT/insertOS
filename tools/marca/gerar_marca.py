@@ -215,6 +215,14 @@ def boot():
     return im
 
 
+def boot_fundo():
+    """O boot sem o cartucho: o bootScreen desenha por cima o cartucho 3D
+    girando, centrado onde o da marca fica (320, 176)."""
+    im = tela()
+    palavra_marca(im, (W // 2, 220 + 64))
+    return im
+
+
 def aviso(icones, titulo, linhas=(), cor_icone=None):
     """Tela de um aviso: icone(s) 48 px, titulo e linhas secundarias."""
     im = tela()
@@ -416,6 +424,7 @@ CONECTAR = RAIZ / "src/insertServidor/res/conectar"
 # arquivo: (funcao, modo de cor do original)
 SAIDAS = {
     BOOT / "bootScreen.png": (boot, "RGBA"),
+    BOOT / "bootScreen_fundo.png": (boot_fundo, "RGB"),
     BOOT / "Screen_Off.png": (desligando, "RGBA"),
     BOOT / "Screen_Off_Save.png": (salvando_desligando, "RGB"),
     BOOT / "lowBat.png": (bateria_fraca, "RGBA"),

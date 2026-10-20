@@ -79,7 +79,9 @@ main() {
     fi
 
     cd $sysdir
-    bootScreen "Boot"
+    # Em segundo plano: o cartucho 3D gira enquanto o boot segue, ate o
+    # launcher (ou parar_boot_animado) cobrir a tela
+    bootScreen "Boot" &
 
     # Set filebrowser branding to "insertOS" and apply custom theme
     if [ -f "$sysdir/config/filebrowser/first.run" ]; then
@@ -211,6 +213,25 @@ check_main_ui() {
 
 insert_launcher=$sysdir/bin/insertLauncher
 
+# O bootScreen "Boot" gira o cartucho em segundo plano (pid em
+# /tmp/boot_animado.pid) ate alguem cobrir a tela. O launcher o para sozinho
+# antes do primeiro quadro; os outros caminhos (jogo retomado ao ligar,
+# MainUI de reserva, desligar) chamam esta funcao antes de desenhar.
+parar_boot_animado() {
+    [ -f /tmp/boot_animado.pid ] || return 0
+    _pid=$(cat /tmp/boot_animado.pid)
+    rm -f /tmp/boot_animado.pid
+    # so se o pid ainda for o bootScreen (um arquivo velho apontaria para outro processo)
+    grep -q '^bootScreen' "/proc/$_pid/comm" 2> /dev/null || return 0
+    kill -USR1 "$_pid" 2> /dev/null
+    _i=0
+    while kill -0 "$_pid" 2> /dev/null && [ $_i -lt 30 ]; do
+        usleep 10000
+        _i=$((_i + 1))
+    done
+    kill -0 "$_pid" 2> /dev/null && kill -9 "$_pid" 2> /dev/null
+}
+
 # O insertOS usa o proprio launcher no lugar do MainUI. Para voltar ao
 # MainUI (diagnostico): touch $sysdir/config/.useStockMainUI
 launch_main_ui() {
@@ -220,6 +241,7 @@ launch_main_ui() {
     fi
 
     log "\n:: Launch MainUI"
+    parar_boot_animado
 
     cd $sysdir
 
@@ -287,6 +309,7 @@ launch_insert_launcher() {
         "$recents" 2>&1 > /dev/null
 
     t_saida_launcher=$(registro_ms) # medicao: do launcher fechar ate o jogo abrir
+    parar_boot_animado # o launcher ja o parou no primeiro quadro; aqui so por garantia
     # Libera a memoria de video antes do jogo, como depois do MainUI
     $sysdir/bin/freemma
     # Jogo escolhido na biblioteca: o ultimo quadro do launcher e o mapa dos
@@ -328,6 +351,7 @@ launch_game_menu() {
 check_game() {
     # Game launch
     if [ -f $sysdir/cmd_to_run.sh ]; then
+        parar_boot_animado
         launch_game
     fi
 }
@@ -860,6 +884,7 @@ check_off_order() {
 
         registro runtime sistema_desligado "tela=$1" "ms=$(registro_ms)"
         sync
+        parar_boot_animado
         bootScreen "$1" &
         sleep 1 # Allow the bootScreen to be displayed
         shutdown

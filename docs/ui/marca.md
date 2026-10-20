@@ -22,7 +22,8 @@ Cada arquivo sai no tamanho e no modo de cor do original que substitui (640×480
 
 | Arquivo | Quem mostra | O que mudou |
 |---|---|---|
-| `src/bootScreen/res/bootScreen.png` | `bootScreen Boot` (ligando) | marca; versão e mensagens de rede em Departure Mono 22 px (`theme/render/bootScreen.h`) |
+| `src/bootScreen/res/bootScreen_fundo.png` | `bootScreen Boot` (ligando) | a marca sem o cartucho: o bootScreen desenha por cima o cartucho 3D girando (ver abaixo); versão em Departure Mono 22 px |
+| `src/bootScreen/res/bootScreen.png` | `bootScreen Boot` sem a textura do cartucho 3D | marca parada, com o cartucho de GB; versão e mensagens de rede em Departure Mono 22 px (`theme/render/bootScreen.h`) |
 | `src/bootScreen/res/Screen_Off.png` | `bootScreen End` | "Desligando…"; a bateria por cima é a pílula do topo do launcher, desenhada em `theme/render/bootScreen.h` com os ícones de `res/icones` |
 | `src/bootScreen/res/Screen_Off_Save.png` | `bootScreen End_Save` (POWER segurado no jogo) | "Salvando o jogo e desligando…" |
 | `src/bootScreen/res/Screen_Loading.png` | `bootScreen Loading` (jogo aberto fora da biblioteca: volta depois de desligar, troca rápida) | "Abrindo o jogo…" no lugar do painel CARREGANDO do Onion ("Carregando" já é a bateria na tomada) |
@@ -35,6 +36,15 @@ Cada arquivo sai no tamanho e no modo de cor do original que substitui (640×480
 | `static/dist/miyoo/app/.tmp_update/res/firmware.png` | `install.sh`, firmware antigo | aviso em pt-BR |
 | `static/build/miyoo/app/skin/miyoo-topbar.png` e `static/tema-padrao/skin/miyoo-topbar.png` | logo do cabeçalho do tema (prompt/infoPanel sem título, MainUI de reserva) | palavra `insertOS`; o segundo é copiado sobre o tema Silky por `.github/get_themes.sh` |
 | `static/build/.tmp_update/res/sdcard.ico` | ícone do cartão no Windows (`autorun.inf`) | o cartucho da marca, 16 a 256 px |
+
+## Cartucho girando no boot
+
+Ao ligar, o cartucho da marca é o **cartucho 3D sem capa** (rebaixo cinza), girando sobre "insertOS" como no centro da biblioteca: 136 px de altura, em (320, 176), 90°/s com o mesmo balanço do launcher, ~30 quadros/s. O rasterizador é o do launcher (`src/common/cartucho3d`).
+
+- O runtime chama `bootScreen "Boot" &` (em segundo plano): o boot segue enquanto ele gira. Por quadro, só a área do cartucho vai para as páginas do framebuffer.
+- O bootScreen grava o próprio pid em `/tmp/boot_animado.pid`. **O launcher o encerra (SIGUSR1) logo antes do 1º quadro** e espera até 300 ms; assim o giro cobre também a abertura do launcher. Os outros caminhos (jogo retomado ao ligar, MainUI de reserva, desligar) chamam `parar_boot_animado` no `runtime.sh`. Os dois conferem em `/proc/<pid>/comm` que o pid ainda é o bootScreen.
+- Sem ninguém pedir, ele para de frente e sai depois de 30 s. Sem a textura ou sem `bootScreen_fundo.png`, fica a imagem parada de antes.
+- **Não medido no aparelho**: quanto o giro atrasa o boot (CPU dividida com rede, keymon e a abertura do launcher) e se o `SDL_SetVideoMode` do launcher apaga a tela antes do 1º quadro.
 
 ## Logo de boot do firmware
 
