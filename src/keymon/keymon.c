@@ -65,10 +65,24 @@ const int KONAMI_CODE_LENGTH = sizeof(KONAMI_CODE) / sizeof(KONAMI_CODE[0]);
 // suspendeu ou desligou (quem chama troca antes; o padrao e o botao)
 static const char *reg_estado(void)
 {
-    static const char *NOMES[] = {"desconhecido", "mainui", "switcher", "jogo",
-                                  "apps", "advmenu", "drastic", "biblioteca"};
-    unsigned i = (unsigned)system_state;
-    return i < sizeof(NOMES) / sizeof(NOMES[0]) ? NOMES[i] : "desconhecido";
+    // Por nome, nao por posicao: ao sair o MODE_SWITCHER do enum (GameSwitcher removido) a lista
+    // por indice ficou deslocada e o jogo aparecia como "switcher" e o launcher como "drastic".
+    switch (system_state) {
+    case MODE_MAIN_UI:
+        return "mainui";
+    case MODE_GAME:
+        return "jogo";
+    case MODE_APPS:
+        return "apps";
+    case MODE_ADVMENU:
+        return "advmenu";
+    case MODE_DRASTIC:
+        return "drastic";
+    case MODE_LAUNCHER:
+        return "biblioteca";
+    default:
+        return "desconhecido";
+    }
 }
 
 // Bateria para o registro de uso: nivel, tensao (mV) e se esta carregando, lidos do axp_test
