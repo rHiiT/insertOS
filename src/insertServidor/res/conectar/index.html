@@ -8,346 +8,397 @@
 <!-- sistema: pagina instalavel (tela inicial do iPhone e do Android) -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="insertOS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icone-192.png">
+<link rel="preload" href="/fonte.otf" as="font" type="font/otf" crossorigin>
 <!-- /sistema -->
 <style>
-/* Mesmos tokens do launcher (docs/ui/tokens.md): zinc, escuro por padrao,
-   claro espelhado. Departure Mono servida pelo proprio console. */
+/* Os mesmos tokens do launcher (src/insertLauncher/tokens.h, TEMA_ESCURO e
+   TEMA_CLARO): mudar la, mudar aqui. Departure Mono em titulos, nomes e
+   acoes; texto corrido na fonte do celular, que cansa menos. */
 @font-face { font-family: "Departure Mono"; src: url("/fonte.otf") format("opentype"); font-display: swap; }
 :root {
-  --fundo: #09090b; --superficie: #18181b; --borda: #3f3f46; --destaque: #27272a;
-  --texto: #fafafa; --texto-2: #a1a1aa; --acao: #fafafa; --acao-texto: #09090b;
-  --sucesso: #4ade80; --perigo: #f87171; --canto: 2px;
+  --fundo: #09090b; --superficie: #0f0f11; --borda: #27272a; --destaque: #27272a; --foco: #a1a1aa;
+  --texto: #fafafa; --texto-2: #a1a1aa; --desabilitado: #3f3f46; --acao: #fafafa; --acao-texto: #18181b;
+  --sombra: #3f3f46; --sucesso: #4ade80; --aviso: #fbbf24; --perigo: #f87171; --perigo-texto: #09090b;
+  --sem-capa: #63605b; --sys-gb: #9bbc0f; --sys-gbc: #1fb5ac; --sys-gba: #7b6cf0;
+  --canto: 2px; --mono: "Departure Mono", ui-monospace, monospace;
+  --corrido: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-/* O tema do console (data-tema, vindo de /api/sistema) manda; antes de a pagina
-   saber, segue o do celular */
+/* O tema do console (data-tema, vindo de /api/sistema) manda; antes de a
+   pagina saber, segue o do celular */
 :root[data-tema="escuro"] { color-scheme: dark; }
 :root[data-tema="claro"] { color-scheme: light; }
 @media (prefers-color-scheme: light) {
   :root:not([data-tema]) {
-    --fundo: #fafafa; --superficie: #ffffff; --borda: #d4d4d8; --destaque: #f4f4f5;
-    --texto: #09090b; --texto-2: #52525b; --acao: #18181b; --acao-texto: #fafafa;
-    --sucesso: #16a34a; --perigo: #dc2626;
+    --fundo: #ffffff; --superficie: #ffffff; --borda: #e4e4e7; --destaque: #f4f4f5; --foco: #71717a;
+    --texto: #09090b; --texto-2: #71717a; --desabilitado: #d4d4d8; --acao: #18181b; --acao-texto: #fafafa;
+    --sombra: #d4d4d8; --sucesso: #16a34a; --aviso: #d97706; --perigo: #dc2626; --perigo-texto: #ffffff;
   }
 }
 :root[data-tema="claro"] {
-  --fundo: #fafafa; --superficie: #ffffff; --borda: #d4d4d8; --destaque: #f4f4f5;
-  --texto: #09090b; --texto-2: #52525b; --acao: #18181b; --acao-texto: #fafafa;
-  --sucesso: #16a34a; --perigo: #dc2626;
+  --fundo: #ffffff; --superficie: #ffffff; --borda: #e4e4e7; --destaque: #f4f4f5; --foco: #71717a;
+  --texto: #09090b; --texto-2: #71717a; --desabilitado: #d4d4d8; --acao: #18181b; --acao-texto: #fafafa;
+  --sombra: #d4d4d8; --sucesso: #16a34a; --aviso: #d97706; --perigo: #dc2626; --perigo-texto: #ffffff;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--fundo); color: var(--texto);
-  font: 16px/1.5 "Departure Mono", ui-monospace, monospace;
-  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+  font: 16px/1.5 var(--mono);
+  padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+  /* a grade de pontos do console */
+  background-image: radial-gradient(var(--borda) 1px, transparent 1px); background-size: 16px 16px;
 }
 main { max-width: 560px; margin: 0 auto; }
-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
-h1 { font-size: 22px; margin: 0; font-weight: normal; }
-h2 { font-size: 16px; margin: 24px 0 8px; font-weight: normal; color: var(--texto-2); text-transform: uppercase; }
+h1, h2, h3 { font-weight: normal; margin: 0; }
 p { margin: 8px 0; }
-small, .sec { color: var(--texto-2); }
 a { color: inherit; }
 [hidden] { display: none !important; }
+.sec, .corrido { font: 15px/1.5 var(--corrido); color: var(--texto-2); }
+.erro { color: var(--perigo); }
+.ok { color: var(--sucesso); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Cantos cortados, como as pilulas do launcher */
-.cortado { clip-path: polygon(var(--canto) 0, calc(100% - var(--canto)) 0, 100% var(--canto), 100% calc(100% - var(--canto)), calc(100% - var(--canto)) 100%, var(--canto) 100%, 0 calc(100% - var(--canto)), 0 var(--canto)); }
-button, input, select, .botao {
-  font: inherit; color: inherit; border: 0; min-height: 44px; padding: 8px 16px;
-  background: var(--destaque); border-radius: 0;
+.cortado, button, .botao, input, select, textarea { clip-path: polygon(var(--canto) 0, calc(100% - var(--canto)) 0, 100% var(--canto), 100% calc(100% - var(--canto)), calc(100% - var(--canto)) 100%, var(--canto) 100%, 0 calc(100% - var(--canto)), 0 var(--canto)); }
+
+/* Acoes: secundaria = contorno (pilula do launcher); primaria = cheia, uma
+   por tela; perigo = contorno vermelho */
+button, .botao {
+  font: inherit; color: var(--texto); background: var(--fundo); border: 0; border-radius: 0;
+  min-height: 44px; padding: 8px 16px; cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  outline: 2px solid var(--borda); outline-offset: -2px;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-button, .botao { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
-.primario { background: var(--acao); color: var(--acao-texto); }
-.perigo { background: var(--perigo); color: #09090b; }
-button:disabled { opacity: .5; }
-input, select { width: 100%; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
-input:focus, select:focus { outline-color: var(--texto); }
-label { display: block; margin: 12px 0 4px; color: var(--texto-2); }
-input[type=file] { display: none; }
-
-nav { display: flex; gap: 8px; margin-bottom: 8px; }
-nav button { flex: 1; padding: 8px 4px; min-width: 0; }
-nav button[aria-current=true] { background: var(--acao); color: var(--acao-texto); }
-
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
-.chips button { min-height: 36px; padding: 4px 12px; flex: none; }
-.chips button[aria-pressed=true] { outline: 2px solid var(--texto); outline-offset: -2px; }
-
-ul.lista { list-style: none; margin: 0; padding: 0; }
-ul.lista > li { background: var(--superficie); margin: 8px 0; }
-.jogo { width: 100%; justify-content: space-between; text-align: left; background: none; }
-.jogo span:last-child { color: var(--texto-2); flex: none; }
-.detalhe { padding: 0 16px 16px; border-top: 2px solid var(--destaque); }
-.capa { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
-.capa canvas { width: 112px; height: auto; image-rendering: pixelated; flex: none; }
-.capa > div { flex: 1; }
+button:active:not(:disabled), .botao:active { transform: translateY(2px); }
+button:focus-visible, .botao:focus-within, a:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.primario { background: var(--acao); color: var(--acao-texto); outline-color: var(--acao); }
+.perigo { color: var(--perigo); outline-color: var(--perigo); }
+button:disabled { color: var(--desabilitado); outline-color: var(--borda); background: var(--fundo); cursor: default; }
+.largo { width: 100%; }
 .linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .linha > * { flex: 1; }
-.save { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 0; }
+input[type=file] { display: none; }
+input, select, textarea {
+  font: inherit; color: inherit; width: 100%; border: 0; border-radius: 0; min-height: 44px; padding: 8px 12px;
+  background: var(--superficie); outline: 2px solid var(--foco); outline-offset: -2px;
+}
+input:focus, select:focus, textarea:focus { outline-color: var(--texto); }
+textarea { display: block; min-height: 128px; resize: vertical; font: 16px/1.5 var(--corrido); }
+label.rotulo { display: block; margin: 12px 0 4px; color: var(--texto-2); }
 
-.envio { padding: 12px 16px; }
+/* Topo, abas e faixas fixas */
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0 12px; }
+.topo h1 { font-size: 22px; }
+.topo small { color: var(--texto-2); font-size: 14px; text-align: right; }
+.abas { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; padding: 8px 0; background: var(--fundo); }
+.abas button { flex: 1; }
+.abas button[aria-current=true] { background: var(--acao); color: var(--acao-texto); outline-color: var(--acao); }
+.faixa { margin: 0 0 8px; padding: 8px 12px; font: 14px/1.4 var(--corrido); }
+#mudancas { position: sticky; top: 60px; z-index: 2; background: var(--superficie); color: var(--texto-2); outline: 2px solid var(--borda); outline-offset: -2px; }
+#fora { position: sticky; top: 0; z-index: 4; background: var(--perigo); color: var(--perigo-texto); }
+#caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+#janela-rede { margin: 0 0 8px; padding: 12px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+#janela-rede p { margin: 0 0 8px; }
+
+/* Entrada */
+#entrar { padding-top: 16px; }
+#pin { font-family: var(--mono); font-size: 32px; letter-spacing: 8px; text-align: center; }
+
+/* Biblioteca: busca e Enviar na mesma linha, filtros, estante */
+.busca { display: flex; gap: 8px; margin: 8px 0; }
+.busca input { flex: 1; min-width: 0; }
+.busca .botao { flex: none; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+.chips button { flex: none; padding: 8px 14px; }
+.chips button[aria-pressed=true] { background: var(--acao); color: var(--acao-texto); outline-color: var(--acao); }
+.chips small { color: inherit; opacity: .7; }
+
+ul.estante { list-style: none; margin: 0; padding: 0; }
+ul.estante > li { margin: 8px 0; }
+.jogo { width: 100%; justify-content: flex-start; text-align: left; gap: 12px; padding: 6px 12px 6px 6px; background: var(--superficie); min-height: 64px; }
+.jogo .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jogo .nome { overflow-wrap: anywhere; }
+.jogo .meta { font: 14px/1.4 var(--corrido); color: var(--texto-2); }
+.jogo.oculto .nome { color: var(--texto-2); }
+.jogo .tags { flex: none; font-size: 14px; color: var(--texto-2); }
+/* Miniatura: o label do cartucho, recortado pelo centro como no console */
+.mini { flex: none; width: 52px; height: 52px; position: relative; overflow: hidden; background: var(--sem-capa); }
+.mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mini::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--sys); }
+.mini.sem-capa { display: flex; align-items: center; justify-content: center; color: #d4d4d8; font-size: 13px; }
+
+/* Envio em fila */
+.fila { margin: 8px 0; padding: 12px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+.fila-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .barra { height: 4px; background: var(--destaque); margin-top: 8px; }
 .barra > div { height: 100%; width: 0; background: var(--texto); }
-.ok { color: var(--sucesso); }
-.erro { color: var(--perigo); }
-/* Aviso no pe da tela: sucesso some sozinho; erro (cor de perigo) fica ate ser tocado */
-#aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 0 0 0 16px; display: flex; align-items: center; gap: 8px; background: var(--superficie); color: var(--texto); outline: 2px solid var(--sucesso); outline-offset: -2px; cursor: pointer; }
-#aviso > span { flex: 1; padding: 12px 0; }
-#aviso > button { flex: none; min-width: 44px; padding: 8px; background: none; font-size: 20px; }
-#aviso.erro-aviso { background: var(--perigo); color: #09090b; outline: 0; }
-body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao fica preso sob o aviso */
-/* Lembrete de que o console so ve as mudancas ao fechar a tela */
-#mudancas { position: sticky; top: 0; z-index: 1; margin: 0 0 8px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
-.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#busca { margin: 4px 0 4px; }
-#janela-rede { margin: 0 0 12px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
-#janela-rede p { margin: 0 0 8px; }
-#janela-rede button { width: 100%; color: var(--texto); }
-#fora { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; background: var(--perigo); color: #09090b; font-size: 14px; }
-#caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
-.fila { background: var(--superficie); margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
-.fechar { margin-top: 24px; } /* longe do Apagar jogo */
-.inteiro { white-space: nowrap; } /* "Wi-Fi" nao quebra no hifen */
-#pin { font-size: 32px; letter-spacing: 8px; text-align: center; }
+ul.envios { list-style: none; margin: 0; padding: 0; }
+ul.envios > li { padding: 8px 0; border-top: 2px solid var(--borda); }
+ul.envios .envio-topo { display: flex; justify-content: space-between; gap: 8px; }
+ul.envios .envio-topo span { overflow-wrap: anywhere; }
+ul.envios small { flex: none; }
 
-dialog { width: calc(100% - 16px); max-width: 560px; max-height: calc(100% - 16px); margin: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; background: var(--fundo); color: var(--texto); outline: 2px solid var(--borda); outline-offset: -2px; overflow: auto; }
-dialog::backdrop { background: rgba(9, 9, 11, .85); }
-dialog img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--destaque); }
-dialog h3 { font-size: 16px; font-weight: normal; margin: 12px 0 0; overflow-wrap: anywhere; }
-
-/* biblioteca-saves: nome de exibicao, horas jogadas, oculto e nota,
-   versoes do save e backup de todos os saves */
-.jogo .jogo-titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; color: var(--texto); }
-.jogo .jogo-titulo > span { color: var(--texto); flex: initial; overflow-wrap: anywhere; }
-.jogo .jogo-titulo > small { font-size: 14px; line-height: 1.4; }
-.jogo .jogo-titulo > small:empty { display: none; }
-.jogo .jogo-tags { color: var(--texto-2); flex: none; }
-.jogo.oculto .jogo-titulo > span { color: var(--texto-2); }
-.oculto-aviso { margin: 16px 0 0; padding: 8px 12px; background: var(--destaque); }
-textarea { display: block; width: 100%; min-height: 128px; resize: vertical; font: inherit; color: inherit; border: 0; border-radius: 0; padding: 8px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
-textarea:focus { outline-color: var(--texto); }
-h3.sub { font-size: 14px; font-weight: normal; margin: 16px 0 4px; color: var(--texto-2); }
-/* nome em cima, botoes embaixo a direita: cabe no celular sem espremer o texto */
-.arquivo-linha { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; padding: 8px 0; border-top: 2px solid var(--destaque); }
-.arquivo-linha > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
-.arquivo-linha > .botao, .arquivo-linha > button { flex: none; padding: 8px 12px; }
-/* fim biblioteca-saves */
-/* sistema: estado do console, ajustes espelhados e BIOS */
-/* Aberta da tela inicial (iPhone), a pagina vai ate o topo: desce da barra de status */
-body { padding-top: env(safe-area-inset-top); }
-.console { background: var(--superficie); padding: 12px 16px 16px; margin: 8px 0 0; }
-.console h2 { margin-top: 4px; }
-.console dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
-.console dt { color: var(--texto-2); }
-.console dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
-.console .barra { margin-top: 12px; }
-.console .pouco > div { background: var(--perigo); }
+/* Tela do jogo */
+.voltar { margin: 8px 0; padding: 8px 12px; }
+.cabeca { display: flex; gap: 16px; align-items: center; margin: 8px 0 16px; }
+.cabeca canvas { width: 128px; height: auto; flex: none; image-rendering: pixelated; filter: drop-shadow(4px 4px 0 var(--sombra)); }
+.cabeca h2 { font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.cabeca h2:focus { outline: 0; }
+.bloco { margin: 24px 0; }
+.bloco > h3 { font-size: 14px; color: var(--texto-2); text-transform: uppercase; margin-bottom: 8px; }
 .seg { display: flex; gap: 8px; }
 .seg > button { flex: 1; min-width: 0; padding: 8px 4px; }
-.seg > button[aria-pressed=true] { background: var(--acao); color: var(--acao-texto); }
-.versoes { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-#bios-enviar { margin: 0; color: inherit; } /* o label global tem margem e cor de rotulo */
+.seg > button[aria-pressed=true] { background: var(--acao); color: var(--acao-texto); outline-color: var(--acao); }
+.item { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 0; border-top: 2px solid var(--borda); }
+.item > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.item > .botao, .item > button { flex: none; padding: 8px 12px; }
+.aviso-oculto { padding: 8px 12px; background: var(--destaque); font: 14px/1.4 var(--corrido); }
+details { margin: 24px 0; }
+details > summary { list-style: none; cursor: pointer; background: var(--fundo); min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; outline: 2px solid var(--borda); outline-offset: -2px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: "+"; color: var(--texto-2); }
+details[open] > summary::after { content: "−"; }
+details > summary:focus-visible { outline-color: var(--foco); }
+details > .dentro { padding: 4px 0 0; }
+.marcar { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 8px 0; cursor: pointer; }
+.marcar input { width: 22px; height: 22px; min-height: 0; flex: none; padding: 0; clip-path: none; accent-color: var(--perigo); }
+
+/* Console */
+.cartao { margin: 8px 0; padding: 12px 16px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
+.cartao dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+.cartao dt { color: var(--texto-2); }
+.cartao dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.cartao .pouco > div { background: var(--perigo); }
 .estado-bios { display: flex; align-items: center; gap: 8px; }
 .ponto { width: 8px; height: 8px; flex: none; background: var(--texto-2); }
 .ponto.ligado { background: var(--sucesso); }
-/* /sistema */
+.inteiro { white-space: nowrap; }
+
+/* Aviso no pe da tela: erro fica ate ser tocado; sucesso some sozinho */
+#aviso { position: fixed; z-index: 5; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 0 0 0 16px; display: flex; align-items: center; gap: 8px; background: var(--superficie); color: var(--texto); outline: 2px solid var(--sucesso); outline-offset: -2px; cursor: pointer; }
+#aviso > span { flex: 1; padding: 12px 0; font: 15px/1.4 var(--corrido); }
+#aviso > button { flex: none; min-width: 44px; padding: 8px; background: none; outline: 0; font-size: 20px; }
+#aviso.erro-aviso { background: var(--perigo); color: var(--perigo-texto); outline: 0; }
+body:has(#aviso:not([hidden])) { padding-bottom: 120px; }
 </style>
 </head>
 <body>
 <main>
-  <header><h1>insertOS</h1><small id="estado"></small></header>
-  <p id="fora" class="cortado" role="alert" hidden>Console desconectado. Tentando reconectar… Se a tela Conectar celular foi fechada, abra de novo e escaneie o código.</p>
+  <header class="topo"><h1>insertOS</h1><small id="estado"></small></header>
+  <p id="fora" class="faixa cortado" role="alert" hidden>Console desconectado. Tentando reconectar… Se a tela Conectar celular foi fechada, abra de novo e escaneie o código.</p>
 
   <!-- Entrada. Na rede do console, o celular novo pede e o console aprova (A);
        fora dela, ou se a pessoa preferir, o PIN (pelo QR code ja vem na URL). -->
   <section id="entrar" hidden>
-    <p class="cortado" id="caiu" role="alert" hidden>A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código.</p>
+    <p class="cortado corrido" id="caiu" role="alert" hidden>A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código.</p>
     <div id="aprovar" role="status" hidden>
       <p>Aperte <b>A</b> no console para deixar este celular entrar.</p>
       <p class="sec">Só na primeira vez. Depois, ele entra direto.</p>
     </div>
     <p class="erro" id="recusado" role="alert" hidden>O console recusou este celular. Para pedir de novo, feche e abra Conectar celular no console.</p>
-    <p id="dica-pin">Digite o PIN que aparece na tela do console.</p>
+    <p id="dica-pin" class="sec">Digite o PIN que aparece na tela do console.</p>
     <form id="form-pin">
-      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required class="cortado" aria-labelledby="dica-pin">
-      <p><button class="primario cortado" style="width:100%">Entrar</button></p>
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-labelledby="dica-pin">
+      <p><button class="primario largo">Entrar</button></p>
       <p class="erro" id="erro-pin"></p>
     </form>
   </section>
 
   <section id="app" hidden>
     <div class="cortado" id="janela-rede" hidden>
-      <p>Esta é a janela de login da rede. Se enviar ou baixar arquivos não funcionar aqui, abra <b>insertos.lan</b> no navegador.</p>
-      <button type="button" class="cortado" id="copiar-endereco">Copiar endereço</button>
+      <p class="corrido">Esta é a janela de login da rede. Se enviar ou baixar arquivos não funcionar aqui, abra <b>insertos.lan</b> no navegador.</p>
+      <button type="button" class="largo" id="copiar-endereco">Copiar endereço</button>
     </div>
-    <nav>
-      <button class="cortado" data-aba="jogos" aria-current="true">Jogos</button>
-      <button class="cortado" data-aba="enviar">Enviar</button>
-      <button class="cortado" data-aba="ajustes">Ajustes</button>
+    <nav class="abas" aria-label="Seções">
+      <button type="button" data-aba="biblioteca" aria-current="true">Biblioteca</button>
+      <button type="button" data-aba="console">Console</button>
     </nav>
-    <p id="mudancas" class="cortado" role="status" hidden>As mudanças aparecem no console ao fechar Conectar celular.</p>
+    <p id="mudancas" class="faixa cortado" role="status" hidden>As mudanças aparecem no console ao fechar Conectar celular.</p>
 
-    <section data-painel="jogos">
-      <label for="busca" class="so-leitor">Buscar jogo</label>
-      <input id="busca" type="search" placeholder="Buscar jogo" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" class="cortado">
-      <div class="chips" id="sistemas"></div>
-      <ul class="lista" id="jogos"></ul>
-      <p class="sec" id="vazio" hidden>Nenhum jogo neste sistema. Use a aba Enviar.</p>
-    </section>
-
-    <section data-painel="enviar" hidden>
-      <p>Escolha jogos de GB, GBC ou GBA (.gb, .gbc, .gba). Cada um vai para a pasta do seu sistema.</p>
-      <p class="sec">No iPhone: Escolher jogos › Escolher Arquivo, e navegue até a pasta dos jogos (o app Arquivos abre na última pasta usada).</p>
-      <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple></label>
-      <div class="envio fila cortado" id="fila" hidden>
-        <div class="save"><span id="fila-msg" aria-live="polite"></span><button type="button" class="cortado" id="cancelar">Cancelar</button></div>
-        <div class="barra" role="progressbar" aria-label="Envio dos jogos" aria-valuemin="0" aria-valuemax="100" id="fila-barra-caixa"><div id="fila-barra"></div></div>
+    <!-- Biblioteca: buscar, enviar e a estante de jogos -->
+    <section data-painel="biblioteca">
+      <div class="busca">
+        <label for="busca" class="so-leitor">Buscar jogo</label>
+        <input id="busca" type="search" placeholder="Buscar jogo" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <label class="botao primario">Enviar jogos<input type="file" id="arquivos" multiple></label>
       </div>
-      <ul class="lista" id="envios"></ul>
+      <div class="chips" id="sistemas" role="group" aria-label="Sistema"></div>
+
+      <div class="fila cortado" id="fila" hidden>
+        <div class="fila-topo"><span id="fila-msg" aria-live="polite"></span><button type="button" id="cancelar">Cancelar</button></div>
+        <div class="barra" role="progressbar" aria-label="Envio dos jogos" aria-valuemin="0" aria-valuemax="100" id="fila-barra-caixa"><div id="fila-barra"></div></div>
+        <ul class="envios" id="envios"></ul>
+      </div>
+      <div class="fila cortado" id="envios-fim" hidden>
+        <div class="fila-topo"><span>Último envio</span><button type="button" id="limpar-envios">Ok</button></div>
+        <ul class="envios" id="envios-feitos"></ul>
+      </div>
+
+      <ul class="estante" id="jogos"></ul>
+      <p class="sec" id="vazio" hidden></p>
     </section>
 
-    <section data-painel="ajustes" hidden>
-      <!-- sistema: estado do console, ajustes espelhados e BIOS -->
-      <section class="console cortado" aria-labelledby="console-titulo">
-        <h2 id="console-titulo">Console</h2>
+    <!-- Tela do jogo (#jogo/<id>): montada por abrirJogo() -->
+    <section data-painel="jogo" id="tela-jogo" hidden></section>
+
+    <!-- Console: estado, backup dos saves e o que raramente se usa -->
+    <section data-painel="console" hidden>
+      <section class="cartao cortado" aria-labelledby="console-titulo">
+        <h2 id="console-titulo" class="so-leitor">Estado do console</h2>
         <dl>
           <dt>Versão</dt><dd id="sis-versao">…</dd>
           <dt>Bateria</dt><dd id="sis-bateria">…</dd>
           <dt>Livre</dt><dd id="sis-cartao">…</dd>
         </dl>
         <div class="barra" role="progressbar" aria-label="Espaço usado no cartão" aria-valuemin="0" aria-valuemax="100" id="sis-cartao-caixa"><div id="sis-cartao-barra"></div></div>
-        <p class="erro" id="sis-pouco" hidden></p>
+        <p class="erro corrido" id="sis-pouco" hidden></p>
       </section>
 
-      <h2>BIOS do GBA</h2>
-      <p class="estado-bios"><span class="ponto" id="bios-ponto"></span><span id="bios-estado">…</span></p>
-      <p class="sec">Opcional. Os jogos de GBA rodam com a BIOS embutida do emulador; a original da Nintendo deixa alguns mais fiéis. O insertOS não vem com ela: envie a do seu Game Boy Advance (gba_bios.bin, 16 KB).</p>
-      <p class="sec" id="bios-opcao" hidden>O emulador de GBA está ajustado para usar sempre a embutida: a BIOS enviada fica guardada, mas só passa a valer quando a opção BIOS dele voltar para Automática.</p>
-      <div class="linha">
-        <label class="botao cortado" id="bios-enviar"><span>Enviar BIOS</span><input type="file" id="arq-bios"></label>
-        <button type="button" class="cortado" id="bios-remover" hidden>Remover</button>
-      </div>
-      <!-- /sistema -->
-
-      <h2>SteamGridDB</h2>
-      <p>Com a chave salva, o console busca capas sozinho quando está no <span class="inteiro">Wi-Fi</span>: ligue em Ajustes › <span class="inteiro">Wi-Fi</span> no console e use Ajustes › Buscar capas (todos os jogos) ou Opções do jogo › Buscar capa. Pela rede do console não há internet.</p>
-      <p class="sec" id="sgdb-atual"></p>
-      <form id="form-sgdb">
-        <label for="chave">Chave da API</label>
-        <input id="chave" autocomplete="off" autocapitalize="off" spellcheck="false" required class="cortado">
-        <p class="sec">Crie a sua em <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (Preferences, API).</p>
-        <div class="linha">
-          <button class="primario cortado" id="sgdb-salvar">Salvar chave</button>
-          <button type="button" class="cortado" id="sgdb-remover">Remover</button>
-        </div>
-      </form>
-
       <!-- biblioteca-saves: backup de todos os saves -->
-      <h2>Saves</h2>
-      <p>Guarde no celular uma cópia dos saves de todos os jogos, ou devolva uma cópia ao console.</p>
-      <a class="botao primario cortado" id="backup-baixar" href="/api/saves/backup" download style="width:100%">Baixar todos os saves</a>
-      <p><label class="botao cortado" style="width:100%">Restaurar backup<input type="file" id="backup-arquivo"></label></p>
-      <p class="sec" id="backup-dica">Use um zip baixado aqui. Antes de restaurar, o console mostra o que vai mudar; os saves de agora ficam guardados como cópia anterior.</p>
-      <div class="envio fila cortado" id="backup-envio" hidden>
-        <div class="save"><span id="backup-msg" aria-live="polite"></span></div>
-        <div class="barra" role="progressbar" aria-label="Envio do backup" aria-valuemin="0" aria-valuemax="100" id="backup-barra-caixa"><div id="backup-barra"></div></div>
+      <div class="bloco">
+        <h3>Saves de todos os jogos</h3>
+        <p class="sec">Guarde no celular uma cópia dos saves, ou devolva uma cópia ao console.</p>
+        <a class="botao primario largo" id="backup-baixar" href="/api/saves/backup" download>Baixar todos os saves</a>
+        <div class="linha"><label class="botao">Restaurar backup<input type="file" id="backup-arquivo"></label></div>
+        <div class="fila cortado" id="backup-envio" hidden>
+          <span id="backup-msg" aria-live="polite"></span>
+          <div class="barra" role="progressbar" aria-label="Envio do backup" aria-valuemin="0" aria-valuemax="100" id="backup-barra-caixa"><div id="backup-barra"></div></div>
+        </div>
+        <div class="sec" id="backup-ignorados" hidden></div>
       </div>
-      <div class="sec" id="backup-ignorados" hidden></div>
-      <!-- fim biblioteca-saves -->
 
-      <h2>Diagnóstico</h2>
-      <p>Se algo não funcionar, baixe os registros do console e mande para quem está ajudando você.</p>
-      <a class="botao cortado" id="diagnostico" href="/api/diagnostico" download style="width:100%">Baixar diagnóstico</a>
-      <p class="sec">Inclui o registro de uso do console (o que foi aberto e jogado). Nada é enviado sem você.</p>
+      <details id="avancado">
+        <summary>Avançado</summary>
+        <div class="dentro">
+          <div class="bloco">
+            <h3>BIOS do GBA</h3>
+            <p class="estado-bios"><span class="ponto" id="bios-ponto"></span><span id="bios-estado" class="corrido">…</span></p>
+            <p class="sec">Opcional: a original da Nintendo deixa alguns jogos de GBA mais fiéis. Envie a do seu Game Boy Advance (gba_bios.bin, 16 KB).</p>
+            <p class="sec" id="bios-opcao" hidden>O emulador de GBA está ajustado para usar sempre a embutida: a BIOS enviada fica guardada, mas só passa a valer quando a opção BIOS dele voltar para Automática.</p>
+            <div class="linha">
+              <label class="botao" id="bios-enviar"><span>Enviar BIOS</span><input type="file" id="arq-bios"></label>
+              <button type="button" class="perigo" id="bios-remover" hidden>Remover</button>
+            </div>
+          </div>
+
+          <div class="bloco">
+            <h3>SteamGridDB</h3>
+            <p class="sec">Com a chave salva, o console busca capas quando está no <span class="inteiro">Wi-Fi</span> (Ajustes › Buscar capas).</p>
+            <p class="sec" id="sgdb-atual"></p>
+            <form id="form-sgdb">
+              <label for="chave" class="rotulo">Chave da API</label>
+              <input id="chave" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+              <p class="sec">Crie a sua em <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (Preferences › API).</p>
+              <div class="linha">
+                <button class="primario" id="sgdb-salvar">Salvar chave</button>
+                <button type="button" class="perigo" id="sgdb-remover" hidden>Remover</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bloco">
+            <h3>Diagnóstico</h3>
+            <p class="sec">Se algo não funcionar, baixe os registros do console e mande para quem está ajudando você. Inclui o registro de uso (o que foi aberto e jogado). Nada é enviado sem você.</p>
+            <a class="botao largo" id="diagnostico" href="/api/diagnostico" download>Baixar diagnóstico</a>
+          </div>
+        </div>
+      </details>
     </section>
   </section>
 </main>
 <div id="aviso" class="cortado" aria-live="polite" hidden><span></span><button type="button" aria-label="Fechar aviso">×</button></div>
 
-<template id="tpl-detalhe">
-  <div class="detalhe">
-    <div class="bib-topo"></div>
-    <div class="capa">
+<template id="tpl-jogo">
+  <div>
+    <button type="button" class="voltar">‹ Biblioteca</button>
+    <div class="cabeca">
       <canvas class="previa" role="img" aria-label="Prévia do cartucho com a capa"></canvas>
       <div>
-        <label>Capa</label>
-        <select class="cortado sel-capa"></select>
-        <div class="linha">
-          <label class="botao cortado">Enviar imagem<input type="file" class="arq-imagem" accept="image/*"></label>
-        </div>
-        <div class="linha"><button class="cortado btn-remover-img" hidden>Remover imagem</button></div>
+        <h2 class="j-nome" tabindex="-1"></h2>
+        <p class="sec j-meta"></p>
       </div>
     </div>
-    <h2>Saves</h2>
-    <p class="sec">Um save novo só entra se tiver o tamanho que este jogo usa; o anterior fica guardado como "Save anterior".</p>
-    <div class="saves"></div>
-    <div class="linha">
-      <label class="botao cortado enviar-save">Enviar save<input type="file" class="arq-save"></label>
-    </div>
-    <div class="bib-versoes"></div>
-    <div class="bib-nota"></div>
-    <h2>Apagar</h2>
-    <label style="color:inherit"><input type="checkbox" class="com-saves" style="display:inline;width:auto;min-height:0"> Apagar também os saves e a nota</label>
-    <div class="linha"><button class="perigo cortado btn-apagar">Apagar jogo</button></div>
-    <div class="linha fechar"><button class="cortado btn-fechar">Fechar</button></div>
-  </div>
-</template>
+    <p class="aviso-oculto cortado" hidden>Oculto no console: não aparece no carrossel. Mostre de novo em Gerenciar, abaixo.</p>
 
-<!-- biblioteca-saves: partes do painel do jogo (entram nas marcas bib-* do tpl-detalhe) -->
-<template id="tpl-bib-topo">
-  <div>
-    <p class="oculto-aviso cortado" hidden>Oculto no console: não aparece no carrossel. Mostre de novo em “No console”, abaixo.</p>
-    <form class="form-nome">
-      <label>Nome no console</label>
-      <input class="cortado inp-nome" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
-      <p class="sec arquivo-jogo"></p>
-      <div class="linha">
-        <button type="button" class="cortado btn-limpar">Limpar nome</button>
-        <button class="primario cortado btn-nome">Salvar nome</button>
+    <div class="bloco">
+      <h3>Capa</h3>
+      <div class="seg" role="group" aria-label="Capa">
+        <button type="button" data-capa="cartao">Imagem</button>
+        <button type="button" data-capa="gerada">Sem capa</button>
       </div>
-    </form>
+      <div class="linha">
+        <label class="botao">Enviar imagem<input type="file" class="arq-imagem" accept="image/*"></label>
+        <button type="button" class="perigo btn-remover-img" hidden>Remover imagem</button>
+      </div>
+    </div>
+
+    <div class="bloco">
+      <h3>Save</h3>
+      <div class="saves"></div>
+      <div class="linha"><label class="botao">Enviar save<input type="file" class="arq-save"></label></div>
+      <p class="sec">Só entra um save do tamanho que este jogo usa. O de agora fica guardado como "Save anterior".</p>
+      <details class="versoes-caixa" hidden>
+        <summary>Versões anteriores</summary>
+        <div class="dentro">
+          <p class="sec">O console guarda as últimas versões de cada save, quando ele muda.</p>
+          <div class="versoes"></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="bloco">
+      <h3>Nota</h3>
+      <form class="form-nota">
+        <textarea class="inp-nota" maxlength="16000" placeholder="Senhas, dicas, onde você parou…" aria-label="Nota"></textarea>
+        <p class="sec">Dá para ler no console em Opções do jogo (Y) › Nota.</p>
+        <button class="primario largo btn-nota" disabled>Salvar nota</button>
+      </form>
+    </div>
+
+    <details class="gerenciar">
+      <summary>Gerenciar</summary>
+      <div class="dentro">
+        <form class="form-nome">
+          <label class="rotulo">Nome no console</label>
+          <input class="inp-nome" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+          <p class="sec arquivo-jogo"></p>
+          <div class="linha">
+            <button type="button" class="btn-limpar">Limpar nome</button>
+            <button class="primario btn-nome" disabled>Salvar nome</button>
+          </div>
+        </form>
+        <div class="bloco">
+          <p class="sec">Oculto, o jogo sai do carrossel do console, mas continua no cartão com saves, capa e nota.</p>
+          <button type="button" class="largo btn-ocultar">Ocultar no console</button>
+        </div>
+        <div class="bloco">
+          <label class="marcar"><input type="checkbox" class="com-saves"><span class="corrido">Apagar também os saves e a nota</span></label>
+          <button type="button" class="perigo largo btn-apagar">Apagar jogo</button>
+        </div>
+      </div>
+    </details>
   </div>
 </template>
-<template id="tpl-bib-versoes">
-  <div hidden>
-    <h3 class="sub">Versões anteriores</h3>
-    <p class="sec">O console guarda as últimas versões de cada save, quando ele muda.</p>
-    <div class="versoes"></div>
-  </div>
-</template>
-<template id="tpl-bib-nota">
-  <div>
-    <h2>Nota</h2>
-    <form class="form-nota">
-      <label class="so-leitor">Nota</label>
-      <textarea class="cortado inp-nota" maxlength="16000" placeholder="Senhas, dicas, onde você parou…" aria-label="Nota"></textarea>
-      <p class="sec">Dá para ler no console em Opções do jogo (Y) › Nota.</p>
-      <div class="linha"><button class="primario cortado btn-nota">Salvar nota</button></div>
-    </form>
-    <h2>No console</h2>
-    <p class="sec">Oculto, o jogo sai do carrossel do console, mas continua no cartão com saves, capa e nota.</p>
-    <div class="linha"><button type="button" class="cortado btn-ocultar">Ocultar no console</button></div>
-  </div>
-</template>
-<!-- fim biblioteca-saves -->
 
 <script>
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const CAPAS = { cartao: "Do cartão", gerada: "Sem capa" };
-let biblioteca = null, sistemaAtual = null, aberto = null;
-let entrou = false; // ja passou do PIN: perder a sessao depois disso e a tela ter fechado
+const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
+const COR_SISTEMA = { gb: "var(--sys-gb)", gbc: "var(--sys-gbc)", gba: "var(--sys-gba)" };
+let biblioteca = null, filtro = "todos", sis = null;
+let entrou = false; // ja entrou: perder a sessao depois disso e a tela ter fechado
 
-// Aviso no pe da tela. Sucesso some em 3 s; erro fica ate ser tocado, para
-// dar tempo de ler o motivo.
+// ------------------------------------------------------------- avisos
+// Sucesso some em 3 s; erro fica ate ser tocado, para dar tempo de ler.
 function aviso(texto, erro = false) {
   const a = $("#aviso");
   $("span", a).textContent = texto;
@@ -360,8 +411,7 @@ function aviso(texto, erro = false) {
 const avisoErro = texto => aviso(texto, true);
 $("#aviso").addEventListener("click", () => { clearTimeout(aviso.t); $("#aviso").hidden = true; });
 
-// Algo mudou no cartao: o launcher so reescaneia ao fechar a tela, entao a
-// pagina avisa (uma vez, e fica).
+// O launcher so rele a biblioteca ao fechar a tela: a pagina avisa (uma vez, e fica)
 function mudou() { $("#mudancas").hidden = false; }
 
 function tamanho(n) {
@@ -369,6 +419,13 @@ function tamanho(n) {
   if (n >= 1 << 10) return Math.round(n / (1 << 10)) + " KB";
   return n + " B";
 }
+function tamanhoCartao(n) {
+  if (n >= 1 << 30) return (n / (1 << 30)).toFixed(1).replace(".", ",") + " GB";
+  return tamanho(n);
+}
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const bytes = t => new TextEncoder().encode(t).length;
+const urlJogo = (caminho, j, extra = {}) => caminho + "?" + new URLSearchParams({ jogo: j.id, ...extra });
 
 // Pedido a API. 401 = sessao perdida (o console fechou a tela e abriu de
 // novo); sem resposta nenhuma = o servidor parou (a tela fechou).
@@ -386,12 +443,27 @@ async function api(caminho, corpo) {
   return r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.text();
 }
 
-// ------------------------------------------------- console no ar?
-// Sem resposta nao e o fim da conversa: o Wi-Fi pode ter piscado. Mostra o
-// banner e tenta de novo (3 s) ate o console voltar; se voltar com outro PIN,
-// o 401 leva a pessoa para a tela de entrada. Com tudo certo, olha o console de
-// 5 em 5 s (e ao voltar para a aba) para perceber a queda sem esperar um toque,
-// e de quebra acompanha o tema.
+// Envio com progresso (o fetch nao mostra o upload). Resolve com o JSON.
+function enviarArquivos(url, fd, progresso) {
+  return new Promise((ok, falha) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    x.upload.onprogress = e => { if (e.lengthComputable) progresso(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status === 401) { if (entrou) sessaoCaiu(); return falha(new Error("A conexão com o console terminou.")); }
+      if (x.status !== 200) return falha(new Error(x.responseText || "Não deu para enviar."));
+      try { ok(JSON.parse(x.responseText)); } catch (e) { falha(new Error("Resposta inválida do console.")); }
+    };
+    x.onerror = () => { if (entrou) sessaoCaiu(); falha(new Error("Sem conexão com o console.")); };
+    x.send(fd);
+  });
+}
+
+// ---------------------------------------------------- console no ar?
+// Sem resposta nao e o fim da conversa: o Wi-Fi pode ter piscado. Mostra a
+// faixa e tenta de novo (3 s) ate o console voltar. Com tudo certo, olha o
+// console de 5 em 5 s (e ao voltar para a aba): percebe a queda sem esperar
+// um toque e acompanha o tema e a bateria.
 let foraDoAr = false, vigia = null;
 function consoleFora() {
   if (foraDoAr) return;
@@ -412,10 +484,12 @@ function agendarVigia(ms) {
 async function vigiar() {
   if (!entrou) return;
   if (document.hidden && !foraDoAr) { agendarVigia(5000); return; }
-  try { aplicarTema((await api("/api/sistema")).ajustes.tema); } catch (e) { /* api() ja mostrou o banner */ }
+  await carregarSistema();
   agendarVigia(foraDoAr ? 3000 : 5000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && entrou) { clearTimeout(vigia); vigiar(); } });
+
+// ------------------------------------------------------------ entrada
 
 function mostrarEntrada(aprovacao) {
   $("#app").hidden = true;
@@ -425,9 +499,9 @@ function mostrarEntrada(aprovacao) {
   if (!aprovacao) $("#pin").focus(); // esperando o A, o teclado nao sobe sozinho
 }
 
-// Como entrar: celular ja permitido entra direto; celular novo na rede do
-// console pede e o console mostra A Permitir / B Recusar (a pagina pergunta de
-// novo a cada 1 s); fora dela, so o PIN.
+// Celular ja permitido entra direto; celular novo na rede do console pede e o
+// console mostra A Permitir / B Recusar (a pagina pergunta de novo a cada 1 s);
+// fora dela, so o PIN.
 let esperaAprovacao = null;
 async function iniciarSessao() {
   clearTimeout(esperaAprovacao);
@@ -451,7 +525,7 @@ function sessaoCaiu() {
   $("#erro-pin").textContent = "";
   $("#caiu").hidden = false;
   $("#estado").textContent = "";
-  mostrarEntrada();
+  mostrarEntrada(false);
 }
 
 function abrirApp() {
@@ -461,24 +535,22 @@ function abrirApp() {
   $("#app").hidden = false;
   carregar();
   acertarRelogio();
-  agendarVigia(0); // ja acerta o tema; depois, de 5 em 5 s
+  agendarVigia(0); // ja acerta o tema e o topo; depois, de 5 em 5 s
 }
 
-// Ao entrar, a hora e o fuso do celular vao para o console, que se acerta
-// sozinho (so com mais de 2 min de diferenca; o fuso, se mudou). Sem pedir
-// nada a pessoa: o aviso so aparece quando o console mudou alguma coisa.
-let relogioEnviado = false;
-async function acertarRelogio() {
-  if (relogioEnviado) return;
-  relogioEnviado = true;
-  let fuso = "";
-  try { fuso = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
-  try {
-    // minutos a leste do UTC (Brasília: -180); getTimezoneOffset tem o sinal ao contrário
-    const r = await api("/api/relogio", { agora: String(Date.now()), minutos: String(-new Date().getTimezoneOffset()), fuso });
-    if (r.ajustado) aviso("Relógio do console acertado.");
-  } catch (e) { /* silencioso: a pessoa não pediu nada */ }
+async function entrar(pin) {
+  let r;
+  try { r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) }); }
+  catch (e) { $("#erro-pin").textContent = "Sem conexão com o console."; mostrarEntrada(!$("#aprovar").hidden); return; }
+  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(!$("#aprovar").hidden); return; }
+  clearTimeout(esperaAprovacao);
+  $("#erro-pin").textContent = "";
+  $("#pin").value = "";
+  abrirApp();
 }
+$("#form-pin").addEventListener("submit", e => { e.preventDefault(); entrar($("#pin").value); });
+// Sexto digito: entra sem precisar do botao
+$("#pin").addEventListener("input", e => { if (/^\d{6}$/.test(e.target.value)) entrar(e.target.value); });
 
 // Janela de login de rede (portal cativo): o iOS e o Android a abrem sozinhos
 // ao entrar na rede do console, com navegador limitado (enviar e baixar
@@ -491,129 +563,228 @@ $("#copiar-endereco").addEventListener("click", async () => {
   catch (e) { aviso("Digite insertos.lan no navegador."); }
 });
 
-async function entrar(pin) {
-  let r;
-  try { r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) }); }
-  catch (e) { $("#erro-pin").textContent = "Sem conexão com o console."; mostrarEntrada(!$("#aprovar").hidden); return; }
-  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(!$("#aprovar").hidden); return; }
-  clearTimeout(esperaAprovacao);
-  $("#erro-pin").textContent = "";
-  $("#pin").value = "";
-  abrirApp();
+// Ao entrar, a hora e o fuso do celular vao para o console, que se acerta
+// sozinho (so com mais de 2 min de diferenca; o fuso, se mudou). Sem pedir
+// nada a pessoa e sem aviso: ela nao pediu.
+let relogioEnviado = false;
+async function acertarRelogio() {
+  if (relogioEnviado) return;
+  relogioEnviado = true;
+  let fuso = "";
+  try { fuso = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  try {
+    // minutos a leste do UTC (Brasilia: -180); getTimezoneOffset tem o sinal ao contrario
+    await api("/api/relogio", { agora: String(Date.now()), minutos: String(-new Date().getTimezoneOffset()), fuso });
+  } catch (e) { /* silencioso */ }
 }
 
-$("#form-pin").addEventListener("submit", e => { e.preventDefault(); entrar($("#pin").value); });
+// -------------------------------------------------------------- rotas
+// "" = Biblioteca, "#console", "#jogo/<id>". O voltar do celular (e o gesto
+// do iPhone) fecha o jogo em vez de sair da pagina.
 
-// --------------------------------------------------------------- abas
+function rota() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith("jogo/")) return { painel: "jogo", id: h.slice(5) };
+  return { painel: h === "console" ? "console" : "biblioteca" };
+}
 
-$$("nav button").forEach(b => b.addEventListener("click", () => {
-  $$("nav button").forEach(x => x.setAttribute("aria-current", x === b));
-  $$("[data-painel]").forEach(p => (p.hidden = p.dataset.painel !== b.dataset.aba));
-  if (b.dataset.aba === "ajustes") carregarAjustes();
-  if (b.dataset.aba === "jogos") carregar();
-}));
+let veioDaLista = false;
+function irPara(hash) { veioDaLista = hash.startsWith("#jogo/"); location.hash = hash; }
 
-// ------------------------------------------------------------- jogos
+function mostrarRota() {
+  if (!entrou || !biblioteca) return;
+  const r = rota();
+  const aba = r.painel === "console" ? "console" : "biblioteca";
+  $$(".abas button").forEach(b => b.setAttribute("aria-current", b.dataset.aba === aba));
+  $$("[data-painel]").forEach(p => (p.hidden = p.dataset.painel !== r.painel));
+  if (r.painel === "jogo") abrirJogo(r.id);
+  if (r.painel === "console") carregarConsole();
+  if (r.painel === "biblioteca") { desenharSistemas(); desenharJogos(); restaurarRolagem(); }
+}
+window.addEventListener("hashchange", mostrarRota);
+$$(".abas button").forEach(b => b.addEventListener("click", () => irPara(b.dataset.aba === "console" ? "#console" : "#")));
+
+// Ao voltar do jogo, a lista fica onde estava e o foco volta ao jogo
+let rolagemLista = 0, ultimoJogo = null;
+function restaurarRolagem() {
+  if (!ultimoJogo) return;
+  window.scrollTo(0, rolagemLista);
+  const b = $$("#jogos .jogo").find(x => x.dataset.id === ultimoJogo);
+  if (b) b.focus({ preventScroll: true });
+  ultimoJogo = null;
+}
+
+// ---------------------------------------------------------- biblioteca
+
+const todosOsJogos = () => biblioteca.sistemas.flatMap(s => s.jogos.map(j => ({ s, j })));
+const acharJogo = id => todosOsJogos().find(x => x.j.id === id);
+const totalJogos = () => biblioteca.sistemas.reduce((n, s) => n + s.jogos.length, 0);
+
+function desenharTopo() {
+  if (!biblioteca) return;
+  $("#estado").textContent = plural(totalJogos(), "jogo", "jogos") + (sis && sis.bateria >= 0 ? ` · ${sis.bateria}%` : "");
+}
 
 async function carregar() {
   try { biblioteca = await api("/api/biblioteca"); } catch (e) { return; }
-  const total = biblioteca.sistemas.reduce((n, s) => n + s.jogos.length, 0);
-  $("#estado").textContent = total + (total === 1 ? " jogo" : " jogos");
-  if (!sistemaAtual || !biblioteca.sistemas.some(s => s.chave === sistemaAtual && s.jogos.length))
-    sistemaAtual = (biblioteca.sistemas.find(s => s.jogos.length) || biblioteca.sistemas[0]).chave;
-  desenharSistemas();
-  desenharJogos();
+  desenharTopo();
+  if (filtro !== "todos" && !biblioteca.sistemas.some(s => s.chave === filtro && s.jogos.length)) filtro = "todos";
+  mostrarRota();
 }
 
 // Busca: ignora maiusculas e acentos ("pokemon" acha "Pokémon")
-const normalizar = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-$("#busca").addEventListener("input", () => { aberto = null; desenharSistemas(); desenharJogos(); });
+const normalizar = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+let buscaT = null;
+$("#busca").addEventListener("input", () => { clearTimeout(buscaT); buscaT = setTimeout(() => { desenharSistemas(); desenharJogos(); }, 120); });
 
 function desenharSistemas() {
   const c = $("#sistemas");
-  c.hidden = !!$("#busca").value.trim(); // a busca vale para todos os sistemas
-  c.replaceChildren(...biblioteca.sistemas.map(s => {
-    const b = document.createElement("button");
-    b.className = "cortado";
-    b.textContent = `${s.rotulo} ${s.jogos.length}`;
-    b.setAttribute("aria-pressed", s.chave === sistemaAtual);
-    b.onclick = () => { sistemaAtual = s.chave; aberto = null; desenharSistemas(); desenharJogos(); };
+  c.hidden = !!$("#busca").value.trim() || !totalJogos(); // a busca vale para todos os sistemas
+  const opcoes = [{ chave: "todos", rotulo: "Todos", n: totalJogos() },
+    ...biblioteca.sistemas.filter(s => s.jogos.length).map(s => ({ chave: s.chave, rotulo: s.rotulo, n: s.jogos.length }))];
+  c.replaceChildren(...opcoes.map(o => {
+    const b = el("button");
+    b.type = "button";
+    b.append(o.rotulo + " ", el("small", "", String(o.n)));
+    b.setAttribute("aria-pressed", o.chave === filtro);
+    b.onclick = () => { filtro = o.chave; desenharSistemas(); desenharJogos(); };
     return b;
   }));
 }
 
-// Com busca: jogos de todos os sistemas cujo nome tem o termo, com o sistema
-// ao lado. Sem busca: os do sistema escolhido nos chips.
 function desenharJogos() {
   const digitado = $("#busca").value.trim(), termo = normalizar(digitado);
-  const atual = biblioteca.sistemas.find(s => s.chave === sistemaAtual);
-  const itens = termo
-    ? biblioteca.sistemas.flatMap(s => s.jogos.filter(j => normalizar(j.nome + " " + (j.original || "")).includes(termo)).map(j => ({ s, j })))
-    : atual.jogos.map(j => ({ s: atual, j }));
+  let itens = todosOsJogos();
+  if (termo) itens = itens.filter(({ j }) => normalizar(j.nome + " " + (j.original || "")).includes(termo));
+  else if (filtro !== "todos") itens = itens.filter(({ s }) => s.chave === filtro);
   itens.sort((a, b) => a.j.nome.localeCompare(b.j.nome, "pt-BR", { sensitivity: "base" }));
   const vazio = $("#vazio");
   vazio.hidden = itens.length > 0;
-  vazio.textContent = termo ? `Nenhum jogo com "${digitado}".` : "Nenhum jogo neste sistema. Use a aba Enviar.";
-  $("#jogos").replaceChildren(...itens.map(({ s: sis, j }) => {
-    const li = document.createElement("li");
-    li.className = "cortado";
-    const b = document.createElement("button");
-    b.className = "jogo" + (j.oculto ? " oculto" : "");
-    b.dataset.id = j.id;
-    b.setAttribute("aria-expanded", aberto === j.id);
-    // Nome com as horas jogadas embaixo; a direita, sistema (na busca), save e oculto
-    b.innerHTML = '<span class="jogo-titulo"><span></span><small></small></span><span class="jogo-tags"></span>';
-    $(".jogo-titulo > span", b).textContent = j.nome;
-    $(".jogo-titulo > small", b).textContent = atividade(j);
-    const save = j.saves.some(x => x.tipo === "saves") ? "save" : "";
-    b.lastChild.textContent = [termo ? sis.rotulo : "", save, j.oculto ? "oculto" : ""].filter(Boolean).join(" · ");
-    b.onclick = () => { aberto = aberto === j.id ? null : j.id; desenharJogos(); };
-    li.append(b);
-    if (aberto === j.id) li.append(detalhe(sis, j));
-    return li;
-  }));
+  vazio.textContent = termo ? `Nenhum jogo com "${digitado}".`
+    : totalJogos() ? "Nenhum jogo neste sistema." : "Nenhum jogo no cartão ainda. Toque em Enviar jogos para mandar os primeiros (.gb, .gbc ou .gba).";
+  $("#jogos").replaceChildren(...itens.map(({ s, j }) => linhaJogo(s, j)));
 }
 
-// Fecha o painel aberto e devolve o foco ao nome do jogo
-function fecharDetalhe(id) {
-  aberto = null;
-  desenharJogos();
-  const b = $$("#jogos .jogo").find(x => x.dataset.id === id);
-  if (b) { b.focus(); b.scrollIntoView({ block: "nearest" }); }
+// Miniatura: a imagem do cartao (em cache pela data dela) ou o rebaixo vazio
+// no cinza do plastico, com o sistema; a faixa de baixo e a cor do sistema.
+function miniatura(s, j) {
+  const m = el("span", "mini");
+  m.style.setProperty("--sys", COR_SISTEMA[s.chave] || "var(--texto-2)");
+  const semCapa = () => { m.classList.add("sem-capa"); m.textContent = s.rotulo; };
+  if (j.imagem && j.capa !== "gerada") {
+    const img = el("img");
+    Object.assign(img, { loading: "lazy", decoding: "async", alt: "", width: 52, height: 52 });
+    img.onerror = () => { img.remove(); semCapa(); };
+    img.src = `/api/imagem?jogo=${encodeURIComponent(j.id)}&v=${j.imagem_v || 0}`;
+    m.append(img);
+  } else semCapa();
+  return m;
 }
 
-function detalhe(sis, j) {
-  const d = $("#tpl-detalhe").content.firstElementChild.cloneNode(true);
-  $(".btn-fechar", d).onclick = () => fecharDetalhe(j.id);
-  const tela = $(".previa", d);
-  desenharCartucho(tela, sis, j, j.capa);
+const temSave = j => j.saves.some(x => x.tipo === "saves" && !x.arquivo.endsWith(".bak"));
 
-  // Capas possiveis: "Do cartao" so com imagem na Imgs. "Automatica" (a do
-  // console) aparece como o que ela mostra: a imagem, se houver.
-  const sel = $(".sel-capa", d);
+function linhaJogo(s, j) {
+  const li = el("li");
+  const b = el("button", "jogo cortado" + (j.oculto ? " oculto" : ""));
+  b.type = "button";
+  b.dataset.id = j.id;
+  const info = el("span", "info");
+  info.append(el("span", "nome", j.nome), el("span", "meta", [s.rotulo, atividade(j)].filter(Boolean).join(" · ")));
+  b.append(miniatura(s, j), info, el("span", "tags", [temSave(j) ? "save" : "", j.oculto ? "oculto" : ""].filter(Boolean).join(" · ")));
+  b.onclick = () => { rolagemLista = window.scrollY; ultimoJogo = j.id; irPara("#jogo/" + encodeURIComponent(j.id)); };
+  li.append(b);
+  return li;
+}
+
+// Mesmas regras do console (atividade.c): "45 min", "2 h 15 min", "12 h"
+function formatarHoras(s) {
+  const min = Math.floor(s / 60), h = Math.floor(min / 60);
+  if (min < 1) return "";
+  if (h < 1) return `${min} min`;
+  if (h < 10 && min % 60) return `${h} h ${min % 60} min`;
+  return `${h} h`;
+}
+
+// "jogado há 3 dias", pelos dias do calendario do celular
+function formatarUltima(t) {
+  const dia = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const d = Math.round((dia(new Date()) - dia(new Date(t * 1000))) / 864e5);
+  if (d <= 0) return "jogado hoje";
+  if (d === 1) return "jogado ontem";
+  if (d < 30) return `jogado há ${d} dias`;
+  if (d < 60) return "jogado há 1 mês";
+  if (d < 365) return `jogado há ${Math.floor(d / 30)} meses`;
+  if (d < 730) return "jogado há 1 ano";
+  return `jogado há ${Math.floor(d / 365)} anos`;
+}
+
+function atividade(j) {
+  const h = j.segundos ? formatarHoras(j.segundos) : "";
+  return h ? [h, j.ultima ? formatarUltima(j.ultima) : ""].filter(Boolean).join(" · ") : "";
+}
+
+// "Limpar nome": tira a extensao, a regiao e as etiquetas entre parenteses
+// ou colchetes e o ", The". A pessoa confere antes de salvar.
+function sugerirNome(arquivo) {
+  return arquivo.replace(/\.[^.]+$/, "")
+    .replace(/[([][^)\]]*[)\]]/g, " ").replace(/_/g, " ")
+    .replace(/,\s*the\b/gi, "")
+    .replace(/\s+/g, " ").replace(/\s+-\s*$/, "").trim();
+}
+
+// ------------------------------------------------------- tela do jogo
+
+function voltarParaLista() {
+  if (veioDaLista) history.back();
+  else location.hash = "#";
+}
+
+function abrirJogo(id) {
+  const achado = acharJogo(id);
+  if (!achado) { location.replace("#"); return; }
+  const { s: sis, j } = achado;
+  const d = $("#tpl-jogo").content.firstElementChild.cloneNode(true);
+  // Rele depois de uma acao: as partes abertas (Gerenciar, Versoes) continuam abertas
+  const antes = $("#tela-jogo").firstElementChild;
+  const mesmo = antes && antes.dataset.id === j.id;
+  if (mesmo) for (const sel of [".gerenciar", ".versoes-caixa"]) $(sel, d).open = $(sel, antes).open;
+  d.dataset.id = j.id;
+  $("#tela-jogo").replaceChildren(d);
+  if (!mesmo) window.scrollTo(0, 0);
+
+  $(".voltar", d).onclick = voltarParaLista;
+  $(".j-nome", d).textContent = j.nome;
+  $(".j-meta", d).textContent = [sis.rotulo, atividade(j)].filter(Boolean).join(" · ");
+  $(".aviso-oculto", d).hidden = !j.oculto;
+  if (!mesmo) $(".j-nome", d).focus({ preventScroll: true });
+
+  // Capa: a imagem do cartao ou nenhuma. "Automatica" (a do console) aparece
+  // como o que ela mostra.
   const efetiva = j.capa === "auto" ? (j.imagem ? "cartao" : "gerada") : j.capa;
-  for (const [chave, rotulo] of Object.entries(CAPAS)) {
-    if (chave === "cartao" && !j.imagem) continue;
-    sel.add(new Option(rotulo, chave, false, chave === efetiva));
+  desenharCartucho($(".previa", d), j, efetiva);
+  for (const b of $$("[data-capa]", d)) {
+    b.setAttribute("aria-pressed", b.dataset.capa === efetiva);
+    if (b.dataset.capa === "cartao") b.disabled = !j.imagem;
+    b.onclick = async () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      try {
+        await api("/api/capa", { jogo: j.id, capa: b.dataset.capa });
+        mudou();
+        aviso("Capa trocada.");
+        await carregar();
+      } catch (e) { avisoErro(e.message); }
+    };
   }
-  sel.onchange = async () => {
-    try {
-      await api("/api/capa", { jogo: j.id, capa: sel.value });
-      j.capa = sel.value;
-      desenharCartucho(tela, sis, j, j.capa);
-      mudou();
-      aviso("Capa trocada.");
-    } catch (e) { avisoErro(e.message); }
-  };
   const remover = $(".btn-remover-img", d);
   remover.hidden = !j.imagem;
   remover.onclick = async () => {
-    if (!confirm(`Remover a imagem enviada para ${j.nome}? O cartucho fica sem capa.`)) return;
+    if (!confirm(`Remover a imagem de ${j.nome}? O cartucho fica sem capa.`)) return;
     try { await api("/api/imagem/remover", { jogo: j.id }); mudou(); aviso("Imagem removida."); await carregar(); }
     catch (err) { avisoErro(err.message); }
   };
   $(".arq-imagem", d).onchange = async e => {
     const arq = e.target.files[0];
+    e.target.value = "";
     if (!arq) return;
     try {
       const fd = new FormData();
@@ -625,28 +796,22 @@ function detalhe(sis, j) {
     } catch (err) { avisoErro(err.message || "Não deu para ler a imagem."); }
   };
 
+  // Save: so o do jogo (o estado serve so para o console voltar ao ponto
+  // exato). A copia anterior (".bak") aparece como "Save anterior".
   const saves = $(".saves", d);
-  // So o save do jogo: o estado (states/) serve so para o console voltar ao
-  // ponto exato. A copia anterior (".bak", feita ao enviar um save) aparece
-  // como "Save anterior"; a do estado volta junto ao restaurar.
   const lista = j.saves.filter(s => s.tipo === "saves");
-  if (!lista.length) saves.innerHTML = '<p class="sec">Nenhum save ainda.</p>';
+  if (!lista.length) saves.append(el("p", "sec", "Nenhum save ainda."));
   for (const s of lista) {
     const anterior = s.arquivo.endsWith(".bak");
-    const linha = document.createElement("div");
-    linha.className = "save";
-    const nome = document.createElement("span");
-    nome.textContent = `${anterior ? "Save anterior" : "Save"} · ${tamanho(s.tamanho)}`;
-    const a = document.createElement("a");
-    a.className = "botao cortado";
-    a.textContent = "Baixar";
+    const linha = el("div", "item");
+    linha.append(el("span", "", `${anterior ? "Save anterior" : "Save"} · ${tamanho(s.tamanho)}`));
+    const a = el("a", "botao", "Baixar");
     a.download = s.arquivo;
     a.href = "/api/save?" + new URLSearchParams({ jogo: j.id, tipo: s.tipo, core: s.core, arquivo: s.arquivo });
-    linha.append(nome, a);
+    linha.append(a);
     if (anterior) {
-      const r = document.createElement("button");
-      r.className = "cortado";
-      r.textContent = "Restaurar";
+      const r = el("button", "", "Restaurar");
+      r.type = "button";
       r.onclick = async () => {
         if (!confirm(`Voltar ao save anterior de ${j.nome}? O save atual será substituído por ele.`)) return;
         try { await api("/api/save/restaurar", { jogo: j.id }); mudou(); aviso("Save anterior restaurado."); await carregar(); }
@@ -658,8 +823,8 @@ function detalhe(sis, j) {
   }
   $(".arq-save", d).onchange = async e => {
     const arq = e.target.files[0];
-    if (!arq) return;
     e.target.value = ""; // o mesmo arquivo pode ser escolhido de novo
+    if (!arq) return;
     if (!confirm(`Enviar este save para ${j.nome}? O jogo vai abrir deste save; o atual fica guardado como "Save anterior".`)) return;
     const fd = new FormData();
     fd.append("save", arq, arq.name);
@@ -672,19 +837,102 @@ function detalhe(sis, j) {
     } catch (err) { avisoErro(err.message); }
   };
 
+  // Nota: "Salvar" so acende quando o texto mudou
+  const nota = $(".inp-nota", d), btnNota = $(".btn-nota", d);
+  let notaSalva = "";
+  nota.oninput = () => { btnNota.disabled = nota.value === notaSalva; };
+  $(".form-nota", d).onsubmit = async e => {
+    e.preventDefault();
+    if (bytes(nota.value) > 16384) return avisoErro("A nota passou do limite de 16 KB.");
+    try {
+      await api("/api/jogo/nota", { jogo: j.id, nota: nota.value });
+      notaSalva = nota.value;
+      btnNota.disabled = true;
+      aviso(nota.value.trim() ? "Nota salva." : "Nota apagada.");
+    } catch (err) { avisoErro(err.message); }
+  };
+
+  // Gerenciar: nome no console, ocultar e apagar
+  const inp = $(".inp-nome", d), btnNome = $(".btn-nome", d);
+  inp.value = j.nome;
+  inp.oninput = () => { btnNome.disabled = inp.value.trim() === j.nome; };
+  $(".arquivo-jogo", d).textContent = `Arquivo: ${j.arquivo}. Em branco, volta ao nome do arquivo.`;
+  $(".btn-limpar", d).onclick = () => { inp.value = sugerirNome(j.arquivo); inp.oninput(); inp.focus(); };
+  $(".form-nome", d).onsubmit = async e => {
+    e.preventDefault();
+    const nome = inp.value.trim();
+    if (bytes(nome) > 127) return avisoErro("O nome tem até 127 bytes (letras com acento contam como 2).");
+    try {
+      const r = await api("/api/jogo/nome", { jogo: j.id, nome });
+      mudou();
+      aviso(r.nome_proprio ? "Nome salvo." : "Voltou ao nome do arquivo.");
+      await carregar();
+    } catch (err) { avisoErro(err.message); }
+  };
+  const ocultar = $(".btn-ocultar", d);
+  ocultar.textContent = j.oculto ? "Mostrar no console" : "Ocultar no console";
+  ocultar.onclick = async () => {
+    try {
+      await api("/api/jogo/ocultar", { jogo: j.id, oculto: j.oculto ? "0" : "1" });
+      mudou();
+      aviso(j.oculto ? "O jogo volta ao carrossel do console." : "Jogo oculto no console.");
+      await carregar();
+    } catch (err) { avisoErro(err.message); }
+  };
   $(".btn-apagar", d).onclick = async () => {
     const comSaves = $(".com-saves", d).checked;
     if (!confirm(`Apagar ${j.nome} do cartão${comSaves ? ", com os saves e a nota" : ""}? Não dá para desfazer.`)) return;
     try {
       await api("/api/apagar", { jogo: j.id, saves: comSaves ? "1" : "0" });
-      aberto = null;
       mudou();
       aviso("Jogo apagado.");
-      await carregar();
+      ultimoJogo = null;
+      voltarParaLista(); // a lista se refaz no hashchange, ja sem o jogo
+      carregar();
     } catch (err) { avisoErro(err.message); }
   };
-  detalheBiblioteca(d, sis, j); // biblioteca-saves: nome, horas, versoes, nota e ocultar
-  return d;
+
+  carregarExtras(d, j, nota, v => { notaSalva = v; btnNota.disabled = true; });
+}
+
+// Nota e versoes do save, quando a tela abre
+const formatoData = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+async function carregarExtras(d, j, nota, guardar) {
+  let x;
+  try { x = await api(urlJogo("/api/jogo", j)); } catch (e) { return; }
+  if (!d.isConnected) return;
+  if (document.activeElement !== nota) { nota.value = x.nota; guardar(x.nota); }
+
+  // Da mais nova para a mais antiga; a igual ao save de agora e a "atual"
+  const vs = x.versoes.slice().sort((a, b) => b.data - a.data || b.versao.localeCompare(a.versao));
+  const cores = new Set(vs.map(v => v.core)).size > 1;
+  $(".versoes-caixa", d).hidden = !vs.some(v => !v.atual);
+  $(".versoes", d).replaceChildren(...vs.map(v => {
+    const quando = v.data ? formatoData.format(new Date(v.data * 1000)) : v.versao;
+    const l = el("div", "item");
+    l.append(el("span", "", [quando, tamanho(v.tamanho), cores ? v.core : "", v.atual ? "atual" : ""].filter(Boolean).join(" · ")));
+    const a = el("a", "botao", "Baixar");
+    a.href = "/api/saves/versao?" + new URLSearchParams({ jogo: j.id, core: v.core, versao: v.versao });
+    a.download = "";
+    a.setAttribute("aria-label", `Baixar a versão de ${quando}`);
+    l.append(a);
+    if (!v.atual) {
+      const r = el("button", "", "Restaurar");
+      r.type = "button";
+      r.setAttribute("aria-label", `Restaurar a versão de ${quando}`);
+      r.onclick = async () => {
+        if (!confirm(`Voltar o save de ${j.nome} para a versão de ${quando}? O save de agora fica guardado como "Save anterior".`)) return;
+        try {
+          await api("/api/saves/versao/restaurar", { jogo: j.id, core: v.core, versao: v.versao });
+          mudou();
+          aviso("Versão restaurada. O jogo abre deste save.");
+          await carregar();
+        } catch (err) { avisoErro(err.message); }
+      };
+      l.append(r);
+    }
+    return l;
+  }));
 }
 
 // ------------------------------------------------- previa do cartucho
@@ -701,15 +949,7 @@ function carregarImagem(url) {
   return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
 }
 
-// A capa mostra a imagem do cartao (Imgs) ou nenhuma (sem capa).
-// Automatica: a do cartao, se houver.
-function temCapa(j, capa) {
-  if (capa === "cartao") return true;
-  if (capa === "gerada") return false;
-  return !!j.imagem;
-}
-
-async function desenharCartucho(tela, sis, j, capa) {
+async function desenharCartucho(tela, j, capa) {
   molde = molde || carregarImagem("/api/cartucho");
   const img0 = await molde;
   if (!img0) { tela.hidden = true; return; }
@@ -719,9 +959,8 @@ async function desenharCartucho(tela, sis, j, capa) {
   g.imageSmoothingEnabled = false;
   g.drawImage(img0, 0, 0);
   const [x, y, w, h] = LABEL;
-  const img = temCapa(j, capa) && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&t=${Date.now()}`));
+  const img = capa === "cartao" && j.imagem && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&v=${j.imagem_v || 0}`));
   if (img) {
-    // a capa do cartao e recortada pelo centro
     let [sx, sy, sw, sh] = [0, 0, img.width, img.height];
     const escala = Math.max(w / sw, h / sh);
     const aw = w / escala, ah = h / escala;
@@ -754,25 +993,28 @@ function reduzir(arquivo) {
   });
 }
 
-// ------------------------------------------------------------- envio
-
-// Um arquivo por pedido, em fila: barra de progresso propria e um erro nao
-// derruba os outros. O quadro do topo mostra o total ("2 de 5 · 18 MB") e
-// cancela o envio atual e os que faltam; o servidor apaga o .parcial do
-// arquivo interrompido. Escolher mais jogos no meio entra na mesma fila.
+// ---------------------------------------------------------------- envio
+//
+// Um arquivo por pedido, em fila: barra propria e um erro nao derruba os
+// outros. O quadro mostra o total ("Enviando 2 de 5 · 18 MB") e cancela o
+// envio atual e os que faltam; o servidor apaga o .parcial. Escolher mais
+// jogos no meio entra na mesma fila. No fim, o resultado de cada um fica ate o "Ok".
 const fila = { itens: [], atual: 0, bytes: 0, prontos: 0, enviados: 0, xhr: null, rodando: false, cancelar: false };
 
 $("#arquivos").addEventListener("change", async e => {
   const arquivos = [...e.target.files];
   e.target.value = "";
-  if (!(await cabeNoCartao(arquivos))) return; // sistema
+  if (!arquivos.length || !(await cabeNoCartao(arquivos))) return;
+  $("#envios-fim").hidden = true;
+  $("#envios-feitos").replaceChildren();
   for (const a of arquivos) {
-    const li = document.createElement("li");
-    li.className = "envio cortado";
-    li.innerHTML = '<div class="save"><span></span><small></small></div><div class="barra"><div></div></div>';
-    $("span", li).textContent = a.name;
-    $("small", li).textContent = tamanho(a.size);
-    $("#envios").prepend(li);
+    const li = el("li");
+    const topo = el("div", "envio-topo");
+    topo.append(el("span", "", a.name), el("small", "sec", tamanho(a.size)));
+    const barra = el("div", "barra");
+    barra.append(el("div"));
+    li.append(topo, barra);
+    $("#envios").append(li);
     fila.itens.push({ arquivo: a, li });
     fila.bytes += a.size;
   }
@@ -781,7 +1023,7 @@ $("#arquivos").addEventListener("change", async e => {
 
 function mostrarFila(carregado = 0) {
   const n = fila.itens.length;
-  $("#fila-msg").textContent = `${Math.min(fila.atual + 1, n)} de ${n} · ${tamanho(fila.bytes)}`;
+  $("#fila-msg").textContent = `Enviando ${Math.min(fila.atual + 1, n)} de ${n} · ${tamanho(fila.bytes)}`;
   const pct = fila.bytes ? Math.min(100, (100 * (fila.prontos + carregado)) / fila.bytes) : 0;
   $("#fila-barra").style.width = pct + "%";
   $("#fila-barra-caixa").setAttribute("aria-valuenow", Math.round(pct));
@@ -794,18 +1036,21 @@ async function processarFila() {
   $("#cancelar").disabled = false;
   for (; fila.atual < fila.itens.length; fila.atual++) {
     const { arquivo, li } = fila.itens[fila.atual];
-    if (fila.cancelar) { recusar(li, "Cancelado", true); continue; }
+    if (fila.cancelar) { resultado(li, "Cancelado", "sec"); continue; }
     mostrarFila();
     if (ehJogo(arquivo.name)) { if (await enviar(arquivo, li)) fila.enviados++; }
-    else recusar(li, "não é um jogo de GB, GBC ou GBA");
+    else resultado(li, "não é um jogo de GB, GBC ou GBA", "erro");
     fila.prontos += arquivo.size;
   }
   const enviados = fila.enviados, cancelado = fila.cancelar;
+  $("#envios-feitos").replaceChildren(...$$("#envios > li"));
   Object.assign(fila, { itens: [], atual: 0, bytes: 0, prontos: 0, enviados: 0, xhr: null, rodando: false });
   $("#fila").hidden = true;
+  $("#envios-fim").hidden = !entrou;
   if (enviados) {
     mudou();
-    aviso(`${enviados} ${enviados === 1 ? "jogo enviado" : "jogos enviados"}${cancelado ? "; o resto foi cancelado" : ""}.`);
+    aviso(`${plural(enviados, "jogo enviado", "jogos enviados")}${cancelado ? "; o resto foi cancelado" : ""}.`);
+    carregar();
   } else if (cancelado && entrou) aviso("Envio cancelado.");
 }
 
@@ -815,18 +1060,16 @@ function cancelarEnvios() {
   if (fila.xhr) fila.xhr.abort();
 }
 $("#cancelar").addEventListener("click", () => { $("#cancelar").disabled = true; cancelarEnvios(); });
+$("#limpar-envios").addEventListener("click", () => { $("#envios-fim").hidden = true; $("#envios-feitos").replaceChildren(); });
 
 // Sem "accept" no campo: o iOS so libera extensoes que conhece, e .gb/.gba
 // ficavam cinza. A extensao e conferida aqui (o servidor confere de novo).
-function ehJogo(nome) {
-  return /\.(gb|gbc|gba)$/i.test(nome);
-}
+const ehJogo = nome => /\.(gb|gbc|gba)$/i.test(nome);
 
-// `neutro`: cancelado por quem enviou, nao e erro
-function recusar(li, msg, neutro = false) {
+function resultado(li, msg, classe) {
   const s = $("small", li);
   s.textContent = msg;
-  s.className = neutro ? "sec" : "erro";
+  s.className = classe;
   $(".barra", li).hidden = true;
 }
 
@@ -843,14 +1086,7 @@ function enviar(arquivo, li) {
       $(".barra > div", li).style.width = (100 * e.loaded / e.total) + "%";
       mostrarFila(arquivo.size * e.loaded / e.total);
     };
-    const terminar = (msg, ok, neutro = false) => {
-      fila.xhr = null;
-      const s = $("small", li);
-      s.textContent = msg;
-      s.className = ok ? "ok" : neutro ? "sec" : "erro";
-      $(".barra", li).hidden = true;
-      fim(ok);
-    };
+    const terminar = (msg, ok, classe) => { fila.xhr = null; resultado(li, msg, classe || (ok ? "ok" : "erro")); fim(ok); };
     x.onload = () => {
       if (x.status === 401) { terminar("Sessão encerrada", false); if (entrou) sessaoCaiu(); return; }
       if (x.status !== 200) return terminar(x.responseText, false);
@@ -858,20 +1094,85 @@ function enviar(arquivo, li) {
       const ok = !!(f && !f.erro);
       terminar(ok ? "Enviado" : (f ? f.erro : "Recusado"), ok);
     };
-    x.onabort = () => terminar("Cancelado", false, true);
+    x.onabort = () => terminar("Cancelado", false, "sec");
     x.onerror = () => { terminar("Conexão perdida", false); if (entrou) sessaoCaiu(); };
     x.send(fd);
   });
 }
 
-// ----------------------------------------------------------- ajustes
-//
-// As redes Wi-Fi do console se escolhem no proprio console (Ajustes > Wi-Fi).
-// Chave do SteamGridDB: o console a usa para buscar capas quando esta no Wi-Fi (na
-// rede propria dele nao ha internet); ela nunca volta inteira, so o final.
+// A fila cabe no cartao? Sem resposta, segue (o servidor recusa o que nao couber).
+const RESERVA = 32 << 20; // sobra no cartao para saves e capturas
+async function cabeNoCartao(arquivos) {
+  const s = await carregarSistema();
+  if (!s || s.livre < 0) return true;
+  const jogos = arquivos.filter(a => ehJogo(a.name));
+  const novos = jogos.reduce((n, a) => n + a.size, 0), pendentes = fila.bytes - fila.prontos;
+  if (novos + pendentes + RESERVA <= s.livre) return true;
+  const quais = jogos.length === 1 ? "Este jogo tem" : `Estes ${jogos.length} jogos somam`;
+  const livre = Math.max(0, s.livre - pendentes - RESERVA);
+  avisoErro(`Não cabe no cartão. ${quais} ${tamanhoCartao(novos)} e há ${tamanhoCartao(livre)} livres. Apague jogos que não usa ou escolha menos.`);
+  return false;
+}
 
-async function carregarAjustes() {
-  carregarSistema(); // sistema
+// -------------------------------------------------------------- console
+//
+// GET /api/sistema traz versao, bateria, espaco, BIOS e o tema do console,
+// que a pagina segue. Tema e imagem do jogo mudam so no console.
+
+const POUCO_ESPACO = 512 << 20; // abaixo disso, o estado do console avisa
+
+function aplicarTema(tema) {
+  if (tema !== "claro" && tema !== "escuro") return;
+  document.documentElement.dataset.tema = tema;
+  for (const m of $$('meta[name="theme-color"]')) { m.removeAttribute("media"); m.content = tema === "claro" ? "#ffffff" : "#09090b"; }
+}
+
+async function carregarSistema() {
+  let r;
+  try { r = await api("/api/sistema"); } catch (e) { return null; }
+  sis = r;
+  aplicarTema(sis.ajustes && sis.ajustes.tema);
+  desenharTopo();
+  desenharSistema();
+  return sis;
+}
+
+function desenharSistema() {
+  $("#sis-versao").textContent = sis.versao ? "insertOS " + sis.versao : "—";
+  $("#sis-bateria").textContent = sis.bateria < 0 ? (sis.carregando ? "carregando" : "—")
+    : `${sis.bateria}%${sis.carregando ? " · carregando" : ""}`;
+  const caixa = $("#sis-cartao-caixa"), pouco = $("#sis-pouco");
+  if (sis.livre >= 0 && sis.total > 0) {
+    const usado = Math.round(100 * (1 - sis.livre / sis.total));
+    $("#sis-cartao").textContent = `${tamanhoCartao(sis.livre)} de ${tamanhoCartao(sis.total)}`;
+    $("#sis-cartao-barra").style.width = usado + "%";
+    caixa.setAttribute("aria-valuenow", usado);
+    caixa.classList.toggle("pouco", sis.livre < POUCO_ESPACO);
+    caixa.hidden = false;
+    pouco.hidden = sis.livre >= POUCO_ESPACO;
+    pouco.textContent = "Pouco espaço no cartão. Apague jogos que não usa para caber outros.";
+  } else {
+    $("#sis-cartao").textContent = "—";
+    caixa.hidden = pouco.hidden = true;
+  }
+  if (sis.bios) {
+    const b = sis.bios;
+    $("#bios-estado").textContent = {
+      original: "Usando a BIOS original.",
+      embutida: "Usando a embutida do emulador.",
+      diferente: "O cartão tem um gba_bios.bin que não é o original. Envie o original ou remova.",
+    }[b.estado];
+    $("#bios-ponto").classList.toggle("ligado", b.estado === "original");
+    $("#bios-remover").hidden = b.estado === "embutida";
+    $("#bios-enviar span").textContent = b.estado === "original" ? "Trocar BIOS" : "Enviar BIOS";
+    $("#bios-opcao").hidden = !(b.opcao === "builtin" && b.estado === "original");
+  }
+}
+
+// Chave do SteamGridDB: o console a usa para buscar capas quando esta no
+// Wi-Fi (na rede propria dele nao ha internet); ela nunca volta inteira.
+async function carregarConsole() {
+  carregarSistema();
   let a;
   try { a = await api("/api/sgdb"); } catch (e) { return; }
   $("#sgdb-atual").textContent = a.final ? `Chave salva (termina em ${a.final}).` : "Nenhuma chave salva.";
@@ -885,206 +1186,41 @@ $("#form-sgdb").addEventListener("submit", async e => {
     await api("/api/sgdb", { chave: $("#chave").value.trim() });
     $("#chave").value = "";
     aviso("Chave salva.");
-    carregarAjustes();
+    carregarConsole();
   } catch (err) { avisoErro(err.message); }
 });
-
 $("#sgdb-remover").addEventListener("click", async () => {
   if (!confirm("Remover a chave do SteamGridDB? O console deixa de buscar capas até você salvar outra.")) return;
-  try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarAjustes(); }
+  try { await api("/api/sgdb", { chave: "" }); aviso("Chave removida."); carregarConsole(); }
   catch (err) { avisoErro(err.message); }
 });
 
-/* biblioteca-saves ----------------------------------------------------
-   Nome de exibicao, horas jogadas, oculto e nota do jogo, versoes
-   do save e backup de todos os saves (rotas em rotas_biblioteca.c). */
+$("#arq-bios").addEventListener("change", async e => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  if (arq.size !== 16384) return avisoErro(`Este arquivo não é a BIOS do GBA: ela tem 16 KB e ele tem ${tamanho(arq.size)}.`);
+  const fd = new FormData();
+  fd.append("bios", arq, arq.name);
+  try { await api("/api/sistema/bios", fd); aviso("BIOS original instalada. Vale no próximo jogo de GBA."); }
+  catch (err) { avisoErro(err.message); }
+  carregarSistema();
+});
+$("#bios-remover").addEventListener("click", async () => {
+  if (!confirm("Remover a BIOS do cartão? Os jogos de GBA voltam a usar a embutida do emulador.")) return;
+  try { await api("/api/sistema/bios/remover", {}); aviso("BIOS removida."); }
+  catch (err) { avisoErro(err.message); }
+  carregarSistema();
+});
 
-// Mesmas regras do console (atividade.c): "45 min", "2 h 15 min", "12 h"
-function formatarHoras(s) {
-  const min = Math.floor(s / 60), h = Math.floor(min / 60);
-  if (min < 1) return "";
-  if (h < 1) return `${min} min`;
-  if (h < 10 && min % 60) return `${h} h ${min % 60} min`;
-  return `${h} h`;
-}
-
-// "jogado há 3 dias", pelos dias do calendário do celular
-function formatarUltima(t) {
-  const dia = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
-  const d = Math.round((dia(new Date()) - dia(new Date(t * 1000))) / 864e5);
-  if (d <= 0) return "jogado hoje";
-  if (d === 1) return "jogado ontem";
-  if (d < 30) return `jogado há ${d} dias`;
-  if (d < 60) return "jogado há 1 mês";
-  if (d < 365) return `jogado há ${Math.floor(d / 30)} meses`;
-  if (d < 730) return "jogado há 1 ano";
-  return `jogado há ${Math.floor(d / 365)} anos`;
-}
-
-// "12 h · jogado há 3 dias"; nada se o jogo nunca foi jogado
-function atividade(j) {
-  const h = j.segundos ? formatarHoras(j.segundos) : "";
-  return h ? [h, j.ultima ? formatarUltima(j.ultima) : ""].filter(Boolean).join(" · ") : "";
-}
-
-// "Limpar nome": tira a extensão, a região e as etiquetas entre parênteses
-// ou colchetes e o ", The". A pessoa confere antes de salvar.
-function sugerirNome(arquivo) {
-  return arquivo.replace(/\.[^.]+$/, "")
-    .replace(/[([][^)\]]*[)\]]/g, " ").replace(/_/g, " ")
-    .replace(/,\s*the\b/gi, "")
-    .replace(/\s+/g, " ").replace(/\s+-\s*$/, "").trim();
-}
-
-const bytes = t => new TextEncoder().encode(t).length;
-// Data das versões do save, na hora do celular: "9 de out. de 2026, 14:32"
-const formatoData = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-const urlJogo = (caminho, j, extra = {}) => caminho + "?" + new URLSearchParams({ jogo: j.id, ...extra });
-
-// Envio de arquivos com progresso (o fetch não mostra o upload). Resolve com o JSON.
-function enviarArquivos(url, fd, progresso) {
-  return new Promise((ok, falha) => {
-    const x = new XMLHttpRequest();
-    x.open("POST", url);
-    x.upload.onprogress = e => { if (e.lengthComputable) progresso(e.loaded / e.total); };
-    x.onload = () => {
-      if (x.status === 401) { if (entrou) sessaoCaiu(); return falha(new Error("A conexão com o console terminou.")); }
-      if (x.status !== 200) return falha(new Error(x.responseText || "Não deu para enviar."));
-      try { ok(JSON.parse(x.responseText)); } catch (e) { falha(new Error("Resposta inválida do console.")); }
-    };
-    x.onerror = () => { if (entrou) sessaoCaiu(); falha(new Error("Sem conexão com o console.")); };
-    x.send(fd);
-  });
-}
-
-// Linha de arquivo: texto à esquerda, botões à direita
-function linhaArquivo(texto) {
-  const l = document.createElement("div");
-  l.className = "arquivo-linha";
-  const s = document.createElement("span");
-  s.textContent = texto;
-  l.append(s);
-  return l;
-}
-
-function botaoBib(texto, rotulo) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "cortado";
-  b.textContent = texto;
-  if (rotulo) b.setAttribute("aria-label", rotulo);
-  return b;
-}
-
-function linkBib(texto, href, rotulo, baixar) {
-  const a = document.createElement("a");
-  a.className = "botao cortado";
-  a.textContent = texto;
-  a.href = href;
-  if (baixar !== undefined) a.download = baixar;
-  if (rotulo) a.setAttribute("aria-label", rotulo);
-  return a;
-}
-
-function detalheBiblioteca(d, sis, j) {
-  const parte = (marca, tpl) => {
-    const p = $(tpl).content.firstElementChild.cloneNode(true);
-    $(marca, d).replaceWith(p);
-    return p;
-  };
-  const topo = parte(".bib-topo", "#tpl-bib-topo");
-  parte(".bib-versoes", "#tpl-bib-versoes");
-  const extras = parte(".bib-nota", "#tpl-bib-nota");
-
-  $(".oculto-aviso", topo).hidden = !j.oculto;
-
-  // Nome no console: vazio volta ao nome do arquivo (o arquivo nunca muda)
-  const inp = $(".inp-nome", topo);
-  inp.value = j.nome;
-  $(".arquivo-jogo", topo).textContent = `Arquivo: ${j.arquivo}. Em branco, volta ao nome do arquivo.`;
-  $(".btn-limpar", topo).onclick = () => { inp.value = sugerirNome(j.arquivo); inp.focus(); };
-  $(".form-nome", topo).onsubmit = async e => {
-    e.preventDefault();
-    const nome = inp.value.trim();
-    if (bytes(nome) > 127) return avisoErro("O nome tem até 127 bytes (letras com acento contam como 2).");
-    try {
-      const r = await api("/api/jogo/nome", { jogo: j.id, nome });
-      mudou();
-      aviso(r.nome_proprio ? "Nome salvo." : "Voltou ao nome do arquivo.");
-      await carregar();
-    } catch (err) { avisoErro(err.message); }
-  };
-
-  // Ocultar: sai do carrossel do console, continua no cartão
-  const ocultar = $(".btn-ocultar", extras);
-  ocultar.textContent = j.oculto ? "Mostrar no console" : "Ocultar no console";
-  ocultar.onclick = async () => {
-    try {
-      await api("/api/jogo/ocultar", { jogo: j.id, oculto: j.oculto ? "0" : "1" });
-      mudou();
-      aviso(j.oculto ? "O jogo volta ao carrossel do console." : "Jogo oculto no console.");
-      await carregar();
-    } catch (err) { avisoErro(err.message); }
-  };
-
-  // Nota: texto livre, que o console mostra em Opções do jogo
-  const nota = $(".inp-nota", extras);
-  $(".form-nota", extras).onsubmit = async e => {
-    e.preventDefault();
-    if (bytes(nota.value) > 16384) return avisoErro("A nota passou do limite de 16 KB.");
-    try {
-      await api("/api/jogo/nota", { jogo: j.id, nota: nota.value });
-      j.nota = !!nota.value.trim();
-      aviso(j.nota ? "Nota salva." : "Nota apagada.");
-    } catch (err) { avisoErro(err.message); }
-  };
-
-  carregarExtras(d, j);
-}
-
-// Nota e versões do save, quando o painel abre
-async function carregarExtras(d, j) {
-  let x;
-  try { x = await api(urlJogo("/api/jogo", j)); } catch (e) { return; }
-  if (!d.isConnected) return;
-  const nota = $(".inp-nota", d);
-  if (document.activeElement !== nota) nota.value = x.nota;
-
-  // Versões: da mais nova para a mais antiga; a igual ao save de agora é a "atual"
-  const caixa = $(".versoes", d);
-  const vs = x.versoes.slice().sort((a, b) => b.data - a.data || b.versao.localeCompare(a.versao));
-  const cores = new Set(vs.map(v => v.core)).size > 1;
-  caixa.parentElement.hidden = !vs.some(v => !v.atual);
-  caixa.replaceChildren(...vs.map(v => {
-    const quando = v.data ? formatoData.format(new Date(v.data * 1000)) : v.versao;
-    const l = linhaArquivo([quando, tamanho(v.tamanho), cores ? v.core : "", v.atual ? "atual" : ""].filter(Boolean).join(" · "));
-    l.append(linkBib("Baixar", "/api/saves/versao?" + new URLSearchParams({ jogo: j.id, core: v.core, versao: v.versao }), `Baixar a versão de ${quando}`, ""));
-    if (!v.atual) {
-      const r = botaoBib("Restaurar", `Restaurar a versão de ${quando}`);
-      r.onclick = async () => {
-        if (!confirm(`Voltar o save de ${j.nome} para a versão de ${quando}? O save de agora fica guardado como "Save anterior".`)) return;
-        try {
-          await api("/api/saves/versao/restaurar", { jogo: j.id, core: v.core, versao: v.versao });
-          mudou();
-          aviso("Versão restaurada. O jogo abre deste save.");
-          await carregar();
-        } catch (err) { avisoErro(err.message); }
-      };
-      l.append(r);
-    }
-    return l;
-  }));
-}
-
-// Backup: baixar é um link; restaurar envia o zip, o console confere e
-// responde o que vai mudar, e só depois da confirmação aplica.
+// Backup: baixar e um link; restaurar envia o zip, o console confere e
+// responde o que vai mudar, e so depois da confirmacao aplica.
 function mostrarIgnorados(r) {
   const caixa = $("#backup-ignorados");
   caixa.hidden = !r.total_ignorados;
   const linhas = [`Ficaram de fora (${r.total_ignorados}):`, ...r.ignorados.map(i => `${i.nome}: ${i.motivo}`)];
   if (r.total_ignorados > r.ignorados.length) linhas.push(`e mais ${r.total_ignorados - r.ignorados.length}.`);
-  caixa.replaceChildren(...linhas.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
+  caixa.replaceChildren(...linhas.map(t => el("p", "", t)));
 }
 
 $("#backup-arquivo").addEventListener("change", async e => {
@@ -1122,111 +1258,13 @@ $("#backup-arquivo").addEventListener("change", async e => {
     carregar();
   } catch (err) { avisoErro(err.message); }
 });
-/* fim biblioteca-saves */
-/* sistema: estado do console, ajustes espelhados e BIOS
- *
- * GET /api/sistema traz tudo de uma vez: versao, bateria, espaco, BIOS
- * e o tema do console, que a pagina segue. */
 
-let sis = null;
-const POUCO_ESPACO = 512 << 20; // abaixo disso, o estado do console avisa
-const RESERVA = 32 << 20;       // sobra no cartao para saves e capturas
-
-function tamanhoCartao(n) {
-  if (n >= 1 << 30) return (n / (1 << 30)).toFixed(1).replace(".", ",") + " GB";
-  return tamanho(n);
-}
-
-// Tema do console (escuro/claro) vale para a pagina e para a barra do navegador
-function aplicarTema(tema) {
-  if (tema !== "claro" && tema !== "escuro") return;
-  document.documentElement.dataset.tema = tema;
-  for (const m of $$('meta[name="theme-color"]')) { m.removeAttribute("media"); m.content = tema === "claro" ? "#fafafa" : "#09090b"; }
-}
-
-async function carregarSistema() {
-  try { sis = await api("/api/sistema"); } catch (e) { return null; }
-  aplicarTema(sis.ajustes.tema);
-  desenharSistema();
-  return sis;
-}
-
-function desenharSistema() {
-  $("#sis-versao").textContent = sis.versao ? "insertOS " + sis.versao : "—";
-  $("#sis-bateria").textContent = sis.bateria < 0 ? (sis.carregando ? "carregando" : "—")
-    : `${sis.bateria}%${sis.carregando ? " · carregando" : ""}`;
-  const caixa = $("#sis-cartao-caixa"), pouco = $("#sis-pouco");
-  if (sis.livre >= 0 && sis.total > 0) {
-    const usado = Math.round(100 * (1 - sis.livre / sis.total));
-    $("#sis-cartao").textContent = `${tamanhoCartao(sis.livre)} de ${tamanhoCartao(sis.total)}`;
-    $("#sis-cartao-barra").style.width = usado + "%";
-    caixa.setAttribute("aria-valuenow", usado);
-    caixa.classList.toggle("pouco", sis.livre < POUCO_ESPACO);
-    caixa.hidden = false;
-    pouco.hidden = sis.livre >= POUCO_ESPACO;
-    pouco.textContent = `Pouco espaço no cartão. Apague jogos que não usa para caber outros.`;
-  } else {
-    $("#sis-cartao").textContent = "—";
-    caixa.hidden = pouco.hidden = true;
-  }
-
-  if (sis.bios) {
-    const b = sis.bios;
-    $("#bios-estado").textContent = {
-      original: "Usando a BIOS original.",
-      embutida: "Usando a embutida do emulador.",
-      diferente: "O cartão tem um gba_bios.bin que não é o original. Envie o original ou remova.",
-    }[b.estado];
-    $("#bios-ponto").classList.toggle("ligado", b.estado === "original");
-    $("#bios-remover").hidden = b.estado === "embutida";
-    $("#bios-enviar span").textContent = b.estado === "original" ? "Trocar BIOS" : "Enviar BIOS";
-    $("#bios-opcao").hidden = !(b.opcao === "builtin" && b.estado === "original");
-  }
-}
-
-// Aba Enviar: a fila cabe no cartao? Sem resposta, segue (o servidor recusa
-// o que nao couber).
-async function cabeNoCartao(arquivos) {
-  const s = await carregarSistema();
-  if (!s || s.livre < 0) return true;
-  const jogos = arquivos.filter(a => ehJogo(a.name));
-  const novos = jogos.reduce((n, a) => n + a.size, 0), pendentes = fila.bytes - fila.prontos;
-  if (novos + pendentes + RESERVA <= s.livre) return true;
-  const quais = jogos.length === 1 ? "Este jogo tem" : `Estes ${jogos.length} jogos somam`;
-  const livre = Math.max(0, s.livre - pendentes - RESERVA);
-  avisoErro(`Não cabe no cartão. ${quais} ${tamanhoCartao(novos)} e há ${tamanhoCartao(livre)} livres. Apague jogos que não usa ou escolha menos.`);
-  return false;
-}
-
-// ------------------------------------------------------------- BIOS
-
-$("#arq-bios").addEventListener("change", async e => {
-  const arq = e.target.files[0];
-  e.target.value = "";
-  if (!arq) return;
-  if (arq.size !== 16384) return avisoErro(`Este arquivo não é a BIOS do GBA: ela tem 16 KB e ele tem ${tamanho(arq.size)}.`);
-  const fd = new FormData();
-  fd.append("bios", arq, arq.name);
-  try { await api("/api/sistema/bios", fd); aviso("BIOS original instalada. Vale no próximo jogo de GBA."); }
-  catch (err) { avisoErro(err.message); }
-  carregarSistema();
-});
-
-$("#bios-remover").addEventListener("click", async () => {
-  if (!confirm("Remover a BIOS do cartão? Os jogos de GBA voltam a usar a embutida do emulador.")) return;
-  try { await api("/api/sistema/bios/remover", {}); aviso("BIOS removida."); }
-  catch (err) { avisoErro(err.message); }
-  carregarSistema();
-});
-
-/* /sistema */
-
-// ------------------------------------------------------------ inicio
+// --------------------------------------------------------------- inicio
 
 // O QR code traz ?pin=...: entra direto e tira o PIN da barra de endereco.
 const pinUrl = new URLSearchParams(location.search).get("pin");
 if (pinUrl) {
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", "/" + location.hash);
   entrar(pinUrl);
 } else {
   iniciarSessao();

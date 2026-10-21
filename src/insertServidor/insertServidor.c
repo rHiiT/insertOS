@@ -218,6 +218,49 @@ void responder(struct mg_connection *conn, int status, const char *tipo, const c
     mg_write(conn, corpo, n);
 }
 
+// Arquivo pequeno (pagina, fonte, capa) com o cache que a pagina precisa. O
+// mg_send_mime_file2 do CivetWeb, compilado com NO_CACHING, junta sempre um
+// "Cache-Control: no-store" e ignora o If-None-Match: o celular baixava tudo
+// de novo a cada abertura. Aqui a ETag (data e tamanho) responde 304 quando
+// nada mudou.
+#define MAX_ARQUIVO_SERVIDO (4 << 20)
+static int servir_arquivo(struct mg_connection *conn, const char *caminho, const char *tipo, const char *cache)
+{
+    struct stat st;
+    if (stat(caminho, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > MAX_ARQUIVO_SERVIDO)
+        return erro(conn, 404, "Arquivo não encontrado.");
+    char etag[48];
+    snprintf(etag, sizeof(etag), "\"%llx.%llx\"", (unsigned long long)st.st_mtime, (unsigned long long)st.st_size);
+    const char *pedida = mg_get_header(conn, "If-None-Match");
+    if (pedida && strstr(pedida, etag)) {
+        mg_response_header_start(conn, 304);
+        mg_response_header_add(conn, "ETag", etag, -1);
+        mg_response_header_add(conn, "Cache-Control", cache, -1);
+        mg_response_header_send(conn);
+        return 304;
+    }
+    FILE *f = fopen(caminho, "rb");
+    char *dados = f ? malloc(st.st_size + 1) : NULL;
+    size_t n = dados ? fread(dados, 1, st.st_size, f) : 0;
+    if (f)
+        fclose(f);
+    if (!dados || n != (size_t)st.st_size) {
+        free(dados);
+        return erro(conn, 500, "Não deu para ler o arquivo.");
+    }
+    char tam[24];
+    snprintf(tam, sizeof(tam), "%zu", n);
+    mg_response_header_start(conn, 200);
+    mg_response_header_add(conn, "Content-Type", tipo, -1);
+    mg_response_header_add(conn, "Content-Length", tam, -1);
+    mg_response_header_add(conn, "Cache-Control", cache, -1);
+    mg_response_header_add(conn, "ETag", etag, -1);
+    mg_response_header_send(conn);
+    mg_write(conn, dados, n);
+    free(dados);
+    return 200;
+}
+
 int json(struct mg_connection *conn, buf_t *b)
 {
     responder(conn, 200, "application/json; charset=utf-8", b->p ? b->p : "{}", b->p ? b->n : 2, NULL);
@@ -417,11 +460,16 @@ static int api_biblioteca(struct mg_connection *conn)
             bstr(&b, j->nome);
             bput(&b, ",\"arquivo\":");
             bstr(&b, strrchr(j->caminho, '/') + 1);
-            bput(&b, ",\"tamanho\":%lld,\"capa\":\"%s\",\"imagem\":%s,\"saves\":[", tamanho(j->caminho),
-                 CAPA_CHAVE[j->capa], existe(img) ? "true" : "false");
+            // imagem_v (data da imagem): a pagina pede a capa com ?v= e o
+            // celular a guarda em cache ate ela mudar
+            struct stat st;
+            bool tem_img = stat(img, &st) == 0;
+            bput(&b, ",\"tamanho\":%lld,\"capa\":\"%s\",\"imagem\":%s,\"imagem_v\":%lld,\"saves\":[",
+                 tamanho(j->caminho), CAPA_CHAVE[j->capa], tem_img ? "true" : "false",
+                 tem_img ? (long long)st.st_mtime : 0LL);
             listar_saves(j->caminho, save_json, &b);
             bput(&b, "]");
-            extras_json(&b, j); // nome, oculto, horas, nota e manual
+            extras_json(&b, j); // nome, oculto, horas e nota
             bput(&b, "}");
             primeiro = false;
         }
@@ -498,8 +546,11 @@ static int api_imagem_get(struct mg_connection *conn, const char *query)
     pthread_mutex_unlock(&trava);
     if (i < 0 || !existe(caminho))
         return erro(conn, 404, "Sem imagem.");
-    mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: no-store\r\n");
-    return 200;
+    // Com ?v= (a data da imagem, de /api/biblioteca) a URL muda quando a capa
+    // muda: o celular guarda a imagem e nao a baixa de novo a cada lista.
+    char v[24];
+    bool versionada = campo(query, "v", v, sizeof(v)) && v[0];
+    return servir_arquivo(conn, caminho, "image/png", versionada ? "private, max-age=31536000, immutable" : "no-cache");
 }
 
 // Tira a imagem da pasta Imgs. Se a capa escolhida era ela, volta a automatica.
@@ -1632,12 +1683,13 @@ static int rotear(struct mg_connection *conn, void *dados)
     if (get && strcmp(uri, "/") == 0) {
         char pagina[MAX_CAMINHO];
         snprintf(pagina, sizeof(pagina), "%s/index.html", cfg.web);
-        mg_send_mime_file2(conn, pagina, "text/html; charset=utf-8", "Cache-Control: no-store\r\n");
-        return 200;
+        // no-cache: o celular guarda e so confere (ETag) se mudou; a pagina
+        // inteira nao passa de novo pelo Wi-Fi a cada abertura
+        return servir_arquivo(conn, pagina, "text/html; charset=utf-8", "no-cache");
     }
     if (get && strcmp(uri, "/fonte.otf") == 0) {
-        mg_send_mime_file2(conn, cfg.fonte, "font/otf", NULL);
-        return 200;
+        // a fonte so muda com uma atualizacao do insertOS: guarda por uma semana
+        return servir_arquivo(conn, cfg.fonte, "font/otf", "max-age=604800");
     }
     if (post && strcmp(uri, "/api/entrar") == 0)
         return api_entrar(conn);
