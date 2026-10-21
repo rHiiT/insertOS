@@ -3544,8 +3544,13 @@ int main(int argc, char **argv)
             anim_dur = MOVIMENTO_INSERT;
         }
         else if (anim != ANIM_NENHUMA && prog >= 1) {
-            if (anim == ANIM_CARROSSEL || anim == ANIM_SISTEMA)
-                giro_recomecar();       // o jogo chegou ao centro: o giro parte de frente agora
+            // O jogo chegou ao centro: o giro parte de frente agora. Este quadro
+            // foi desenhado deslizando (sem giro), entao `girando` esta falso e o
+            // launcher dormiria ate o proximo botao, sem nunca mostrar o giro.
+            if (anim == ANIM_CARROSSEL || anim == ANIM_SISTEMA) {
+                giro_recomecar();
+                girando = true; // o proximo quadro recalcula (so a biblioteca gira)
+            }
             if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
                 controles_jogo_abrir(sistema, !captura);
                 controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
