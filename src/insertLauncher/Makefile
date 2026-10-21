@@ -33,9 +33,9 @@ $(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJS
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO) $(LDFLAGS) $(LDLIBS)
 
-# Gera os moldes de cartucho (res/) a partir do pixel art em Python.
+# Gera o cartucho 3D (cartucho3d_modelo.h e res/) a partir do modelo em tools/.
 res:
-	python3 -I tools/gerar_cartuchos.py res
+	python3 -I tools/gerar_cartucho3d.py tools/cartucho-3d.obj res/cartucho-3d.png .
 
 # Roda no PC com uma pasta de ROMs de exemplo.
 run: $(BUILD_DIR)/$(TARGET)

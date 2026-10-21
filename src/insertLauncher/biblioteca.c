@@ -22,7 +22,7 @@ const sistema_info_t SISTEMAS[NUM_SISTEMAS] = {
 };
 
 const char *CAPA_CHAVE[NUM_CAPAS] = {"auto", "gerada", "jogo", "cartao"};
-const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Gerada", "Do jogo", "Do cartão"};
+const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Sem capa", "Do jogo", "Do cartão"};
 
 // -------------------------------------------------------------------- scan
 

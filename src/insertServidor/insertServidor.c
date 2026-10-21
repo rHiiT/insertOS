@@ -486,19 +486,16 @@ static int api_imagem_remover(struct mg_connection *conn)
     return ok(conn);
 }
 
-// Molde do cartucho do sistema (o mesmo do launcher), para a previa da capa.
-static int api_cartucho(struct mg_connection *conn, const char *query)
+// O cartucho de frente (o mesmo de todos os sistemas no launcher), para a
+// previa da capa. Gerado por src/insertLauncher/tools/gerar_cartucho3d.py.
+static int api_cartucho(struct mg_connection *conn)
 {
-    char sis[16], caminho[MAX_CAMINHO];
-    if (!cfg.res || !campo(query, "sistema", sis, sizeof(sis)))
+    char caminho[MAX_CAMINHO];
+    if (!cfg.res)
         return erro(conn, 404, "Sem molde.");
-    for (int s = 0; s < NUM_SISTEMAS; s++)
-        if (strcmp(sis, SISTEMAS[s].chave) == 0) {
-            snprintf(caminho, sizeof(caminho), "%s/cartucho-%s.png", cfg.res, SISTEMAS[s].chave);
-            mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: max-age=3600\r\n");
-            return 200;
-        }
-    return erro(conn, 404, "Sem molde.");
+    snprintf(caminho, sizeof(caminho), "%s/cartucho-3d-frente.png", cfg.res);
+    mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: max-age=3600\r\n");
+    return 200;
 }
 
 // ------------------------------------------------------------------- envios
@@ -1711,7 +1708,7 @@ static int rotear(struct mg_connection *conn, void *dados)
     if (post && strcmp(uri, "/api/save/restaurar") == 0)
         return api_save_restaurar(conn);
     if (get && strcmp(uri, "/api/cartucho") == 0)
-        return api_cartucho(conn, query);
+        return api_cartucho(conn);
     if (post && strcmp(uri, "/api/capa") == 0)
         return api_capa(conn);
     if (post && strcmp(uri, "/api/sgdb") == 0)

@@ -2,7 +2,7 @@
 
 > Status: **v2** (2026-10-07): paleta zinc (a mesma do shadcn/ui), temas **escuro (padrão) e claro**, trocados em Ajustes. Código: `src/insertLauncher/tokens.h`. Base: [`../ux/planejamento-launcher.md`](../ux/planejamento-launcher.md).
 > Marca (boot, instalação, carregamento): [`marca.md`](marca.md).
-> Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada por `src/insertLauncher/tools/preview.py`. O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
+> Referência visual: [`biblioteca-v2.png`](biblioteca-v2.png) (layout v2, inspirado no frontend Socket), gerada pelo antigo `tools/preview.py` (removido com os moldes 2D; hoje o cartucho é o 3D). O `biblioteca-v0.png` é a primeira proposta, com barras, neutros quentes e laranja.
 
 ## Personalidade
 
@@ -86,7 +86,7 @@ No layout v2 os sistemas aparecem pela sigla na pílula do topo, sem cor própri
 
 ## Capas
 
-O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio jogo (PICO-8: `.p8.png` em (16, 24), ou a seção `__label__` do `.p8`), a imagem do cartão (`<pasta da ROM>/Imgs/<nome>.png`) e, sem nenhuma, o label gerado. A imagem é recortada pelo centro para preencher a janela e reduzida pela média dos pixels, uma vez por cartucho. A escolha manual (Opções do jogo) fica em `<estado>.capas`.
+O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio jogo (PICO-8: `.p8.png` em (16, 24), ou a seção `__label__` do `.p8`), a imagem do cartão (`<pasta da ROM>/Imgs/<nome>.png`) e, sem nenhuma, o rebaixo vazio (cinza do plástico, sem texto; ver o cartucho 3D em [imagem-do-jogo.md](../ux/imagem-do-jogo.md)). A imagem é recortada pelo centro para preencher a janela e reduzida pela média dos pixels, uma vez por cartucho. A escolha manual (Opções do jogo) fica em `<estado>.capas`.
 
 ## Ícones
 

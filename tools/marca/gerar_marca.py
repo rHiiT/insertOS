@@ -26,8 +26,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf"
-MOLDE = RAIZ / "src/insertLauncher/res/cartucho-gb.png"
-MOLDE_LABEL = (28, 44, 168, 160)  # cartuchos.json, gb/foco/label
+# O cartucho de Game Boy da marca. Era o molde do GB no launcher, antes de o
+# cartucho 3D ser o unico; ficou aqui so para a marca.
+MOLDE = Path(__file__).resolve().parent / "cartucho-gb.png"
+MOLDE_LABEL = (28, 44, 168, 160)  # area do label no PNG
 ICONES = Path(__file__).resolve().parent / "icones"
 
 # cor: os mesmos valores de src/insertLauncher/tokens.h (tema escuro)

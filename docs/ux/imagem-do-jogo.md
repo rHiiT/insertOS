@@ -63,27 +63,23 @@ O rótulo é "Buscar capa" (e não "Buscar no SteamGridDB"): a coluna das Opçõ
 3. **Capas sobre o cartucho**, no layout das Opções: o cartucho com a capa à esquerda, "< 2 de 10 >" na pílula embaixo, à direita o jogo encontrado, o ano e o autor da capa. ←/→ troca; **A Usar capa**; **B Outro jogo** (volta à lista quando ela existe) ou **Voltar**. Enquanto a imagem não chega, o label fica liso e a coluna diz "Baixando a prévia..."; A nesse meio tempo aplica assim que ela chegar ("Baixando a capa...", B cancela).
 4. Aplicada, a tela fecha e as Opções já mostram o cartucho novo, com a capa em **Do cartão**.
 
-**X Digitar nome** (na lista de jogos e nas capas; nos avisos "Nada encontrado" e "Nenhuma capa neste formato" é o **A Digitar o nome**): abre o teclado na tela, o mesmo do Wi-Fi, com o nome da busca já escrito **e selecionado** (a primeira tecla substitui tudo, B apaga tudo; A digita, Y espaço, L/R trocam o tipo de tecla, **START Buscar**). Fluxo completo, estados e teclas: [busca-de-capas.md](busca-de-capas.md). Buscar refaz tudo com o texto digitado: se vier um jogo só, ou um com o mesmo nome, vai direto às capas; senão, à lista. B cancela e volta à tela de onde saiu. Só caracteres ASCII, como o teclado do Wi-Fi: o SteamGridDB acha "Pokemon" sem acento.
+**X Digitar nome** (na lista de jogos e nas capas; nos avisos "Nada encontrado" e "Nenhuma capa quadrada" é o **A Digitar o nome**): abre o teclado na tela, o mesmo do Wi-Fi, com o nome da busca já escrito **e selecionado** (a primeira tecla substitui tudo, B apaga tudo; A digita, Y espaço, L/R trocam o tipo de tecla, **START Buscar**). Fluxo completo, estados e teclas: [busca-de-capas.md](busca-de-capas.md). Buscar refaz tudo com o texto digitado: se vier um jogo só, ou um com o mesmo nome, vai direto às capas; senão, à lista. B cancela e volta à tela de onde saiu. Só caracteres ASCII, como o teclado do Wi-Fi: o SteamGridDB acha "Pokemon" sem acento.
 
-Capas pedidas: as estáticas, sem conteúdo adulto, em PNG, até 20 por jogo. **O formato segue a proporção do label do cartucho em uso** (e não o sistema), na ordem em que aparecem:
+Capas pedidas: só as grades **Square** (1:1, 512×512 e 1024×1024), estáticas, sem conteúdo adulto, em PNG, até 20 por jogo, **em todos os sistemas**: o label do cartucho 3D é quase quadrado. Sem grade Square o aviso é "Nenhuma capa quadrada para este jogo." (com A para digitar outro nome); ícones, grades verticais e largas e heróis não são mais pedidos. No lote (Ajustes › Buscar capas) vale a primeira grade Square.
 
-| Label | Pede | Se não houver nenhuma |
-|---|---|---|
-| Quase quadrado (GB, GBC, PICO-8) | grades 1:1 (512 e 1024) **e** ícones | grades verticais 2:3 |
-| Vertical, ≤ 2:3 (cartucho **insert**) | grades verticais 2:3 (600×900, 342×482, 660×930) | grades 1:1 e ícones |
-| Largo, ≥ 3:2 (GBA) | grades 460×215 e 920×430 **e** heróis (1600×650, 1920×620) | — |
+### Cartucho 3D
 
-As fontes do mesmo grupo se somam na lista ("1 de 8"); o grupo seguinte só é pedido se o anterior veio vazio. Ícones menores que 128 px ficam de fora (quando o JSON diz a largura). O herói de 3840×1240 não entra: o PNG passa dos 8 MB do limite de resposta. No lote (Ajustes › Buscar capas) vale a primeira capa da primeira fonte que tiver alguma.
+O **único cartucho**, igual em todos os sistemas: o modelo de Game Boy de [leafthief](https://leafthief.itch.io/gbcartridge) (crédito em `src/insertLauncher/res/cartucho-3d-CREDITO.txt`), desenhado em software por `cartucho3d.c` (o Miyoo não tem GPU 3D). `make res` no launcher converte `tools/cartucho-3d.obj` em `cartucho3d_modelo.h` e gera `res/cartucho-3d-frente.png` (a prévia da página do celular).
 
-### Cartucho insert
-
-O **padrão de todos os sistemas** (Ajustes › Cartuchos troca; quem já tinha uma escolha salva mantém a dela). É o corpo do Game Boy, **na mesma largura (224 px em foco) e na mesma cor**, esticado para um label **2:3** de 168×252, a proporção das capas verticais do SteamGridDB (600×900): 224×328 em foco, 112×164 como vizinho. Com ele a busca começa pelas verticais. Gerado por `tools/gerar_cartuchos.py`.
-
-Por ser mais alto que os outros (256 px), o cartucho desce e a pílula do nome também (`cartucho_cy` e `nome_cy`, em `insertLauncher.c`): o cartucho fica centrado em y = 214 e o nome em y = 398, entre o topo e as ações. Isso vale na biblioteca, nas Opções, em Posicionar arte e nas telas de busca de capa.
+- **O molde é o cartucho de frente** (248 px de altura em foco, 124 como vizinho). De frente a face do label é um plano só, então o label é um retângulo exato e a capa se cola nele como antes: Opções, Posicionar arte, busca de capas e a página usam a mesma regra.
+- **Sem capa**, o rebaixo do label fica no cinza do plástico (85% da cor do corpo), sem adesivo nem texto. Em Opções › Capa a escolha se chama **Sem capa** (no cartão a chave segue `gerada`).
+- **Só o cartucho do centro gira** (90°/s, com balanço de inclinação e rolagem, ~30 quadros/s); os vizinhos ficam de frente. Trocar de jogo ou de sistema recomeça de frente. Depois de 20 s sem botão ele termina a volta, para de frente e o launcher volta a dormir; qualquer botão faz girar de novo. Valores em `tokens.h` (`GIRO_*`).
+- **Ao jogar (A)**, o cartucho fecha a volta e para de frente (0,25 a 0,8 s) e só então desce. B nessa hora cancela e ele volta a girar.
+- `INSERT_GIRO=<graus>` fixa o ângulo (capturas de teste) e desliga a animação.
 
 ### Posicionar arte
 
-Opções (Y) › **Posicionar arte** abre quando a capa tem imagem sobrando além do label (4 px ou mais): capa 2:3 num label quadrado, ícone num label 2:3, herói no GBA. Sem sobra (label gerado, imagem do tamanho do label), a linha continua na lista, apagada, e só B volta: sumir deixava a pessoa sem saber onde ela estava. As setas movem a arte no sentido do botão, de 5% em 5%, só no eixo em que sobra imagem (a ajuda mostra só as setas que funcionam); **X** centraliza, **A** salva, **B** cancela. A tela mostra "Horizontal 50%" e "Vertical 50%" (onde a arte está: 0% = encostada em cima ou à esquerda). A posição é por jogo e fica em `estado.txt.capas` (`<rom>\t<capa>\t<x>\t<y>`, 0 a 100, 50 = centro). Uma capa nova volta ao centro.
+Opções (Y) › **Posicionar arte** abre quando a capa tem imagem sobrando além do label (4 px ou mais): capa 2:3 ou larga no label quase quadrado. Sem sobra (sem capa, imagem do tamanho do label), a linha continua na lista, apagada, e só B volta: sumir deixava a pessoa sem saber onde ela estava. As setas movem a arte no sentido do botão, de 5% em 5%, só no eixo em que sobra imagem (a ajuda mostra só as setas que funcionam); **X** centraliza, **A** salva, **B** cancela. A tela mostra "Horizontal 50%" e "Vertical 50%" (onde a arte está: 0% = encostada em cima ou à esquerda). A posição é por jogo e fica em `estado.txt.capas` (`<rom>\t<capa>\t<x>\t<y>`, 0 a 100, 50 = centro). Uma capa nova volta ao centro.
 
 Para isso a capa do SteamGridDB passou a ser gravada **inteira** em `Imgs` (reduzida para ter ao menos 240 px por lado, nunca ampliada) em vez de já recortada no tamanho do label; o launcher corta ao compor o cartucho. Imagens antigas, já do tamanho do label, continuam valendo (não têm sobra).
 

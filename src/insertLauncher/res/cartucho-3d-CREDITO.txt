@@ -1,0 +1,12 @@
+Cartucho 3D (cartucho-3d.png e a malha em cartucho3d_modelo.h)
+
+Modelo e textura: cartucho e caixa de Game Boy, de leafthief
+https://leafthief.itch.io/gbcartridge
+
+Termos da autora, na página do modelo:
+"Crie sua própria renderização de um cartucho de jogo Gameboy e caixa com
+este modelo! Modelo e pixel art textura (128x128px) incluído! O crédito
+seria apreciado!"
+
+O insertOS usa só o cartucho em pé (sem a caixa), convertido por
+tools/gerar_cartucho3d.py, com a textura sem alterações.
