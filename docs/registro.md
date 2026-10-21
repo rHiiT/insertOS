@@ -135,6 +135,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `conectar/celular_na_rede` | `origem`: `dhcp` (o dnsmasq entregou o IP) ou `arp` (o celular falou com o console) | ms desde que a tela abriu até o primeiro celular aparecer na rede (a tela passa ao QR da página) |
 | `conectar/conectar_fechado` | | ms com a tela aberta |
 | `conectar/servidor_caiu` | | `falha` |
+| `conectar/fechado_sem_uso` | `parado_s` (segundos sem pedido do celular), `celulares` (conectados na hora) | Gravado pelo launcher quando a tela Conectar fecha sozinha; em seguida vem o `conectar_fechado` do script |
 
 ## Resumir no PC
 

@@ -45,6 +45,7 @@ Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada bo
 | `INSERT_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
 | `INSERT_NA_REDE` | `6` | Conectar celular: segundos até simular o celular entrando na rede (a tela passa ao QR da página); `0` nunca |
 | `INSERT_PORTA` | `8080` | Porta do servidor da página do celular |
+| `INSERT_WIFI_OCIOSO_S` | `300` | Segundos sem uso até o Wi-Fi de casa desligar sozinho e a tela Conectar celular fechar sozinha (vale também no aparelho). Para testar, `10` |
 | `INSERT_SGDB_BASE` / `INSERT_SGDB_CDN` | (o SteamGridDB de verdade) | API e CDN das capas; aponte para o `sgdb_falso.py` nos testes |
 | `INSERT_DESEMPENHO` / `INSERT_CPUFREQ` | o `desempenho.sh` do repositório / `~/.local/share/insertos-simulador/cpufreq` | Perfis do menu rápido (MENU + A): o script escreve governor e frequência máxima numa pasta falsa, nunca no `/sys` do PC. Sem `INSERT_DESEMPENHO`, a troca de perfil não aplica nada |
 | `INSERT_CARREGANDO` | (vazio) | Com `1`, o menu rápido mostra a bateria carregando |

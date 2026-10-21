@@ -22,8 +22,10 @@
 // O estado vai para o arquivo --status (chave=valor por linha), que o
 // launcher le para mostrar o PIN e o que o celular fez: pin, celulares,
 // seq, evento, enviando (arquivo chegando agora; vazio sem envio), os
-// contadores da sessao jogos, capas, saves e apagados, e pedido/pedido_nome
-// (celular novo esperando A ou B no console).
+// contadores da sessao jogos, capas, saves e apagados, pedido/pedido_nome
+// (celular novo esperando A ou B no console) e pedidos (quantos pedidos o
+// servidor ja atendeu; atualizado no maximo uma vez por segundo: o launcher
+// fecha a tela depois de 5 min sem ele mudar).
 //
 // Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
@@ -97,6 +99,9 @@ static struct {
     char nome[MAX_NOME];
 } envios[MAX_ENVIOS];
 static unsigned long ordem_envio;
+// Pedidos atendidos (qualquer rota, de qualquer celular): contado nas threads
+// do CivetWeb sem a trava (atomico) e levado ao status pelo laco principal
+static unsigned pedidos, pedidos_no_status;
 jogo_t jogos[MAX_JOGOS];
 int num_jogos;
 static volatile sig_atomic_t parar;
@@ -140,8 +145,10 @@ void escrever_status(void)
             enviando = envios[i].nome;
             ordem = envios[i].ordem;
         }
-    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\nenviando=%s\n", pin,
-            num_sessoes + celulares_na_sessao(), seq, evento, enviando);
+    unsigned atendidos = __atomic_load_n(&pedidos, __ATOMIC_RELAXED);
+    __atomic_store_n(&pedidos_no_status, atendidos, __ATOMIC_RELAXED);
+    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\nenviando=%s\npedidos=%u\n", pin,
+            num_sessoes + celulares_na_sessao(), seq, evento, enviando, atendidos);
     celulares_status(f);
     fprintf(f, "jogos=%d\ncapas=%d\nsaves=%d\napagados=%d\n", feitos.jogos, feitos.capas, feitos.saves,
             feitos.apagados);
@@ -1790,6 +1797,7 @@ static int rotear(struct mg_connection *conn, void *dados)
 // Cada pedido passa pelo registro de uso (registro_servidor.c)
 static int rotear_registrando(struct mg_connection *conn, void *dados)
 {
+    __atomic_add_fetch(&pedidos, 1, __ATOMIC_RELAXED); // uso: a tela Conectar nao fecha sozinha
     reg_pedido_comecar();
     int status = rotear(conn, dados);
     const struct mg_request_info *ri = mg_get_request_info(conn);
@@ -1936,9 +1944,15 @@ int main(int argc, char **argv)
     reg_servidor_aberto(cfg.porta);
     fprintf(stderr, "insertServidor: porta %s, PIN %s\n", cfg.porta, pin);
 
-    while (!parar) {
+    for (unsigned volta = 1; !parar; volta++) {
         usleep(200 * 1000);
         celulares_ler_resposta(); // A ou B no console
+        // Pedidos novos no status, uma vez por segundo (uma pagina sao dezenas)
+        if (volta % 5 == 0 && __atomic_load_n(&pedidos, __ATOMIC_RELAXED) != __atomic_load_n(&pedidos_no_status, __ATOMIC_RELAXED)) {
+            pthread_mutex_lock(&trava);
+            escrever_status();
+            pthread_mutex_unlock(&trava);
+        }
     }
 
     mg_stop(ctx);
