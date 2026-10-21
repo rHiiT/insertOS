@@ -469,12 +469,15 @@ static int ler_achados(achado_t *out, int max)
 }
 
 // So o endereco e o autor de cada grade PNG do CDN.
+static int grades_brutas; // quantas imagens o ultimo ler_grades recebeu, antes de filtrar (registro de uso)
+
 static int ler_grades(grade_t *out, int max)
 {
     cJSON *raiz = cJSON_ParseWithLength(ped.buf, ped.n);
     if (!raiz)
         return -1;
     int n = 0;
+    grades_brutas = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(raiz, "data"));
     const cJSON *g;
     cJSON_ArrayForEach(g, cJSON_GetObjectItemCaseSensitive(raiz, "data"))
     {
@@ -513,6 +516,23 @@ static void url_busca(const char *termo, char *url, size_t n)
     char cod[MAX_NOME * 3];
     url_codificar(termo, cod, sizeof(cod));
     snprintf(url, n, "%s/search/autocomplete/%s", sgdb_base(), cod);
+}
+
+// Registro de uso: o que a busca devolveu (para saber quais jogos ficam sem capa e por que)
+static void reg_achados(const char *modo, const char *termo, const achado_t *a, int n, int escolhido)
+{
+    char alvo[MAX_NOME * 2], nome[MAX_NOME * 2];
+    normalizar(termo, alvo, sizeof(alvo));
+    normalizar(a[escolhido].nome, nome, sizeof(nome));
+    registro_evento(REG_LAUNCHER, "capa_achados", "modo=%s termo=%s achados=%d nome_exato=%d escolhido=%s", modo, termo,
+                    n, strcmp(alvo, nome) == 0, a[escolhido].nome);
+}
+
+// So existe a fonte "quadrada" (grades Square): o campo fica para comparar com os logs antigos
+static void reg_grades(const char *modo, int aceitas)
+{
+    registro_evento(REG_LAUNCHER, "capa_grades", "modo=%s fonte=quadrada recebidas=%d aceitas=%d", modo, grades_brutas,
+                    aceitas);
 }
 
 // Grades Square do jogo `id`.
@@ -809,6 +829,7 @@ static void concluir_busca(void)
     // (B volta a lista). Senao, a pessoa escolhe o jogo.
     char alvo[MAX_NOME * 2], nome[MAX_NOME * 2];
     achado_sel = melhor_achado(achados, n, termo);
+    reg_achados("busca", termo, achados, n, achado_sel);
     normalizar(termo, alvo, sizeof(alvo));
     normalizar(achados[achado_sel].nome, nome, sizeof(nome));
     if (n == 1 || strcmp(alvo, nome) == 0)
@@ -830,6 +851,7 @@ static void concluir_grades(void)
         mostrar_aviso(aviso_erro(RES_RESPOSTA), true, depois);
         return;
     }
+    reg_grades("busca", n);
     num_grades += n;
     grade_sel = 0;
     if (num_grades == 0) {
@@ -957,7 +979,9 @@ static void lote_concluir(void)
             lote_avancar();
             return;
         }
-        lote_id = a[melhor_achado(a, n, termo)].id;
+        int melhor = melhor_achado(a, n, termo);
+        reg_achados("lote", termo, a, n, melhor);
+        lote_id = a[melhor].id;
         url_grades(lote_id, url, sizeof(url));
         if (!pedir(PED_GRADES, 0, url, true)) {
             lote_sem();
@@ -968,6 +992,7 @@ static void lote_concluir(void)
     if (ped.tipo == PED_GRADES) {
         grade_t g[1];
         int ng = ler_grades(g, 1);
+        reg_grades("lote", ng > 0 ? ng : 0);
         if (ng <= 0 || !pedir(PED_IMAGEM, 0, g[0].url, false)) {
             lote_sem();
             lote_avancar();

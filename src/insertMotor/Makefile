@@ -6,11 +6,14 @@ CC = $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2
 # Fora do CFLAGS para valer tambem com `make CFLAGS="-g -fsanitize=address"`
 AVISOS = -Wall -Wextra
-INCLUDES = -I$(LIBRETRO) -I$(LAUNCHER)
+INCLUDES = -I$(LIBRETRO) -I$(LAUNCHER) -I$(COMUM)
 # libretro.h (MIT) copiado do RetroArch do submodulo third-party/RetroArch-patch
 LIBRETRO = ../../include/libretro
 # keymap.h (botoes do Miyoo) e simulador.h (janela e controle no PC)
 LAUNCHER = ../insertLauncher
+# Registro de uso (docs/registro.md), o mesmo do launcher e do keymon
+COMUM = ../common
+REGISTRO = $(COMUM)/registro/registro.c
 LDLIBS = -lSDL -ldl -lm -lz
 
 # No aparelho (toolchain com CROSS_COMPILE) o som sai pelo OSS do Onion
@@ -27,9 +30,9 @@ all: $(BUILD_DIR)/$(TARGET)
 
 FONTES = $(filter-out teste_entrada.c teste_borrado.c,$(wildcard *.c))
 
-$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h $(LAUNCHER)/simulador.h
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(LIBRETRO)/libretro.h $(LAUNCHER)/keymap.h $(LAUNCHER)/simulador.h $(REGISTRO)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(AVISOS) $(DEFINES) $(INCLUDES) -o $@ $(FONTES) $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) $(AVISOS) $(DEFINES) $(INCLUDES) -o $@ $(FONTES) $(REGISTRO) $(LDFLAGS) $(LDLIBS)
 
 # Roda no PC: make run CORE=/tmp/gambatte_libretro.so ROM=/tmp/jogo.gb
 run: $(BUILD_DIR)/$(TARGET)

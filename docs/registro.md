@@ -44,6 +44,15 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 
 ## Eventos
 
+### motor
+Origem `motor` (o `insertMotor`, quando o core é dele).
+
+| Evento | Dados | Resultado e ms |
+|---|---|---|
+| `abertura` | `arquivo`, e os ms desde o início do motor até cada etapa: `sdl_ms`, `tela_ms`, `video_ms` (vídeo e fundo prontos), `core_ms`, `jogo_ms` (ROM lida e carregada), `primeiro_quadro_ms`; `desde_boot_ms` (o `mono` no primeiro quadro: valor baixo = jogo aberto logo depois de ligar) | |
+
+Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime registra `jogo_falhou`.
+
 ### launcher
 
 | Evento | Dados | Resultado e ms |
@@ -53,6 +62,8 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `launcher_fechado` | `motivo`: `retroarch` (ajustes do RetroArch) ou `saiu` (desligou, janela fechada) | ms aberto. Não aparece quando um jogo entra (vale o `jogo_inserido`) |
 | `tela_aberta` | `tela`: `ajustes`, `wifi`, `conectar`, `buscar_capas`, `controles`, `sobre`, `opcoes`, `apagar`, `atalhos`, `vazio`, `biblioteca`; `anterior` | ms que a `anterior` ficou aberta |
 | `sistema_trocado` | `de`, `para` (L1/R1) | |
+| `navegacao` | `tipo` (`carrossel`, `sistema`, `alinhar`, `inserir`, `ejetar`), `quadros`, `resposta_ms` (da tecla ao 1º quadro), `render_medio_ms`, `render_pior_ms`, `intervalo_pior_ms` (maior espaço entre dois quadros seguidos: é o que aparece como travadinha), `cache_faltas`, `cache_ms`, `cache_pior_ms` (capas lidas do disco fora do cache durante a animação), `lentos` (quadros que chegaram mais de 50 ms depois do anterior) e o pior de cada fase do quadro: `eventos_pior_ms` (do topo do laço ao início do desenho: teclas, registro, o que roda antes de desenhar), `desenho_pior_ms`, `apresentar_pior_ms` (cópia para a tela e flip) e `texto_pior_ms` (dentro do desenho) | `ok`; ms da animação inteira (tecla segurada vira um evento só, não um por passo) |
+| `quadro_lento` | `tipo`, `intervalo_ms` (do quadro anterior a este, só acima de 80 ms; até 3 por animação), `eventos_ms`, `render_anterior_ms`, `espera_ms` (o `SDL_Delay` do ritmo de 60 q/s), `desenho_ms`, `apresentar_ms`, `texto_ms`, `resto_ms` (o que nenhuma fase explica: intervalo − render anterior − espera − eventos; deve ficar perto de 0) | Mostra em qual fase o quadro lento gastou o tempo |
 | `jogo_inserido` | `sistema`, `nome`, `arquivo`, `capa` (a que o cartucho mostra: `jogo`, `cartao`, `gerada`), `escolha` (`auto` ou a escolhida nas Opções), `na_biblioteca_ms` | `ok`; ms do A até o launcher sair (inclui o mapa dos controles) |
 | `capturas_aberto` | `sistema`, `nome`, `total` (capturas do jogo, MENU+R1) | |
 | `captura_apagada` | `sistema`, `nome`, `arquivo`, `restantes` | |
@@ -65,6 +76,8 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `menu_rapido` | `no_jogo`, `brilho`, `volume`, `imagem_cheia` (como ficou ao fechar) | ms aberto |
 | `capa_aplicada` | `sistema`, `nome`, `fonte`: `steamgriddb` | |
 | `capa_busca` | `pedido` (`busca`, `grades`, `previa`, `imagem`, `lote`, `aplicar`), `curl`, `http`, `termo` ou `nome` | só falhas: `sem_chave`, `sem_internet`, `chave_recusada`, `sem_curl`, `falha`, `resposta`, `nada_encontrado`, `sem_formato`, `gravar` |
+| `capa_achados` | `modo` (`busca` ou `lote`), `termo`, `achados` (jogos que o SteamGridDB devolveu), `nome_exato` (0/1: o escolhido tem o nome do jogo; 0 = foi o primeiro da lista), `escolhido` | |
+| `capa_grades` | `modo`, `fonte` (sempre `quadrada`: só existe a grade Square; o campo fica para comparar com logs antigos), `recebidas` (imagens que vieram), `aceitas` (as que passaram do filtro de PNG e tamanho) | |
 | `capas_lote` | `jogos`, `feitos`, `aplicadas`, `sem_capa` (Ajustes › Buscar capas) | `ok`, `erro` ou `parado`; ms do lote |
 | `erro_imagem` | `arquivo`, `motivo` (do SDL_image) — uma vez por arquivo seguido | `falha` |
 | `superficies` | ao abrir, 0 ou 1 para cada superfície em memória de vídeo: `video_hw`, `tela_hw`, `promove` (o SDL ainda troca software com alfa por hardware), `molde_hw` e `icone_hw` (devem ser 0: em hardware, o acelerador gira a imagem) | |
@@ -76,6 +89,7 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 | `atalho` | `atalho`: `screenshot`, `brilho` e `volume` (com `nivel` final), `tela_de_atalhos` (MENU segurado no jogo), `menu_voltar` (MENU no jogo: salva e volta); `estado` (`jogo`, `biblioteca`...) | `tela_de_atalhos`: ms na tela |
 | `suspenso` | `motivo`: `botao` ou `inatividade`; `acordou`: `botao`, `screenshot` ou `forcado`; `estado` | ms suspenso |
 | `desligar` | `motivo`: `botao`, `inatividade` ou `forcado` (10 s no POWER, ou o desligar normal não terminou); `estado` | grava no cartão na hora (`fsync`) |
+| `bateria` | `momento`: `suspender`, `acordar` ou `desligar`; `nivel` (%), `tensao_mv`, `carregando` (0/1), `estado`; -1 = o `axp_test` não respondeu | Com o `bateria` do runtime, dá %/hora jogando, parado e suspenso |
 | `bateria_baixa` | `nivel`, `limite`, `estado` (o jogo é salvo e fecha) | |
 
 O menu rápido no jogo é registrado pelo launcher (`menu_rapido` com `no_jogo` 1).
@@ -105,6 +119,8 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `jogo_fechado` | `sistema`, `core`, `arquivo`, `codigo` (saída do RetroArch) | `ok`, `fechou_sozinho` ou `nao_encontrado`; ms da partida (inclui o tempo suspenso) |
 | `economia_aplicada` | `anterior_khz`, `governor`, `max_khz` — só quando o teto muda de fato | |
 | `sistema_desligado` | `tela` | ms desde o boot |
+| `bateria` | `momento`: `ligado`, `jogo_aberto`, `jogo_fechado` ou `periodico` (a cada 5 min, em qualquer estado, até suspenso se o runtime seguir rodando); `nivel`, `tensao_mv`, `carregando` (como no keymon) | |
+| `jogo_falhou` | `sistema`, `core`, `arquivo`, `codigo`, `sinal` (11 = SEGV, 7 = BUS, 6 = ABRT), `log` (arquivo `falha_<mono>.txt` em `.tmp_update/logs` com a cauda do `motor.log`; guarda os 5 últimos) | Só quando o jogo caiu sozinho (`fechou_sozinho` no `jogo_fechado`) |
 
 ### wifi e conectar (scripts de rede)
 

@@ -160,10 +160,14 @@ void ler_arquivo(const char *arquivo, char *saida, size_t n)
 
 // ------------------------------------------------------------------- texto
 
+static Uint32 texto_ms_acum;      // soma do tempo gasto em texto() no quadro (registro de navegacao)
+static Uint32 apresentar_ms_acum; // idem, em apresentar()
+
 void texto(TTF_Font *f, const char *s, Uint32 rgb, int x, int y, bool centralizado)
 {
     if (!*s)
         return;
+    Uint32 t_texto = SDL_GetTicks();
     // Solid: sem antisserrilhado, casa com a fonte pixel e e o render mais barato
     SDL_Surface *t = TTF_RenderUTF8_Solid(f, s, cor_sdl(rgb));
     if (!t)
@@ -171,6 +175,7 @@ void texto(TTF_Font *f, const char *s, Uint32 rgb, int x, int y, bool centraliza
     SDL_Rect r = {centralizado ? x - t->w / 2 : x, y - t->h / 2, 0, 0};
     SDL_BlitSurface(t, NULL, screen, &r);
     SDL_FreeSurface(t);
+    texto_ms_acum += SDL_GetTicks() - t_texto;
 }
 
 int largura_texto(TTF_Font *f, const char *s)
@@ -759,6 +764,7 @@ static cache_t *obter(sistema_t s, int pos)
             livre = c;
         }
     }
+    Uint32 t_falta = SDL_GetTicks();
     liberar_cache(livre);
     livre->indice = idx;
     livre->pos = pos;
@@ -769,6 +775,7 @@ static cache_t *obter(sistema_t s, int pos)
         livre->vizinho[l] = compor_vizinho(s, capa, jogos[idx].capa_x, jogos[idx].capa_y, l);
     if (capa)
         SDL_FreeSurface(capa);
+    reg_nav_cache(SDL_GetTicks() - t_falta);
     return livre;
 }
 
@@ -1626,6 +1633,7 @@ static void desenhar_sobre(void)
 
 void apresentar(void)
 {
+    Uint32 t_apresentar = SDL_GetTicks();
     if (sim_escala > 1)
         sim_ampliar(screen, video);
     else if (tela_hw) {
@@ -1635,6 +1643,7 @@ void apresentar(void)
     else
         SDL_BlitSurface(screen, NULL, video, NULL);
     SDL_Flip(video);
+    apresentar_ms_acum += SDL_GetTicks() - t_apresentar;
 }
 
 // --------------------------------------------------------------- recentes
@@ -2532,6 +2541,7 @@ typedef enum { ANIM_NENHUMA,
                ANIM_ALINHAR, // cartucho 3D: fecha a volta e para de frente antes de inserir
                ANIM_INSERIR,
                ANIM_EJETAR } anim_t;
+static const char *const NOME_ANIM[] = {"nenhuma", "carrossel", "sistema", "alinhar", "inserir", "ejetar"}; // na ordem de anim_t
 
 // Modo de verificacao sem aparelho: INSERT_ROTEIRO="RRtl" injeta botoes
 // (L/R direcional, e/t L1/R1, [/] L2/R2, a A, b B, x X, y Y, u/d cima/baixo, s START, M/m MENU apertado/solto) um por vez, esperando cada
@@ -2956,7 +2966,9 @@ int main(int argc, char **argv)
     const char *roteiro = getenv("INSERT_ROTEIRO");
     const char *captura = getenv("INSERT_CAPTURA");
 
+    Uint32 espera_ms = 0; // SDL_Delay dado ao fim do quadro anterior (registro de navegacao)
     while (!sair) {
+        Uint32 t_topo = SDL_GetTicks();
         SDL_Event ev;
         bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir() &&
                       !controles_jogo_contando() && !girando;
@@ -3375,6 +3387,8 @@ int main(int argc, char **argv)
                 anim_dur = dur;
             }
         }
+        texto_ms_acum = apresentar_ms_acum = 0;
+        anim_t anim_do_quadro = anim; // o fim da animacao (abaixo) ainda conta este quadro
         double prog = anim_dur ? (double)(t_quadro - anim_t0) / anim_dur : 1;
         if (prog > 1)
             prog = 1;
@@ -3563,6 +3577,16 @@ int main(int argc, char **argv)
         }
 
         Uint32 ms = SDL_GetTicks() - t_quadro;
+        if (anim_do_quadro != ANIM_NENHUMA) {
+            nav_fases_t fases = {.eventos = t_quadro - t_topo,
+                                 .desenho = ms > apresentar_ms_acum ? ms - apresentar_ms_acum : 0,
+                                 .apresentar = apresentar_ms_acum,
+                                 .texto = texto_ms_acum,
+                                 .espera = espera_ms};
+            reg_nav_quadro(NOME_ANIM[anim_do_quadro], anim_t0, t_quadro, ms, &fases);
+        }
+        else
+            reg_nav_fim();
         quadros++;
         soma_ms += ms;
         if (ms > pior_ms)
@@ -3577,10 +3601,16 @@ int main(int argc, char **argv)
         // ou direcional do controle segurado no simulador)
         if ((anim != ANIM_NENHUMA || SDL_GetTicks() < letra_ate || sim_direcao != SDLK_UNKNOWN ||
              controles_jogo_contando()) &&
-            ms < 16)
+            ms < 16) {
             SDL_Delay(16 - ms);
-        else if (girando && ms < GIRO_QUADRO) // so o giro: meio ritmo basta
+            espera_ms = 16 - ms;
+        }
+        else if (girando && ms < GIRO_QUADRO) { // so o giro: meio ritmo basta
             SDL_Delay(GIRO_QUADRO - ms);
+            espera_ms = GIRO_QUADRO - ms;
+        }
+        else
+            espera_ms = 0;
     }
 
     // Desligado com a tela aberta (POWER segurado manda SIGTERM ao launcher)

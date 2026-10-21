@@ -60,10 +60,52 @@ uint32_t suspendpid[PIDMAX];
 // suspendeu ou desligou (quem chama troca antes; o padrao e o botao)
 static const char *reg_estado(void)
 {
-    static const char *NOMES[] = {"desconhecido", "mainui", "switcher", "jogo",
-                                  "apps", "advmenu", "drastic", "biblioteca"};
-    unsigned i = (unsigned)system_state;
-    return i < sizeof(NOMES) / sizeof(NOMES[0]) ? NOMES[i] : "desconhecido";
+    // Por nome, nao por posicao: ao sair o MODE_SWITCHER do enum (GameSwitcher removido) a lista
+    // por indice ficou deslocada e o jogo aparecia como "switcher" e o launcher como "drastic".
+    switch (system_state) {
+    case MODE_MAIN_UI:
+        return "mainui";
+    case MODE_GAME:
+        return "jogo";
+    case MODE_APPS:
+        return "apps";
+    case MODE_ADVMENU:
+        return "advmenu";
+    case MODE_DRASTIC:
+        return "drastic";
+    case MODE_LAUNCHER:
+        return "biblioteca";
+    default:
+        return "desconhecido";
+    }
+}
+
+// Bateria para o registro de uso: nivel, tensao (mV) e se esta carregando, lidos do axp_test
+// (o mesmo do diagnostico). Gasta um processo curto: so em momentos raros (suspender, acordar, desligar).
+// Sem o axp_test, fica so o nivel do batmon. Serve para calcular %/hora jogando, parado e suspenso.
+static void reg_bateria(const char *momento)
+{
+    int nivel = -1, tensao = -1, carregando = -1;
+    FILE *p = popen("cd /customer/app && ./axp_test 2> /dev/null", "r");
+    if (p) {
+        char linha[160] = "";
+        if (fgets(linha, sizeof(linha), p)) {
+            const char *c = strstr(linha, "\"battery\":");
+            if (c)
+                nivel = atoi(c + 10);
+            c = strstr(linha, "\"voltage\":");
+            if (c)
+                tensao = atoi(c + 10);
+            c = strstr(linha, "\"charging\":");
+            if (c)
+                carregando = atoi(c + 11);
+        }
+        pclose(p);
+    }
+    if (nivel < 0)
+        nivel = battery_getPercentage();
+    registro_evento("keymon", "bateria", "momento=%s nivel=%d tensao_mv=%d carregando=%d estado=%s", momento, nivel,
+                    tensao, carregando, reg_estado());
 }
 static const char *reg_suspensao = "botao";
 static const char *reg_desligar = "botao";
@@ -236,6 +278,7 @@ void deepsleep(void)
     }
 
     registro_evento("keymon", "desligar", "motivo=%s estado=%s", reg_desligar, reg_estado());
+    reg_bateria("desligar");
     registro_sincronizar();
     short_pulse();
     set_system_shutdown();
@@ -280,6 +323,7 @@ void suspend_exec(int timeout)
     keyinput_disable();
     long long reg_t0 = registro_inicio();
     const char *reg_acordou = "botao";
+    reg_bateria("suspender");
 
     // pause playActivity
     system("playActivity stop_all");
@@ -363,6 +407,7 @@ void suspend_exec(int timeout)
     }
     registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s",
                        reg_suspensao, reg_acordou, reg_estado());
+    reg_bateria("acordar");
 
     keyinput_enable();
 }
