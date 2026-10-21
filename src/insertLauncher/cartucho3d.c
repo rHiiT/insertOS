@@ -146,12 +146,14 @@ void c3d_desenhar(SDL_Surface *dst, int cx, int cy, int altura, pose3d_t pose, S
     if (label)
         SDL_LockSurface(label);
     for (int t = 0; t < C3D_NUM_TRI; t++) {
-        float (*g)[3] = giradas[t];
+        // os tres cantos ja girados (ponteiros simples: o clang-format 18 do CI e o 21
+        // formatam `float (*g)[3]` de jeitos diferentes)
+        const float *g0 = giradas[t][0], *g1 = giradas[t][1], *g2 = giradas[t][2];
         // Normal (para fora, pela ordem dos vertices) e face de costas para a camera
-        float ax = g[1][0] - g[0][0], ay = g[1][1] - g[0][1], az = g[1][2] - g[0][2];
-        float bx = g[2][0] - g[0][0], by = g[2][1] - g[0][1], bz = g[2][2] - g[0][2];
+        float ax = g1[0] - g0[0], ay = g1[1] - g0[1], az = g1[2] - g0[2];
+        float bx = g2[0] - g0[0], by = g2[1] - g0[1], bz = g2[2] - g0[2];
         float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-        if (nx * -g[0][0] + ny * -g[0][1] + nz * (C3D_CAMERA - g[0][2]) <= 0)
+        if (nx * -g0[0] + ny * -g0[1] + nz * (C3D_CAMERA - g0[2]) <= 0)
             continue;
         float nl = sqrtf(nx * nx + ny * ny + nz * nz);
         float difusa = (nx * lnx + ny * lny + nz * lnz) / nl;
