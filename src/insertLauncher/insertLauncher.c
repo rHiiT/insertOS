@@ -1987,6 +1987,7 @@ static void desenhar_confirmar_ocultar(const jogo_t *j)
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
+static int conectar_codigo_y;                            // codigo escolhido com Y (1 rede, 2 pagina); 0 = automatico
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -2023,6 +2024,7 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_REDE);
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
+    conectar_codigo_y = 0;
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -2073,6 +2075,19 @@ static bool conectar_fechar(void)
     }
     conectar_pid = -1;
     return atoi(seq) > 0;
+}
+
+// Qual QR a tela mostra: o da rede (1) ate o celular entrar nela (na_rede,
+// do script) ou abrir a pagina (celulares, do servidor); depois o da pagina
+// (2). Y troca na mao: celular que ja estava na rede, um segundo celular.
+static int conectar_codigo(void)
+{
+    if (conectar_codigo_y)
+        return conectar_codigo_y;
+    char na_rede[4], celulares[8];
+    valor_kv(conectar_rede, "na_rede", na_rede, sizeof(na_rede));
+    valor_kv(conectar_servidor, "celulares", celulares, sizeof(celulares));
+    return atoi(na_rede) > 0 || atoi(celulares) > 0 ? 2 : 1;
 }
 
 // Codigo QR escuro sobre claro em qualquer tema (leitores de QR esperam
@@ -2191,25 +2206,26 @@ static void desenhar_conectar(void)
         return;
     }
 
-    char endereco[160], host[96], linha[96];
-    snprintf(endereco, sizeof(endereco), "%s/?pin=%s", url, pin);
-    snprintf(host, sizeof(host), "%s", strncmp(url, "http://", 7) == 0 ? url + 7 : url);
-    int col_w = 320 - 2 * MARGEM;
-
-    // Dois passos lado a lado: entrar na rede do console e abrir a pagina
-    char wifi[160];
-    snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
-    texto(fonte_body, "1. Entre na rede", COR_TEXTO, 160, CONECTAR_TITULO_CY, true);
-    desenhar_qr(wifi, 160, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-    texto_cortado(fonte_body, rede, COR_TEXTO, 160, CONECTAR_LINHA1_CY, col_w, true);
-    snprintf(linha, sizeof(linha), "Senha %s", senha);
-    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 160, CONECTAR_LINHA2_CY, col_w, true);
-
-    texto(fonte_body, "2. Abra a página", COR_TEXTO, 480, CONECTAR_TITULO_CY, true);
-    desenhar_qr(endereco, 480, CONECTAR_QR_Y, CONECTAR_QR_LADO);
-    texto_cortado(fonte_body, host, COR_TEXTO, 480, CONECTAR_LINHA1_CY, col_w, true);
-    snprintf(linha, sizeof(linha), "PIN %s", pin);
-    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 480, CONECTAR_LINHA2_CY, col_w, true);
+    // Um codigo por vez, grande e no centro: dois lado a lado confundiam a
+    // camera (lia o errado ou os dois). Primeiro a rede, depois a pagina.
+    char qr[160], titulo[96], linha[96];
+    int codigo = conectar_codigo();
+    int col_w = 640 - 2 * MARGEM;
+    if (codigo == 1) {
+        snprintf(qr, sizeof(qr), "WIFI:T:WPA;S:%s;P:%s;;", rede, senha);
+        snprintf(titulo, sizeof(titulo), "1 de 2 · Entre na rede do console");
+        snprintf(linha, sizeof(linha), "Senha %s", senha);
+    }
+    else {
+        snprintf(qr, sizeof(qr), "%s/?pin=%s", url, pin);
+        snprintf(titulo, sizeof(titulo), "2 de 2 · Abra a página");
+        snprintf(linha, sizeof(linha), "PIN %s", pin);
+    }
+    texto_cortado(fonte_body, titulo, COR_TEXTO, 320, CONECTAR_TITULO_CY, col_w, true);
+    desenhar_qr(qr, 320, CONECTAR_QR_Y, CONECTAR_QR_LADO);
+    texto_cortado(fonte_body, codigo == 1 ? rede : (strncmp(url, "http://", 7) == 0 ? url + 7 : url), COR_TEXTO, 320,
+                  CONECTAR_LINHA1_CY, col_w, true);
+    texto_cortado(fonte_body, linha, COR_TEXTO_SECUNDARIO, 320, CONECTAR_LINHA2_CY, col_w, true);
 
     // Retorno do que o celular fez (ultimo evento e, embaixo, o acumulado da
     // sessao); antes da primeira conexao, a dica
@@ -2229,7 +2245,7 @@ static void desenhar_conectar(void)
     else
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
               true);
-    desenhar_acoes("B", "Fechar", 0, NULL, NULL);
+    desenhar_acoes("B", "Fechar", 0, "Y", codigo == 1 ? "Código 2" : "Código 1");
 }
 
 // Nome do arquivo que o celular esta enviando agora; "" se nenhum.
@@ -3051,6 +3067,8 @@ int main(int argc, char **argv)
                         else
                             fechar = true;
                     }
+                    else if (k == BTN_Y)
+                        conectar_codigo_y = conectar_codigo() == 1 ? 2 : 1;
                     if (fechar) {
                         confirmando_fechar = false;
                         // Desligar a rede leva um instante: a tela avisa antes

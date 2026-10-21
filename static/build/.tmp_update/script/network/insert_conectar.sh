@@ -13,13 +13,19 @@
 #
 # <status-rede> e lido pelo launcher, chave=valor por linha:
 #   etapa=rede|pronto|erro, rede=<ssid>, senha=<hotspot>, url=http://<ip>,
-#   erro=<mensagem>
+#   na_rede=1 (um celular ja entrou na rede: a tela troca do QR da rede para o
+#   da pagina), erro=<mensagem>
 
 sysdir=/mnt/SDCARD/.tmp_update
 miyoodir=/mnt/SDCARD/miyoo
 config=$sysdir/config
 wpa_conf=/appconfigs/wpa_supplicant.conf
 hotspot_ip=192.168.100.100
+# Celular entrou na rede: o dnsmasq cria a marca ao entregar o IP (ver
+# ligar_hotspot); o script do dnsmasq so age depois de armado
+marca_dhcp=/tmp/insert_celular_na_rede
+armado_dhcp=/tmp/insert_dhcp_armado
+script_dhcp=/tmp/insert_dhcp_evento.sh
 
 # parasyte: a libatomic.so.1 do hostapd e do iw (como no update_networking.sh)
 export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib:$sysdir/lib/parasyte"
@@ -57,6 +63,7 @@ v=$(/customer/app/jsonval wifi 2> /dev/null)
 [ "$v" = 1 ] && wifi_estava_ligado=1
 hotspot=0 # 1 depois de derrubar o cliente Wi-Fi para subir o hotspot
 servidor=""
+vigia="" # processo que espera o celular entrar na rede
 
 cliente_wifi() {
     ifconfig wlan0 up
@@ -73,6 +80,7 @@ desfazer_rede() {
         pkill -9 hostapd
         pkill -9 dnsmasq
         ifconfig wlan1 down 2> /dev/null
+        rm -f $marca_dhcp $armado_dhcp $script_dhcp
     fi
     if [ $wifi_estava_ligado -eq 1 ]; then
         [ $hotspot -eq 1 ] && cliente_wifi
@@ -88,6 +96,7 @@ encerrar() {
     trap - TERM INT
     log "Conectar: encerrando"
     registro conectar conectar_fechado "ms=$(($(registro_ms) - t_inicio))"
+    [ -n "$vigia" ] && kill "$vigia" 2> /dev/null
     [ -n "$servidor" ] && kill "$servidor" 2> /dev/null && wait "$servidor"
     desfazer_rede
     rm -f "$status" "$status.tmp"
@@ -138,8 +147,19 @@ ligar_hotspot() {
     # insistia em consultar. Agora so "insertos.lan" resolve (para o IP do
     # console) e o resto ganha NXDOMAIN na hora. Na linha de comando, e nao no
     # dnsmasq.conf, para valer tambem em cartoes com o conf antigo.
+    # Aviso na hora em que o celular recebe o IP (add) ou renova o de outra
+    # vez (old). Na partida o dnsmasq chama o script com "old" para cada lease
+    # guardado no cartao: so vale depois de armado, com o hostapd no ar. Em
+    # /tmp, que aceita chmod +x (o cartao e FAT).
+    rm -f $marca_dhcp $armado_dhcp
+    cat > $script_dhcp << FIM
+#!/bin/sh
+[ -e $armado_dhcp ] || exit 0
+case "\$1" in add | old) : > $marca_dhcp ;; esac
+FIM
+    chmod +x $script_dhcp
     dnsmasq --conf-file=$config/dnsmasq.conf -u root --local=/#/ --address=/insertos.lan/$hotspot_ip \
-        >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
+        --dhcp-script=$script_dhcp >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
     hostapd -i wlan1 /tmp/insert_hostapd.conf > $sysdir/logs/insert_hostapd.log 2>&1 &
     sleep 1
     if ! pgrep hostapd > /dev/null; then
@@ -147,6 +167,7 @@ ligar_hotspot() {
         retrato_rede
         return 1
     fi
+    : > $armado_dhcp
     ip=$hotspot_ip
 }
 
@@ -174,11 +195,40 @@ $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD &
 servidor=$!
 
-escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip"
+pronto() { escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip" "$@"; }
+pronto
+
+# A tela mostra um QR por vez: o da rede ate o celular entrar nela, depois o
+# da pagina. "Entrou" = o dnsmasq entregou um IP (marca do script de DHCP,
+# na hora) ou, se o script nao rodar, uma entrada completa (flags 0x2) do
+# wlan1 na tabela ARP, que so aparece quando o celular fala com o console
+# (DNS, teste de internet) e chega a levar segundos. O dhcp.leases nao serve:
+# fica no cartao e guarda celulares de outras vezes. Num processo a parte,
+# sem a trap do encerrar, para o wait do servidor seguir atendendo ao SIGTERM
+# na hora.
+(
+    trap - TERM INT
+    origem=""
+    while [ -z "$origem" ]; do
+        if [ -e $marca_dhcp ]; then
+            origem=dhcp
+        elif awk '$3 == "0x2" && $6 == "wlan1" { achou = 1 } END { exit !achou }' /proc/net/arp 2> /dev/null; then
+            origem=arp
+        else
+            usleep 250000 2> /dev/null || sleep 1
+        fi
+    done
+    pronto na_rede=1
+    log "Conectar: celular na rede ($origem)"
+    registro conectar celular_na_rede "origem=$origem" "ms=$(($(registro_ms) - t_inicio))"
+) &
+vigia=$!
 
 # O sinal interrompe o wait e roda encerrar(); se o servidor cair sozinho, avisa.
 wait $servidor
 servidor=""
+kill "$vigia" 2> /dev/null
+vigia=""
 escrever etapa=erro "erro=O servidor parou."
 registro conectar servidor_caiu resultado=falha
 while :; do sleep 1; done

@@ -176,16 +176,16 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define GIRO_ALINHAR_MIN 250   // ms: ao inserir, o giro fecha a volta em 250 ms + 1,5 ms por grau
 #define GIRO_ALINHAR_GRAU 1.5
 
-// Conectar celular: QR de ate 200 px por coluna (metade da tela cada)
+// Conectar celular: um QR por vez no centro (rede, depois pagina)
 #define CONECTAR_LEITURA 250     // ms entre leituras dos arquivos de status
-#define CONECTAR_TITULO_CY 76    // "1. Entre na rede" / "2. Abra a pagina"
-#define CONECTAR_QR_Y 96         // topo dos codigos
-#define CONECTAR_QR_LADO 200     // lado maximo de cada codigo, com a margem
-#define CONECTAR_LINHA1_CY 320   // rede / endereco, abaixo do codigo
-#define CONECTAR_LINHA2_CY 348   // senha / PIN
-#define CONECTAR_EVENTO_CY 396   // o que o celular fez por ultimo
-#define CONECTAR_EVENTO_ALTO 388 // com o resumo do que mudou, o evento sobe...
-#define CONECTAR_RESUMO_CY 416   // ...e o resumo fica embaixo
+#define CONECTAR_TITULO_CY 68    // "1 de 2 · Entre na rede do console"
+#define CONECTAR_QR_Y 86         // topo do codigo
+#define CONECTAR_QR_LADO 240     // lado maximo do codigo, com a margem
+#define CONECTAR_LINHA1_CY 346   // rede / endereco, abaixo do codigo
+#define CONECTAR_LINHA2_CY 372   // senha / PIN
+#define CONECTAR_EVENTO_CY 408   // o que o celular fez por ultimo (ou a dica)
+#define CONECTAR_EVENTO_ALTO 400 // com o resumo do que mudou, o evento sobe...
+#define CONECTAR_RESUMO_CY 424   // ...e o resumo fica embaixo
 #define QR_MARGEM 2              // modulos claros em volta do codigo (o fundo branco completa)
 
 // Telas de aviso no centro (biblioteca vazia, espera e erros): icone e ate 3 linhas
