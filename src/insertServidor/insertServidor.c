@@ -1730,6 +1730,11 @@ static int rotear(struct mg_connection *conn, void *dados)
 
     if (cfg.portal && !nome_do_console(mg_get_header(conn, "Host")))
         return portal_cativo(conn, uri, cfg.endereco);
+    // Uso, para a tela Conectar nao fechar sozinha: so pedidos a pagina. Os do
+    // portal (teste de internet, apps em segundo plano com o DNS apontando
+    // tudo para o console) chegam sem parar e nao sao a pessoa usando. Com a
+    // pagina aberta e visivel, ela pergunta ao console a cada 5 s.
+    __atomic_add_fetch(&pedidos, 1, __ATOMIC_RELAXED);
     if (get && strcmp(uri, "/") == 0) {
         char pagina[MAX_CAMINHO];
         snprintf(pagina, sizeof(pagina), "%s/index.html", cfg.web);
@@ -1797,7 +1802,6 @@ static int rotear(struct mg_connection *conn, void *dados)
 // Cada pedido passa pelo registro de uso (registro_servidor.c)
 static int rotear_registrando(struct mg_connection *conn, void *dados)
 {
-    __atomic_add_fetch(&pedidos, 1, __ATOMIC_RELAXED); // uso: a tela Conectar nao fecha sozinha
     reg_pedido_comecar();
     int status = rotear(conn, dados);
     const struct mg_request_info *ri = mg_get_request_info(conn);
