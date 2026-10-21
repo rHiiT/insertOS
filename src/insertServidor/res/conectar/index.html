@@ -107,6 +107,9 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; } /* o fim da pagina nao
 #mudancas { position: sticky; top: 0; z-index: 1; margin: 0 0 8px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #busca { margin: 4px 0 4px; }
+#janela-rede { margin: 0 0 12px; padding: 8px 12px; background: var(--superficie); color: var(--texto-2); font-size: 14px; outline: 2px solid var(--borda); outline-offset: -2px; }
+#janela-rede p { margin: 0 0 8px; }
+#janela-rede button { width: 100%; color: var(--texto); }
 #fora { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; background: var(--perigo); color: #09090b; font-size: 14px; }
 #caiu { margin: 16px 0; padding: 12px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
 .fila { background: var(--superficie); margin: 8px 0; outline: 2px solid var(--borda); outline-offset: -2px; }
@@ -170,18 +173,28 @@ body { padding-top: env(safe-area-inset-top); }
   <header><h1>insertOS</h1><small id="estado"></small></header>
   <p id="fora" class="cortado" role="alert" hidden>Console desconectado. Tentando reconectar… Se a tela Conectar celular foi fechada, abra de novo e escaneie o código.</p>
 
-  <!-- Entrada: PIN do console. Pelo QR code ele ja vem na URL. -->
+  <!-- Entrada. Na rede do console, o celular novo pede e o console aprova (A);
+       fora dela, ou se a pessoa preferir, o PIN (pelo QR code ja vem na URL). -->
   <section id="entrar" hidden>
     <p class="cortado" id="caiu" role="alert" hidden>A conexão com o console terminou. Abra Conectar celular de novo e escaneie o código.</p>
-    <p>Digite o PIN que aparece na tela do console.</p>
+    <div id="aprovar" role="status" hidden>
+      <p>Aperte <b>A</b> no console para deixar este celular entrar.</p>
+      <p class="sec">Só na primeira vez. Depois, ele entra direto.</p>
+    </div>
+    <p class="erro" id="recusado" role="alert" hidden>O console recusou este celular. Para pedir de novo, feche e abra Conectar celular no console.</p>
+    <p id="dica-pin">Digite o PIN que aparece na tela do console.</p>
     <form id="form-pin">
-      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required class="cortado">
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required class="cortado" aria-labelledby="dica-pin">
       <p><button class="primario cortado" style="width:100%">Entrar</button></p>
       <p class="erro" id="erro-pin"></p>
     </form>
   </section>
 
   <section id="app" hidden>
+    <div class="cortado" id="janela-rede" hidden>
+      <p>Esta é a janela de login da rede. Se enviar ou baixar arquivos não funcionar aqui, abra <b>insertos.lan</b> no navegador.</p>
+      <button type="button" class="cortado" id="copiar-endereco">Copiar endereço</button>
+    </div>
     <nav>
       <button class="cortado" data-aba="jogos" aria-current="true">Jogos</button>
       <button class="cortado" data-aba="enviar">Enviar</button>
@@ -419,7 +432,7 @@ async function api(caminho, corpo) {
     throw new Error("Sem conexão com o console.");
   }
   if (entrou) consoleVoltou();
-  if (r.status === 401) { if (entrou) sessaoCaiu(); else mostrarEntrada(); throw new Error(await r.text()); }
+  if (r.status === 401) { if (entrou) sessaoCaiu(); else iniciarSessao(); throw new Error(await r.text()); }
   if (!r.ok) throw new Error(await r.text());
   return r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.text();
 }
@@ -455,10 +468,27 @@ async function vigiar() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && entrou) { clearTimeout(vigia); vigiar(); } });
 
-function mostrarEntrada() {
+function mostrarEntrada(aprovacao) {
   $("#app").hidden = true;
   $("#entrar").hidden = false;
-  $("#pin").focus();
+  $("#aprovar").hidden = !aprovacao;
+  $("#dica-pin").textContent = aprovacao ? "Ou digite o PIN que aparece no console." : "Digite o PIN que aparece na tela do console.";
+  if (!aprovacao) $("#pin").focus(); // esperando o A, o teclado nao sobe sozinho
+}
+
+// Como entrar: celular ja permitido entra direto; celular novo na rede do
+// console pede e o console mostra A Permitir / B Recusar (a pagina pergunta de
+// novo a cada 1 s); fora dela, so o PIN.
+let esperaAprovacao = null;
+async function iniciarSessao() {
+  clearTimeout(esperaAprovacao);
+  let r;
+  try { r = await (await fetch("/api/sessao", { method: "POST" })).json(); }
+  catch (e) { mostrarEntrada(false); return; }
+  if (r.entrou) { abrirApp(); return; }
+  $("#recusado").hidden = !r.recusado;
+  mostrarEntrada(r.aprovacao && !r.recusado);
+  if (r.aprovacao && !r.recusado) esperaAprovacao = setTimeout(iniciarSessao, 1000);
 }
 
 // Ja tinha entrado e a sessao acabou: explica, em vez de so pedir o PIN.
@@ -501,11 +531,23 @@ async function acertarRelogio() {
   } catch (e) { /* silencioso: a pessoa não pediu nada */ }
 }
 
+// Janela de login de rede (portal cativo): o iOS e o Android a abrem sozinhos
+// ao entrar na rede do console, com navegador limitado (enviar e baixar
+// arquivos podem nao funcionar). A pagina avisa e oferece o endereco.
+const naJanelaDeRede = (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent))
+  || /; wv\)/.test(navigator.userAgent);
+$("#janela-rede").hidden = !naJanelaDeRede;
+$("#copiar-endereco").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText("http://insertos.lan"); aviso("Endereço copiado."); }
+  catch (e) { aviso("Digite insertos.lan no navegador."); }
+});
+
 async function entrar(pin) {
   let r;
   try { r = await fetch("/api/entrar", { method: "POST", body: new URLSearchParams({ pin }) }); }
-  catch (e) { $("#erro-pin").textContent = "Sem conexão com o console."; mostrarEntrada(); return; }
-  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(); return; }
+  catch (e) { $("#erro-pin").textContent = "Sem conexão com o console."; mostrarEntrada(!$("#aprovar").hidden); return; }
+  if (!r.ok) { $("#erro-pin").textContent = await r.text(); mostrarEntrada(!$("#aprovar").hidden); return; }
+  clearTimeout(esperaAprovacao);
   $("#erro-pin").textContent = "";
   $("#pin").value = "";
   abrirApp();
@@ -1375,7 +1417,7 @@ if (pinUrl) {
   history.replaceState(null, "", "/");
   entrar(pinUrl);
 } else {
-  api("/api/biblioteca").then(abrirApp).catch(() => {});
+  iniciarSessao();
 }
 </script>
 </body>
