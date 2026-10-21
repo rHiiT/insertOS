@@ -1,6 +1,6 @@
 # Atualização pelo console (OTA)
 
-> Desenho do fluxo, 2026-10-19. Ainda não implementado. **Adiado (decidido em 2026-10-19): só uma pessoa testa o sistema e o repositório ainda é privado, então as atualizações seguem pelo cartão microSD (`docs/versao.md`). Retomar quando o repositório for público (decisão 1 abaixo, caminho b).** Item 4 do critério da 1.0 (ver o vault). Substitui o adiamento de 2026-10-09 ("Ideias futuras adiadas") e a remoção da atualização da página (PR #70).
+> Desenho do fluxo, 2026-10-19; decisões fechadas em 2026-10-21. Item 4 do critério da 1.0 (ver o vault). Em implementação, uma parte por branch (ver "Entrega em partes"). Até o repositório ficar público (no lançamento da 1.0), as atualizações seguem pelo cartão microSD (`docs/versao.md`). Substitui o adiamento de 2026-10-09 ("Ideias futuras adiadas") e a remoção da atualização da página (PR #70).
 
 ## O que já existe e vale reaproveitar
 
@@ -9,17 +9,13 @@
 - **No aparelho já há**: `curl` com `--cacert` e `etc/ssl/cacert.pem` (o `sgdb.c` já baixa por HTTPS verificando o certificado), `openssl`, `jq`, `7z`, `freemma` e a tela de Wi-Fi.
 - **A API de releases já entrega o hash**: cada asset traz `digest` (`sha256:…`), conferido na `v0.1.0-beta.2`.
 
-## Decisões que dependem de você
+## Decisões (fechadas em 2026-10-21)
 
-1. **Onde o aparelho baixa.** O repositório `rHiiT/insertOS` é **privado**: o aparelho, sem credencial, não alcança a API nem os assets (é por isso que o OTA foi desligado). Caminhos:
-   - **(a)** repositório de releases separado e público (só zips e notas), publicado pelo mesmo fluxo da tag. Recomendado: o código continua privado e o aparelho não carrega credencial.
-   - **(b)** tornar o `insertOS` público (a licença é GPL-3.0, que de todo modo pede o código a quem recebe o binário).
-   - **(c)** hospedar o zip e um manifesto no seu servidor. Mais controle, mais coisa para manter.
-   - Credencial (token) dentro do aparelho **não**: qualquer pessoa com o cartão a leria.
-2. **O que o Beta recebe.** Recomendado: **a versão mais nova de qualquer tipo**, para quem está no Beta passar a Estável assim que ela sair, sem trocar de canal. O Estável recebe só releases que não são pré-lançamento.
-3. **Autenticidade.** Só o `sha256` do `digest` prova que o arquivo chegou inteiro, não que veio de você (se o canal de publicação for comprometido, hash e zip mudam juntos). Opção: assinar o zip com uma chave sua (chave pública dentro do sistema, conferida com o `openssl`; precisa confirmar que o `openssl` do aparelho lê Ed25519, senão usar ECDSA/RSA). Recomendado antes da 1.0, mesmo que o hash entre primeiro.
-4. **Aviso automático.** Recomendado na primeira versão: **só verificar quando a pessoa pede**, sem verificar sozinho nem baixar sozinho (poupa bateria e evita surpresa). Um selo em Ajustes quando houver novidade fica para depois.
-5. **Voltar à versão anterior.** Recomendado deixar para depois da primeira entrega; o que a primeira entrega garante é não deixar o aparelho meio atualizado (ver "Falhas").
+1. **Onde o aparelho baixa: do próprio `rHiiT/insertOS`, que fica público no lançamento da 1.0** (decidido em 2026-10-19). Até lá o aparelho não alcança a API; o teste de ponta a ponta usa um repositório público de teste ou espera a publicação. Credencial (token) dentro do aparelho **não**: qualquer pessoa com o cartão a leria.
+2. **Beta recebe só pré-lançamentos** (`-alpha.N`, `-beta.N`); Estável recebe só versões finais. Consequência: quem está no Beta `0.1.0-beta.3` não recebe a `0.1.0` final pelo Beta; ela chega trocando para o Estável (permitido, porque `0.1.0` > `0.1.0-beta.3`), ou na próxima beta (`0.2.0-beta.1`).
+3. **Autenticidade: hash agora, assinatura antes da 1.0.** A primeira entrega confere o `sha256` do `digest` (prova que o arquivo chegou inteiro). Antes da 1.0, o zip passa a ser assinado com uma chave do projeto (chave pública dentro do sistema, conferida com o `openssl`; confirmar se o `openssl` do aparelho lê Ed25519, senão ECDSA/RSA), porque o hash sozinho não prova quem publicou.
+4. **Só busca quando a pessoa pede**, em Ajustes › Atualização. Não busca nem baixa sozinho (poupa bateria e evita surpresa).
+5. **Voltar à versão anterior fica para depois da primeira entrega.** A primeira entrega garante que o aparelho nunca fica meio atualizado (ver "Falhas"); voltar versão segue pelo cartão.
 
 ## Fluxo na tela
 
@@ -44,8 +40,9 @@ Textos no tom do produto (curtos, sem jargão): "Sem internet", "Não deu para b
 ## Versões e canais
 
 - **Comparação**: SemVer com pré-release, na ordem `0.1.0-alpha.8` < `0.1.0-beta.1` < `0.1.0-beta.2` < `0.1.0` < `0.2.0-beta.1`. Numa função em C do launcher, testada em `make test`.
-- **Estável**: releases com `prerelease: false` (a API `/releases/latest` já faz isso). **Beta**: a mais nova de qualquer tipo (`/releases?per_page=10`, primeira que não é rascunho). O nome do asset segue `insertOS-v<versão>.zip` (`docs/versao.md`).
-- **Sem rebaixar**: nada mais velho que a instalada é oferecido. Quem está no Beta `0.2.0-beta.1` e volta ao Estável só recebe atualização quando uma estável passar de `0.2.0`.
+- **Estável**: releases com `prerelease: false`. **Beta**: releases com `prerelease: true`. As duas leem `/releases?per_page=30` e escolhem pela versão (não pela posição na lista); rascunhos, tags fora do SemVer, flag que discorda da tag (`-beta` marcada como estável) e releases sem o zip ou sem `digest` são ignorados. Implementado em `src/insertLauncher/atualizacao_versoes.c` (parte 1). O nome do asset segue `insertOS-v<versão>.zip` (`docs/versao.md`).
+- **Sem rebaixar**: nada igual ou mais velho que a instalada é oferecido. Quem está no Beta `0.2.0-beta.1` e volta ao Estável só recebe atualização quando sair a `0.2.0`.
+- **Canal salvo** em `config/insert_canal_atualizacao` (`estavel` ou `beta`); sem o arquivo, Estável.
 - A API pública do GitHub permite cerca de 60 consultas por hora por IP: basta para consulta manual.
 
 ## Falhas e o que o aparelho garante
@@ -64,9 +61,9 @@ Eventos novos em `docs/registro.md`: `atualizacao_verificada` (canal, instalada,
 
 ## Entrega em partes (uma branch cada)
 
-1. **Comparação de versões e leitura do canal** (C, com teste) + hospedagem decidida (item 1).
+1. **Comparação de versões, canal e escolha da release** (C, com teste): branch `feat/ota-versoes`.
 2. **Baixar e conferir** (processo `curl`, parcial, retomada, `sha256`).
 3. **Preparar e instalar** (a instalação segura, agora no console, sem a página).
 4. **Tela em Ajustes** e os textos (revisão `/ux` e `/escrita`).
-5. **Assinatura** do zip, se for a decisão 3.
+5. **Assinatura** do zip (decisão 3), antes da 1.0.
 6. Remover o `ota_update.sh` herdado.
