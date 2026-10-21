@@ -33,7 +33,6 @@ test/test
 src/randomGamePicker/randomGamePicker
 src/read_uuid/read_uuid
 src/detectKey/detectKey
-src/easter/easter
 src/axp/axp
 src/batteryMonitorUI/batteryMonitorUI
 src/sendUDP/sendUDP

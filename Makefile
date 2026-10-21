@@ -97,7 +97,6 @@ $(CACHE)/.setup:
 		$(SRC_DIR)/themeSwitcher \
 		$(SRC_DIR)/tweaks \
 		$(SRC_DIR)/randomGamePicker \
-		$(SRC_DIR)/easter \
 		$(SRC_DIR)/insertLauncher \
 		$(SRC_DIR)/insertServidor \
 		-depth -type d -name res -exec cp -r {}/. $(BUILD_DIR)/.tmp_update/res/ \;
@@ -148,7 +147,6 @@ core: $(CACHE)/.setup
 	@cd $(SRC_DIR)/infoPanel && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/prompt && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/batmon && BUILD_DIR=$(BIN_DIR) make
-	@cd $(SRC_DIR)/easter && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/read_uuid && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/detectKey && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/axp && BUILD_DIR=$(BIN_DIR) make

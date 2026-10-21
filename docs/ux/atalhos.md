@@ -223,4 +223,4 @@ Fluxo e textos em [imagem-do-jogo.md](imagem-do-jogo.md#capas-do-steamgriddb-pel
 | SELECT + L2/R2 | Brilho (só no Mini) |
 | Hotkeys do RetroArch | Menu do RA, FPS, voltar no tempo, acelerar, salvar/carregar estado, slot, tela cheia |
 
-Os atalhos exclusivos do `MainUI` (Select, X, Y, código Konami) continuam no `keymon`, mas só valem no fallback `config/.useStockMainUI`.
+Os atalhos exclusivos do `MainUI` (Select, X, Y) continuam no `keymon`, mas só valem no fallback `config/.useStockMainUI`.
