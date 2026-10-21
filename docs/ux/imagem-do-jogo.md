@@ -10,7 +10,8 @@ Escala inteira, sem filtro, na proporção do core. Na tela de 640×480:
 |---|---|---|---|
 | GB / GBC | 160×144 | 3× | 80, 24, 480×432 |
 | GBA | 240×160 | **2×** | 80, 80, 480×320 |
-| PICO-8 | 128×128 | 3× | 128, 48, 384×384 |
+
+O PICO-8 (128×128 em 3×) saiu até a versão 1.0 (2026-10-21) e volta depois dela.
 
 O GBA não cabe em 3× (720 px > 640). Em 2× a imagem tem cerca de 53×36 mm (a tela tem ~229 ppi), perto da tela do GBA original (61×41 mm); o GB em 3× fica com 53×48 mm, pouco maior que a do Game Boy (47×43 mm).
 
@@ -24,7 +25,6 @@ Ajustes › Imagem do jogo (ou a página do celular) alterna **Pixel perfect** (
 |---|---|
 | GB / GBC | 533×480 (faixas de 53 px nas laterais) |
 | GBA | 640×427 (faixas de 26 px em cima e embaixo) |
-| PICO-8 | 480×480 |
 
 No RetroArch: `video_scale_integer = false` e `video_dingux_ipu_filter_type = 1` (bilinear: com escala fracionária o vizinho mais próximo deixa colunas de pixels de larguras diferentes). `aspect_ratio_index = 22` continua. O launcher grava o estado `imagem<TAB>pixel|cheia` e, ao inserir o cartucho, cria `/tmp/insert_cheia` quando a tela cheia está ligada; o `force_retroarch_cfg` do `runtime.sh` lê esse marcador. A troca vale ao reabrir o cartucho.
 
@@ -87,7 +87,7 @@ Para isso a capa do SteamGridDB passou a ser gravada **inteira** em `Imgs` (redu
 
 Ação da biblioteca inteira, então mora nos Ajustes (nas Opções, que são de um jogo, confundiria). Ajuda do item: "Busca no SteamGridDB os jogos sem capa." Abre direto, sem confirmação: só preenche jogos sem capa, nada é sobrescrito.
 
-- Alvos: jogos sem imagem na `Imgs` e com a capa em Automática. Pula PICO-8 (o cartucho tem o próprio label, e "celeste" traria o jogo de PC) e capas escolhidas à mão. Rodar de novo continua de onde parou.
+- Alvos: jogos sem imagem na `Imgs` e com a capa em Automática. Pula capas escolhidas à mão. Rodar de novo continua de onde parou.
 - Para cada jogo: o melhor resultado da busca (o de mesmo nome ou, sem ele, o primeiro) e a primeira capa (a mais votada).
 - Tela: à esquerda, o cartucho da última capa aplicada (antes da primeira, o do jogo da vez) com o nome; à direita "Buscando capas...", "3 de 27", barra, o jogo da vez, "2 capas aplicadas" e "1 sem capa". **B Parar** interrompe na hora (o jogo em andamento fica sem capa).
 - Fim: "Pronto.", "Parado em 4 de 27." ou o erro; quantas capas foram aplicadas e até 3 jogos sem capa ("e mais 2"). Esses se resolvem um a um pelo Buscar capa das Opções. **B Voltar**.
@@ -105,7 +105,7 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 | Nada encontrado | "Nada encontrado para “<nome>”." / "Tente digitar outro nome." / "Ou envie a imagem pelo celular." (**A Digitar o nome** abre o teclado) |
 | Jogo sem capas no formato (404 ou lista vazia) | "Nenhuma capa neste formato." (GBA: "Nenhuma capa larga para este jogo.") / "Tente digitar outro nome." / "Ou envie a imagem pelo celular." (**A Digitar o nome**) |
 | Outro erro do curl | "Não deu para falar com o SteamGridDB." / "Tente de novo daqui a pouco." |
-| Biblioteca toda com capa | "Todos os jogos já têm capa." (e, com PICO-8, "Os de PICO-8 usam o label do próprio cartucho.") |
+| Biblioteca toda com capa | "Todos os jogos já têm capa." |
 
 ### Como funciona (`src/insertLauncher/sgdb.c`)
 
@@ -113,7 +113,7 @@ Tela de aviso no centro (ícone, até 3 linhas, **B Voltar**), como a biblioteca
 - **Chave fora do `ps`.** A chave vai pela entrada padrão (`-K -`, uma linha `header = "Authorization: Bearer …"`), nunca na linha de comando. Só passa chave com letras, números, `-` e `_`. Imagens só do CDN do SteamGridDB (`cdn2.steamgriddb.com`), sem chave.
 - **JSON** pelo cJSON do repositório (`include/cjson`).
 - **Só PNG.** O SDL_image do aparelho (`miyoo/lib`) não abre JPEG ("JPEG images are not supported"), e as miniaturas do CDN são quase sempre JPEG. Por isso a prévia é a própria imagem PNG (1024 px pesa ~1,3 MB) e aplicar não baixa de novo. Jogos que só têm capa em JPEG ficam sem capa.
-- **Gravação.** A imagem inteira, reduzida (média de cada área) para ter ao menos 240 px por lado; o launcher corta no tamanho do label do cartucho em uso (168×160 no GB/GBC, 192×96 no GBA, 128×128 no PICO-8, 120×180 no insert), na posição de Posicionar arte. Partes transparentes ficam sobre preto. Vai para `<pasta da ROM>/Imgs/<nome do arquivo>.png` (a pasta é criada se faltar), por um `.tmp` e `rename`, seguido de `sync`. Depois o cache do carrossel é esvaziado.
+- **Gravação.** A imagem inteira, reduzida (média de cada área) para ter ao menos 240 px por lado; o launcher corta no tamanho do label do cartucho em uso (168×160 no GB/GBC, 192×96 no GBA, 120×180 no insert), na posição de Posicionar arte. Partes transparentes ficam sobre preto. Vai para `<pasta da ROM>/Imgs/<nome do arquivo>.png` (a pasta é criada se faltar), por um `.tmp` e `rename`, seguido de `sync`. Depois o cache do carrossel é esvaziado.
 - **Teste sem internet nem chave:** `tools/simulador/sgdb_falso.py` (ver `tools/simulador/README.md`), apontado por `INSERT_SGDB_BASE` e `INSERT_SGDB_CDN`.
 
 ### Só no aparelho

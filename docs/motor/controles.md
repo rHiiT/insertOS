@@ -8,7 +8,7 @@ Só vale para os cores que abrem no insertMotor (`config/motor_cores.conf`, ver 
 
 ## Arquivos
 
-Em `<Saves>/CurrentProfile/config/remaps/<core>/`, onde `<core>` é o `library_name` (`Gambatte`, `gpSP`, `mGBA`, `fake-08`), na ordem:
+Em `<Saves>/CurrentProfile/config/remaps/<core>/`, onde `<core>` é o `library_name` (`Gambatte`, `gpSP`, `mGBA`), na ordem:
 
 1. `<jogo>.btn` (um jogo só);
 2. `<core>.btn` (o sistema);
@@ -32,19 +32,17 @@ Nomes (os do libretro): `b y select start up down left right a x l r l2 r2 l3 r3
 |---|---|---|
 | GB e GBC (`Gambatte.btn`) | Y→B, X→A | L, R, L2, R2 |
 | GBA (`gpSP.btn`, `mGBA.btn`) | Y→B, X→A, L2→L, R2→R | — |
-| PICO-8 (fake-08) | sem arquivo | — |
 
-O padrão do PICO-8 está em revisão (o fake-08 lê B como O, A como X e START como pausa): por enquanto fica sem `.btn`.
+O PICO-8 saiu até a versão 1.0 (2026-10-21) e volta depois dela; o padrão dele será definido nessa volta.
 
 ## Tela de edição (Ajustes › Controles)
 
-Cada página de sistema de Ajustes › Controles (GB, GBC, GBA, PICO-8) passou a ser editável (`src/insertLauncher/remapear.c`):
+Cada página de sistema de Ajustes › Controles (GB, GBC, GBA) passou a ser editável (`src/insertLauncher/remapear.c`):
 
-- **↑ / ↓** escolhe o botão do Miyoo (A, B, X, Y, L1, R1, L2, R2); **← / →** muda o botão do console que ele aperta, só entre os que o sistema tem (GB e GBC: A, B; GBA: A, B, L, R; PICO-8: X e O, que são o A e o B do core) ou **Nenhum**. **L1 / R1** trocam de sistema; **X** volta ao padrão; **B** volta. Cada mudança grava na hora o `<Saves>/CurrentProfile/config/remaps/<core>/<core>.btn`, com as oito linhas explícitas.
-- À direita, "Não mudam": direcional, START, SELECT (menos no PICO-8) e MENU.
+- **↑ / ↓** escolhe o botão do Miyoo (A, B, X, Y, L1, R1, L2, R2); **← / →** muda o botão do console que ele aperta, só entre os que o sistema tem (GB e GBC: A, B; GBA: A, B, L, R) ou **Nenhum**. **L1 / R1** trocam de sistema; **X** volta ao padrão; **B** volta. Cada mudança grava na hora o `<Saves>/CurrentProfile/config/remaps/<core>/<core>.btn`, com as oito linhas explícitas.
+- À direita, "Não mudam": direcional, START, SELECT e MENU.
 - **Aviso:** se o core do sistema não está em `config/motor_cores.conf`, a página diz "O mapa ainda não vale neste sistema." (o sistema abre no RetroArch, e o mapa só vale no insertMotor; a tela não cita o RetroArch) O arquivo é gravado do mesmo jeito, para valer quando o motor for ligado.
 - **Tela antes do jogo:** com o motor ligado para o sistema, o mapa que aparece ao inserir o cartucho vem do `.btn` (por exemplo "(A) (X) → A"); senão continua o mapa fixo do RetroArch.
-- O padrão do PICO-8 ainda está em revisão: hoje cada botão é ele mesmo.
 
 ## O que falta
 

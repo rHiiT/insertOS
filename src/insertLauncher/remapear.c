@@ -23,7 +23,6 @@ typedef struct {
 
 static const destino_t DEST_GB[] = {{"a", "A"}, {"b", "B"}, {NULL, "Nenhum"}};
 static const destino_t DEST_GBA[] = {{"a", "A"}, {"b", "B"}, {"l", "L"}, {"r", "R"}, {NULL, "Nenhum"}};
-static const destino_t DEST_PICO8[] = {{"a", "X"}, {"b", "O"}, {NULL, "Nenhum"}}; // o fake-08 le A como X e B como O
 
 typedef struct {
     const destino_t *dest;
@@ -37,12 +36,11 @@ typedef struct {
 #define N(a) ((int)(sizeof(a) / sizeof(a[0])))
 
 // Padroes: docs/motor/controles.md. GB e GBC: Y=B, X=A, sem ombros. GBA: Y=B,
-// X=A, L2=L, R2=R. PICO-8: cada botao e ele mesmo.
+// X=A, L2=L, R2=R.
 static const sistema_map_t SIS[NUM_SISTEMAS] = {
     [SIS_GB] = {DEST_GB, N(DEST_GB), "Start", true, "gambatte", {0, 1, 0, 1, 2, 2, 2, 2}},
     [SIS_GBC] = {DEST_GB, N(DEST_GB), "Start", true, "gambatte", {0, 1, 0, 1, 2, 2, 2, 2}},
     [SIS_GBA] = {DEST_GBA, N(DEST_GBA), "Start", true, "gpsp", {0, 1, 0, 1, 2, 3, 2, 3}},
-    [SIS_PICO8] = {DEST_PICO8, N(DEST_PICO8), "Pausa", false, "fake08", {0, 1, 2, 2, 2, 2, 2, 2}},
 };
 
 static sistema_t sis_atual;

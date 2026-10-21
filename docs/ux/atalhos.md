@@ -47,26 +47,27 @@ As hotkeys do RetroArch ficam em `"nul"` no `retroarch.cfg` e são reaplicadas a
 
 Botão do Miyoo → botão do console original. É o que a tela antes do jogo mostra (abaixo) e o que Ajustes › Controles mostra em uma página por sistema. Fonte no código: `src/insertLauncher/controles_jogo.c`; ao mudar um remap ou core, mude lá.
 
-| Miyoo | GB / GBC (Gambatte) | GBA (gpSP) | PICO-8 (fake-08) |
-|---|---|---|---|
-| Direcional | Direcional | Direcional | Direcional |
-| A | A | A | X (❎) |
-| B | B | B | O (🅾️) |
-| START | Start | Start | Pausa (menu do PICO-8) |
-| SELECT | Select | Select | — |
-| L1 / R1 | — (o remap tira) | L / R | — |
-| X / Y, L2 / R2 | — (o remap tira) | — (o remap tira) | — |
-| L2 / R2 | Paleta anterior / próxima (só GB) | — / acelera enquanto segura | — |
-| MENU | Salva e volta | Salva e volta | Salva e volta |
+| Miyoo | GB / GBC (Gambatte) | GBA (gpSP) |
+|---|---|---|
+| Direcional | Direcional | Direcional |
+| A | A | A |
+| B | B | B |
+| START | Start | Start |
+| SELECT | Select | Select |
+| L1 / R1 | — (o remap tira) | L / R |
+| X / Y, L2 / R2 | — (o remap tira) | — (o remap tira) |
+| L2 / R2 | Paleta anterior / próxima (só GB) | — / acelera enquanto segura |
+| MENU | Salva e volta | Salva e volta |
+
+O PICO-8 saiu até a versão 1.0 (2026-10-21) e volta depois dela, com o mapa dele.
 
 De onde vem cada linha:
 
 - **Botão físico → botão libretro**: o RetroArch do Onion (`sdl_miyoomini_joypad.c` em [OnionUI/RetroArch-patch](https://github.com/OnionUI/RetroArch-patch)) entrega cada botão como o de mesmo nome do controle libretro, e o `retroarch.cfg` não troca nenhum (`input_player1_a_btn = "8"`, `b = 0`, `l = 10`, `l2 = 12`...: o índice é o do próprio botão; B0 Y1 SELECT2 START3 ↑4 ↓5 ←6 →7 A8 X9 L10 R11 L2 12 R2 13).
 - **Gambatte**: `remaps/Gambatte/Gambatte.rmp` faz `btn_l`, `btn_r`, `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`: só ficam os botões do Game Boy. O core usava X/Y para turbo e L/R para trocar a paleta interna.
 - **gpSP**: `remaps/gpSP/gpSP.rmp` faz `btn_l2`, `btn_r2`, `btn_x` e `btn_y` = `-1`. O core usava X/Y para turbo e o R2 para acelerar enquanto segurado (`SET_FASTFORWARDING_OVERRIDE`, que independe das hotkeys).
-- **fake-08**: sem remap. O core lê o B libretro como O e o A como X (`libretro.cpp`: `JOYPAD_B` "Button O", `JOYPAD_A` "Button X", `JOYPAD_START` "Button Pause"); os outros botões não fazem nada.
 - **Decidido em 2026-10-08**: turbo, troca de paleta e acelerar, herdados do Onion e dos cores, saíram (pedido do usuário: experiência nativa, sem atalhos que encurtam a paciência e o controle). Cartões já instalados recebem a mudança pela migração `00023_remove_turbo_e_acelerar.sh`.
-- Conferido também nas strings dos cores do build (`gpsp_libretro.so` e `gambatte_libretro.so` têm "Turbo A", "Fast Forward"; o Gambatte, "Prev./Next Internal Palette"; o fake-08, "Button O", "Button X", "Button Pause").
+- Conferido também nas strings dos cores do build (`gpsp_libretro.so` e `gambatte_libretro.so` têm "Turbo A", "Fast Forward"; o Gambatte, "Prev./Next Internal Palette").
 
 ### Ao inserir o cartucho
 
@@ -127,7 +128,7 @@ Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perf
 
 ### Controles
 
-Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (GB, GBC, GBA, PICO-8), com o mesmo mapa da tela antes do jogo. A de Atalhos é uma tabela em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções), **Sistema** (MENU + A menu rápido, MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga, MENU segurar atalhos) e **No jogo** (MENU salva e volta). A tela do MENU segurado usa o mesmo desenho (`desenhar_tabela_atalhos`). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA`/`ATALHOS_JOGO` no launcher (a imagem do jogo se atualiza sozinha no próximo cartucho). **B** volta aos Ajustes.
+Páginas trocadas com **L1/R1** (ou ← / →): **Atalhos** e uma por sistema (GB, GBC, GBA), com o mesmo mapa da tela antes do jogo. A de Atalhos é uma tabela em duas colunas: **Na biblioteca** (L1/R1 sistema, L2/R2 letra, A jogar, X Ajustes, Y Opções), **Sistema** (MENU + A menu rápido, MENU + ↑/↓ brilho, MENU + R1 screenshot, VOL± volume, POWER toque suspende, segurar desliga, MENU segurar atalhos) e **No jogo** (MENU salva e volta). A tela do MENU segurado usa o mesmo desenho (`desenhar_tabela_atalhos`). As teclas são desenhadas como no console: A/B/X/Y em círculo, as de nome (L1, MENU, POWER) em retângulo. Fonte: este documento; ao mudar um atalho aqui, mude `ATALHOS_BIBLIOTECA`/`ATALHOS_SISTEMA`/`ATALHOS_JOGO` no launcher (a imagem do jogo se atualiza sozinha no próximo cartucho). **B** volta aos Ajustes.
 
 ### Sobre
 
@@ -171,7 +172,7 @@ O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 | Atalho | Ação |
 |---|---|
 | ↑ / ↓ | Itens, em grupos: Jogar do início · Capa, Buscar capa, Posicionar arte · Capturas, Nota · Ocultar jogo, Apagar jogo |
-| ← / → ou A | Na Capa: alterna Automática, Sem capa, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
+| ← / → ou A | Na Capa: alterna Automática, Sem capa, Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
 | A ou → em Buscar capa | Abre a busca no SteamGridDB (abaixo) |
 | A ou → em Capturas | Abre o visualizador (apagado e sem ação quando o jogo não tem capturas) |
 | A em Apagar jogo | Abre a confirmação |

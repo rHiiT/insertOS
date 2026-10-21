@@ -7,8 +7,7 @@
 //   troca nenhum (input_player1_*_btn = indice do proprio botao);
 // - os remaps (remaps/{Gambatte,gpSP}/*.rmp) desligam o que o console original
 //   nao tem: turbo no X/Y, paleta no L2/R2 do Gambatte, acelerar no R2 do gpSP
-//   e o L1/R1 no Game Boy;
-// - o fake-08 le B como O e A como X, e START abre a pausa do PICO-8.
+//   e o L1/R1 no Game Boy.
 //
 // A tela fica parada ate o A, o B ou o fim da contagem. O jogo so abre
 // depois: o launcher grava o comando e sai (insertLauncher.c).
@@ -46,13 +45,6 @@ static const atalho_t BOTOES_GBA[] = {
     {"START", "→ Start"},
     {"SELECT", "→ Select"},
 };
-static const atalho_t BOTOES_PICO8[] = {
-    {NULL, "Miyoo → PICO-8"},
-    {"←↑↓→", "→ Direcional"},
-    {"(B)", "→ O"},
-    {"(A)", "→ X"},
-    {"START", "→ Pausa"},
-};
 // Igual em todos os sistemas: o resto dos botoes nao faz nada no jogo
 static const atalho_t NO_JOGO[] = {
     {NULL, "No jogo"},
@@ -69,7 +61,6 @@ static const mapa_t MAPAS[NUM_SISTEMAS] = {
     [SIS_GB] = {"Game Boy", BOTOES_GB, N(BOTOES_GB)},
     [SIS_GBC] = {"Game Boy Color", BOTOES_GBC, N(BOTOES_GBC)},
     [SIS_GBA] = {"Game Boy Advance", BOTOES_GBA, N(BOTOES_GBA)},
-    [SIS_PICO8] = {"PICO-8", BOTOES_PICO8, N(BOTOES_PICO8)},
 };
 
 static bool aberto = false, contando = false;

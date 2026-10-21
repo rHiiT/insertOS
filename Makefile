@@ -6,10 +6,10 @@ VERSION=0.1.0-alpha.6
 # Versao do Onion de que o insertOS partiu (mostrada em Ajustes > Sobre)
 ONION_BASE=4.4.0-beta-20260120
 RA_SUBVERSION=1.22.2-1
-# Unicos cores que o insertOS usa (GB/GBC, GBA com troca para mGBA, PICO-8).
-# Os outros ficam no repositorio mas nao entram no build.
-CORES_INSTALADOS=gambatte gpsp mgba fake08
-# SEM_RA=1: build sem o binario do RetroArch; os quatro cores abrem so no
+# Unicos cores que o insertOS usa (GB/GBC, GBA com troca para mGBA). O PICO-8
+# (fake08) saiu ate a 1.0. Os outros ficam no repositorio mas nao entram no build.
+CORES_INSTALADOS=gambatte gpsp mgba
+# SEM_RA=1: build sem o binario do RetroArch; os tres cores abrem so no
 # insertMotor (motor_cores.conf vem com todos ligados). Os cores e as configs
 # do RA continuam em RetroArch/, que o motor usa como pasta de dados.
 SEM_RA ?= 0
@@ -194,7 +194,6 @@ endif
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - Game Boy (Gambatte)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - Game Boy Color (Gambatte)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_EMU_DEST)/Nintendo - GBA (gpSP)/." $(BUILD_DIR)/
-	@cp -a "$(PACKAGES_EMU_DEST)/PICO-8 (Fake8)/." $(BUILD_DIR)/
 	@cp -a "$(PACKAGES_APP_DEST)/ThemeSwitcher/." $(BUILD_DIR)/
 
 $(THIRD_PARTY_DIR)/RetroArch-patch/bin/retroarch_miyoo354:
@@ -214,7 +213,7 @@ external: $(CACHE)/.setup $(EXTERNAL_RA)
 ifeq ($(SEM_RA),1)
 # Sem binario do RetroArch: so as pastas de dados (cores, configs) e o motor ligado
 	@echo sem-ra > $(BUILD_DIR)/RetroArch/onion_ra_version.txt
-	@printf '%s\n' gambatte gpsp mgba fake08 > $(BUILD_DIR)/.tmp_update/config/motor_cores.conf
+	@printf '%s\n' gambatte gpsp mgba > $(BUILD_DIR)/.tmp_update/config/motor_cores.conf
 else
 # Add RetroArch
 	@cp $(THIRD_PARTY_DIR)/RetroArch-patch/bin/* $(BUILD_DIR)/RetroArch/

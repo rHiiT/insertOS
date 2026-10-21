@@ -1,7 +1,7 @@
 // Prototipo do launcher do insertOS: carrossel horizontal de cartuchos.
 //
 // Escopo do prototipo: validar o visual e medir o desempenho no aparelho.
-// Escaneia uma pasta unica de ROMs, separa GB/GBC/GBA/PICO-8 pela extensao,
+// Escaneia uma pasta unica de ROMs, separa GB/GBC/GBA pela extensao,
 // desenha os cartuchos com a capa no label e, ao inserir, grava o comando do
 // jogo e encerra (contrato do MainUI com o runtime.sh do Onion).
 //
@@ -428,46 +428,9 @@ static void tingir_degrade(SDL_Surface *s, Uint32 rgb, lado_t lado)
 
 // ------------------------------------------------------------------ capas
 //
-// O label do cartucho pode vir de tres fontes. AUTO usa a melhor disponivel:
-// a do proprio jogo (so PICO-8), a imagem do cartao (pasta Imgs, como o
-// scraper do Onion grava) e, sem nenhuma, o label vazio.
-
-// Paleta do PICO-8: 16 cores + 16 da paleta estendida ("secreta", 128-143),
-// que o .p8 grava como 'g'-'v' na secao __label__.
-static const Uint32 PALETA_PICO8[32] = {
-    0x000000,
-    0x1D2B53,
-    0x7E2553,
-    0x008751,
-    0xAB5236,
-    0x5F574F,
-    0xC2C3C7,
-    0xFFF1E8,
-    0xFF004D,
-    0xFFA300,
-    0xFFEC27,
-    0x00E436,
-    0x29ADFF,
-    0x83769C,
-    0xFF77A8,
-    0xFFCCAA,
-    0x291814,
-    0x111D35,
-    0x422136,
-    0x125359,
-    0x742F29,
-    0x49333B,
-    0xA28879,
-    0xF3EF7D,
-    0xBE1250,
-    0xFF6C24,
-    0xA8E72E,
-    0x00B543,
-    0x065AB5,
-    0x754665,
-    0xFF6E59,
-    0xFF9D81,
-};
+// O label do cartucho pode vir de duas fontes. AUTO usa a melhor disponivel:
+// a imagem do cartao (pasta Imgs, como o scraper do Onion grava) e, sem ela,
+// o label vazio.
 
 SDL_Surface *superficie_32(int w, int h)
 {
@@ -483,89 +446,6 @@ SDL_PixelFormat *formato_32(void)
     return modelo->format;
 }
 
-// Label de cor unica (cartucho salvo sem CTRL-7) conta como sem label. A
-// comparacao ignora os 2 bits baixos: no .p8.png eles guardam os dados do
-// jogo, entao um label "liso" tem pixels levemente diferentes.
-static bool uniforme(SDL_Surface *s)
-{
-    const Uint32 SEM_DADOS = 0xFCFCFC;
-    SDL_LockSurface(s);
-    Uint32 primeiro = *(Uint32 *)s->pixels & SEM_DADOS;
-    bool igual = true;
-    for (int y = 0; y < s->h && igual; y++) {
-        Uint32 *px = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
-        for (int x = 0; x < s->w && igual; x++)
-            igual = (px[x] & SEM_DADOS) == primeiro;
-    }
-    SDL_UnlockSurface(s);
-    return igual;
-}
-
-// .p8.png: imagem 160x205 do cartucho; o label fica em (16, 24), 128x128.
-// Os dados do jogo moram nos 2 bits baixos de cada cor: a imagem vale como esta.
-static SDL_Surface *label_p8png(const char *caminho)
-{
-    SDL_Surface *cart = IMG_Load(caminho);
-    if (!cart) {
-        reg_imagem_falhou(caminho, IMG_GetError());
-        return NULL;
-    }
-    SDL_Surface *label = NULL;
-    if (cart->w == 160 && cart->h == 205) {
-        label = superficie_32(PICO8_LABEL, PICO8_LABEL);
-        SDL_Rect area = {16, 24, PICO8_LABEL, PICO8_LABEL};
-        SDL_SetAlpha(cart, 0, 255); // copia crua, sem misturar alfa
-        SDL_BlitSurface(cart, &area, label, NULL);
-    }
-    SDL_FreeSurface(cart);
-    return label;
-}
-
-// .p8 (texto): secao __label__ com 128 linhas de 128 caracteres, um por pixel.
-static SDL_Surface *label_p8(const char *caminho)
-{
-    FILE *f = fopen(caminho, "r");
-    if (!f)
-        return NULL;
-    char linha[512];
-    bool achou = false;
-    while (fgets(linha, sizeof(linha), f))
-        if (strncmp(linha, "__label__", 9) == 0) {
-            achou = true;
-            break;
-        }
-    SDL_Surface *label = NULL;
-    if (achou) {
-        label = superficie_32(PICO8_LABEL, PICO8_LABEL);
-        SDL_LockSurface(label);
-        for (int y = 0; y < PICO8_LABEL && fgets(linha, sizeof(linha), f); y++) {
-            Uint32 *px = (Uint32 *)((Uint8 *)label->pixels + y * label->pitch);
-            for (int x = 0; x < PICO8_LABEL && linha[x] && linha[x] != '\n'; x++) {
-                char c = tolower((unsigned char)linha[x]);
-                int i = isdigit((unsigned char)c) ? c - '0' : (c >= 'a' && c <= 'v') ? c - 'a' + 10
-                                                                                     : 0;
-                px[x] = PALETA_PICO8[i];
-            }
-        }
-        SDL_UnlockSurface(label);
-    }
-    fclose(f);
-    return label;
-}
-
-static SDL_Surface *label_do_jogo(const jogo_t *j)
-{
-    if (j->sistema != SIS_PICO8)
-        return NULL;
-    size_t n = strlen(j->caminho);
-    SDL_Surface *s = n > 4 && strcasecmp(j->caminho + n - 4, ".png") == 0 ? label_p8png(j->caminho) : label_p8(j->caminho);
-    if (s && uniforme(s)) {
-        SDL_FreeSurface(s);
-        return NULL;
-    }
-    return s;
-}
-
 static bool capa_disponivel(const jogo_t *j, capa_t c)
 {
     char img[MAX_CAMINHO * 2];
@@ -573,12 +453,6 @@ static bool capa_disponivel(const jogo_t *j, capa_t c)
     case CAPA_AUTO:
     case CAPA_GERADA:
         return true;
-    case CAPA_JOGO: {
-        SDL_Surface *s = label_do_jogo(j);
-        if (s)
-            SDL_FreeSurface(s);
-        return s != NULL;
-    }
     case CAPA_CARTAO:
         caminho_imagem(j->caminho, img, sizeof(img));
         return existe(img);
@@ -592,8 +466,6 @@ static const char *capa_usada(const jogo_t *j)
 {
     if (j->capa != CAPA_AUTO)
         return CAPA_CHAVE[j->capa];
-    if (capa_disponivel(j, CAPA_JOGO))
-        return CAPA_CHAVE[CAPA_JOGO];
     if (capa_disponivel(j, CAPA_CARTAO))
         return CAPA_CHAVE[CAPA_CARTAO];
     return CAPA_CHAVE[CAPA_GERADA];
@@ -603,11 +475,6 @@ static const char *capa_usada(const jogo_t *j)
 static SDL_Surface *carregar_capa(const jogo_t *j, capa_t c)
 {
     char img[MAX_CAMINHO * 2];
-    if (c == CAPA_JOGO || c == CAPA_AUTO) {
-        SDL_Surface *s = label_do_jogo(j);
-        if (s || c == CAPA_JOGO)
-            return s;
-    }
     if (c == CAPA_CARTAO || c == CAPA_AUTO) {
         caminho_imagem(j->caminho, img, sizeof(img));
         if (existe(img)) {
@@ -2295,21 +2162,19 @@ static void recarregar_biblioteca(const char *roms, const char *arq_capas)
 // por jogo: custo zero durante o jogo.
 
 // Area do jogo na tela com escala inteira, centralizada pelo RetroArch:
-// GB/GBC 160x144 em 3x, GBA 240x160 em 2x (3x passaria de 640), PICO-8 128x128 em 3x.
+// GB/GBC 160x144 em 3x, GBA 240x160 em 2x (3x passaria de 640).
 static const SDL_Rect AREA_JOGO[NUM_SISTEMAS] = {
     {80, 24, 480, 432},
     {80, 24, 480, 432},
     {80, 80, 480, 320},
-    {128, 48, 384, 384},
 };
 
 // Resolucao nativa do core, para a tela cheia: a imagem cresce ate encostar
-// num dos lados da tela, mantendo a proporcao (GB 533x480, GBA 640x427, PICO-8 480x480).
+// num dos lados da tela, mantendo a proporcao (GB 533x480, GBA 640x427).
 static const SDL_Rect NATIVO_JOGO[NUM_SISTEMAS] = {
     {0, 0, 160, 144},
     {0, 0, 160, 144},
     {0, 0, 240, 160},
-    {0, 0, 128, 128},
 };
 
 static SDL_Rect area_do_jogo(int sistema)

@@ -1019,13 +1019,8 @@ void sgdb_abrir_lote(void)
     titulo = "Buscar capas";
     lote_n = lote_i = lote_aplicadas = lote_sem_capa = 0;
     lote_parado = lote_erro = false;
-    int pico8 = 0;
     for (int i = 0; i < num_jogos; i++) {
         char img[MAX_CAMINHO * 2];
-        if (jogos[i].sistema == SIS_PICO8) { // tem o proprio label; "celeste" traria o jogo de PC
-            pico8++;
-            continue;
-        }
         caminho_imagem(jogos[i].caminho, img, sizeof(img));
         if (jogos[i].capa == CAPA_AUTO && !existe(img))
             lote[lote_n++] = i;
@@ -1035,11 +1030,7 @@ void sgdb_abrir_lote(void)
         return;
     }
     if (lote_n == 0) {
-        mostrar_aviso((aviso_t){{"Todos os jogos já têm capa.",
-                                 pico8 ? "Os de PICO-8 usam o label" : "",
-                                 pico8 ? "do próprio cartucho." : ""},
-                                IC_CAPAS},
-                      false, ET_FECHADO);
+        mostrar_aviso((aviso_t){{"Todos os jogos já têm capa.", "", ""}, IC_CAPAS}, false, ET_FECHADO);
         return;
     }
     if (!ler_chave(chave, sizeof(chave))) {

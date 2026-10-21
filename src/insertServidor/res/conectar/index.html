@@ -199,7 +199,7 @@ body { padding-top: env(safe-area-inset-top); }
     </section>
 
     <section data-painel="enviar" hidden>
-      <p>Escolha jogos de GB, GBC, GBA ou PICO-8 (.gb, .gbc, .gba, .p8, .p8.png). Cada um vai para a pasta do seu sistema.</p>
+      <p>Escolha jogos de GB, GBC ou GBA (.gb, .gbc, .gba). Cada um vai para a pasta do seu sistema.</p>
       <p class="sec">No iPhone: Escolher jogos › Escolher Arquivo, e navegue até a pasta dos jogos (o app Arquivos abre na última pasta usada).</p>
       <label class="botao primario cortado" style="width:100%">Escolher jogos<input type="file" id="arquivos" multiple></label>
       <div class="envio fila cortado" id="fila" hidden>
@@ -380,7 +380,7 @@ body { padding-top: env(safe-area-inset-top); }
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const CAPAS = { auto: "Automática", gerada: "Sem capa", jogo: "Do jogo", cartao: "Do cartão" };
+const CAPAS = { auto: "Automática", gerada: "Sem capa", cartao: "Do cartão" };
 let biblioteca = null, sistemaAtual = null, aberto = null;
 let entrou = false; // ja passou do PIN: perder a sessao depois disso e a tela ter fechado
 
@@ -598,10 +598,9 @@ function detalhe(sis, j) {
   const tela = $(".previa", d);
   desenharCartucho(tela, sis, j, j.capa);
 
-  // Capas possiveis: "Do jogo" so no PICO-8; "Do cartao" so com imagem na Imgs
+  // Capas possiveis: "Do cartao" so com imagem na Imgs
   const sel = $(".sel-capa", d);
   for (const [chave, rotulo] of Object.entries(CAPAS)) {
-    if (chave === "jogo" && sis.chave !== "pico8") continue;
     if (chave === "cartao" && !j.imagem) continue;
     sel.add(new Option(rotulo, chave, false, chave === j.capa));
   }
@@ -664,7 +663,6 @@ function detalhe(sis, j) {
     }
     saves.append(linha);
   }
-  if (sis.chave === "pico8") $(".enviar-save", d).hidden = true;
   $(".arq-save", d).onchange = async e => {
     const arq = e.target.files[0];
     if (!arq) return;
@@ -710,14 +708,12 @@ function carregarImagem(url) {
   return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
 }
 
-// De onde vem a imagem da capa: a do cartao (Imgs), a do proprio .p8.png ou
-// nenhuma (sem capa). Automatica: a do jogo, depois a do cartao.
-function fonteDaCapa(sis, j, capa) {
-  const p8png = sis.chave === "pico8" && /\.p8\.png$/i.test(j.arquivo);
-  if (capa === "cartao") return "cartao";
-  if (capa === "jogo") return p8png ? "jogo" : null;
-  if (capa === "gerada") return null;
-  return p8png ? "jogo" : j.imagem ? "cartao" : null;
+// A capa mostra a imagem do cartao (Imgs) ou nenhuma (sem capa).
+// Automatica: a do cartao, se houver.
+function temCapa(j, capa) {
+  if (capa === "cartao") return true;
+  if (capa === "gerada") return false;
+  return !!j.imagem;
 }
 
 async function desenharCartucho(tela, sis, j, capa) {
@@ -730,11 +726,10 @@ async function desenharCartucho(tela, sis, j, capa) {
   g.imageSmoothingEnabled = false;
   g.drawImage(img0, 0, 0);
   const [x, y, w, h] = LABEL;
-  const fonte = fonteDaCapa(sis, j, capa);
-  const img = fonte && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&fonte=${fonte}&t=${Date.now()}`));
+  const img = temCapa(j, capa) && (await carregarImagem(`/api/imagem?jogo=${encodeURIComponent(j.id)}&t=${Date.now()}`));
   if (img) {
-    // o .p8.png guarda o label em (16, 24), 128x128; a capa do cartao e recortada pelo centro
-    let [sx, sy, sw, sh] = fonte === "jogo" ? [16, 24, 128, 128] : [0, 0, img.width, img.height];
+    // a capa do cartao e recortada pelo centro
+    let [sx, sy, sw, sh] = [0, 0, img.width, img.height];
     const escala = Math.max(w / sw, h / sh);
     const aw = w / escala, ah = h / escala;
     sx += (sw - aw) / 2;
@@ -809,7 +804,7 @@ async function processarFila() {
     if (fila.cancelar) { recusar(li, "Cancelado", true); continue; }
     mostrarFila();
     if (ehJogo(arquivo.name)) { if (await enviar(arquivo, li)) fila.enviados++; }
-    else recusar(li, "não é um jogo de GB, GBC, GBA ou PICO-8");
+    else recusar(li, "não é um jogo de GB, GBC ou GBA");
     fila.prontos += arquivo.size;
   }
   const enviados = fila.enviados, cancelado = fila.cancelar;
@@ -831,7 +826,7 @@ $("#cancelar").addEventListener("click", () => { $("#cancelar").disabled = true;
 // Sem "accept" no campo: o iOS so libera extensoes que conhece, e .gb/.gba
 // ficavam cinza. A extensao e conferida aqui (o servidor confere de novo).
 function ehJogo(nome) {
-  return /\.(gb|gbc|gba|p8)$/i.test(nome) || /\.p8\.png$/i.test(nome);
+  return /\.(gb|gbc|gba)$/i.test(nome);
 }
 
 // `neutro`: cancelado por quem enviou, nao e erro
@@ -1006,7 +1001,7 @@ function atividade(j) {
 // "Limpar nome": tira a extensão, a região e as etiquetas entre parênteses
 // ou colchetes e o ", The". A pessoa confere antes de salvar.
 function sugerirNome(arquivo) {
-  return arquivo.replace(/\.p8\.png$/i, "").replace(/\.[^.]+$/, "")
+  return arquivo.replace(/\.[^.]+$/, "")
     .replace(/[([][^)\]]*[)\]]/g, " ").replace(/_/g, " ")
     .replace(/,\s*the\b/gi, "")
     .replace(/\s+/g, " ").replace(/\s+-\s*$/, "").trim();

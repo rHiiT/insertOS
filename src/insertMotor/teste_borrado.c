@@ -46,7 +46,7 @@ int main(void)
     CONFERE((d & 255) > 100 && (d >> 16) < 20, "direita azul");
     CONFERE((m >> 16) > 20 && (m & 255) > 20, "meio mistura as duas cores (borrado)");
 
-    // Faixas laterais (GB: 533x480 em 53 px de cada lado) e quadrado (PICO-8)
+    // Faixas laterais (GB: 533x480 em 53 px de cada lado)
     static uint32_t gb[160 * 144];
     for (int i = 0; i < 160 * 144; i++)
         gb[i] = 0x808080u;

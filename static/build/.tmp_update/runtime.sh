@@ -657,7 +657,7 @@ force_retroarch_cfg() {
     # insertOS: jogo como no console original, sem hotkeys do RetroArch.
     # Reaplicado a cada jogo porque o MENU+A da biblioteca abre os ajustes do RA.
     # Imagem pixel perfect (padrao): escala inteira, sem filtro, proporcao do
-    # core (GB/GBC/PICO-8 em 3x, GBA em 2x). Tela cheia (Ajustes > Imagem do
+    # core (GB/GBC em 3x, GBA em 2x). Tela cheia (Ajustes > Imagem do
     # jogo; o launcher cria /tmp/insert_cheia ao inserir o cartucho): maior
     # tamanho que cabe sem distorcer, com filtro bilinear. As bordas recebem o
     # fundo do launcher (/tmp/insert_fundo.cfg, overlay); sem ele, nenhum.
