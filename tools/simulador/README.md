@@ -87,3 +87,13 @@ As capas aplicadas vão para a pasta `Imgs` das ROMs: use uma cópia se não qui
 ## Limites
 
 O simulador valida navegação, visual, animação e atalhos. Não substitui o aparelho: a tela de 3,5", o tamanho dos botões e o desempenho real só se avaliam no Miyoo.
+
+## Atualização pelo console (OTA)
+
+A parte de rede do OTA (`src/insertLauncher/atualizacao_rede.c`) tem um GitHub falso, `ota_falso.py`, servido por HTTPS com um certificado gerado na hora. Ele derruba a conexão no meio, recusa o `Range`, anuncia um sha256 errado ou responde com o limite da API. Um comando roda todos os cenários (buscar, baixar, retomar, cancelar e retomar, defeito, sem espaço, sem internet, certificado que não confere):
+
+```sh
+tools/simulador/ota_teste.sh
+```
+
+Precisa de `gcc`, `curl`, `openssl` e `python3`. O teste compila com ASan/UBSan.

@@ -76,6 +76,9 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | `menu_rapido` | `no_jogo`, `brilho`, `volume`, `imagem_cheia` (como ficou ao fechar) | ms aberto |
 | `capa_aplicada` | `sistema`, `nome`, `fonte`: `steamgriddb` | |
 | `capa_busca` | `pedido` (`busca`, `grades`, `previa`, `imagem`, `lote`, `aplicar`), `curl`, `http`, `termo` ou `nome` | só falhas: `sem_chave`, `sem_internet`, `chave_recusada`, `sem_curl`, `falha`, `resposta`, `nada_encontrado`, `sem_formato`, `gravar` |
+| `atualizacao_verificada` | `canal` (`estavel`, `beta`), `instalada`, `disponivel` (tag achada ou vazio), `curl`, `http` | `disponivel`, `em_dia` ou a falha: `sem_internet`, `sem_curl`, `limite` (API recusou por excesso de consultas), `resposta`; ms da busca |
+| `atualizacao_baixada` | `tag`, `bytes` (no cartão ao terminar), `total`, `retomadas` (vezes que o download caiu e retomou com `-C -`), `curl`, `http` | `ok`, `cancelado` ou a falha: `sem_internet`, `sem_curl`, `rede`, `resposta`, `defeito`, `cartao`; ms do pedido de baixar ao fim (inclui as esperas antes de retomar) |
+| `atualizacao_conferida` | `tag`, `bytes`, `esperado` e `obtido` (12 primeiras letras do sha256) | `ok`, `defeito` (zip apagado) ou `cartao`; ms da conferência |
 | `capa_achados` | `modo` (`busca` ou `lote`), `termo`, `achados` (jogos que o SteamGridDB devolveu), `nome_exato` (0/1: o escolhido tem o nome do jogo; 0 = foi o primeiro da lista), `escolhido` | |
 | `capa_grades` | `modo`, `fonte` (sempre `quadrada`: só existe a grade Square; o campo fica para comparar com logs antigos), `recebidas` (imagens que vieram), `aceitas` (as que passaram do filtro de PNG e tamanho) | |
 | `capas_lote` | `jogos`, `feitos`, `aplicadas`, `sem_capa` (Ajustes › Buscar capas) | `ok`, `erro` ou `parado`; ms do lote |

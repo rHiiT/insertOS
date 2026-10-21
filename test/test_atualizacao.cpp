@@ -1,11 +1,13 @@
 #include "gtest/gtest.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <unistd.h>
 
 #include "../src/insertLauncher/atualizacao_versoes.h"
+#include "../src/insertLauncher/sha256.h"
 
 static int cmp(const char *a, const char *b)
 {
@@ -183,4 +185,36 @@ TEST(atualizacao, notasCortadasSemPartirUtf8)
     EXPECT_LT(n, sizeof(r.notas));
     EXPECT_EQ(n % 2, 0u);
     EXPECT_EQ((unsigned char)r.notas[n - 2], 0xc3);
+}
+
+
+static std::string sha_de(const std::string &dados, size_t pedaco)
+{
+    Sha256 s;
+    sha256_iniciar(&s);
+    for (size_t i = 0; i < dados.size(); i += pedaco)
+        sha256_somar(&s, dados.data() + i, std::min(pedaco, dados.size() - i));
+    char hex[65];
+    sha256_fim(&s, hex);
+    return hex;
+}
+
+TEST(atualizacao, sha256VetoresDoNist)
+{
+    EXPECT_EQ(sha_de("", 1), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    EXPECT_EQ(sha_de("abc", 1), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const std::string longo = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"; // 56 bytes: 2 blocos de enchimento
+    EXPECT_EQ(sha_de(longo, 1), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    EXPECT_EQ(sha_de(std::string(1000000, 'a'), 4096),
+              "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
+TEST(atualizacao, sha256IgualEmQualquerPedaco)
+{
+    std::string dados;
+    for (int i = 0; i < 5000; i++)
+        dados += (char)(i * 31 + 7);
+    const std::string inteiro = sha_de(dados, dados.size());
+    for (size_t pedaco : {1, 3, 63, 64, 65, 127, 1000})
+        EXPECT_EQ(sha_de(dados, pedaco), inteiro) << pedaco;
 }
