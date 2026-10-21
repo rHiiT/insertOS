@@ -1,6 +1,6 @@
 // insertMotor: frontend libretro do insertOS (marcos 1 a 3: video, entrada, audio e saves).
 //
-// Carrega um core libretro (gpSP, Gambatte, fake-08) e roda a ROM em tela
+// Carrega um core libretro (gpSP, mGBA, Gambatte) e roda a ROM em tela
 // cheia, em escala inteira e sem filtro, com som. O ritmo vem do audio, como
 // o RetroArch do insertOS (audio.c); sem audio, do timing.fps do core.
 // Sem turbo, fast-forward, rewind, hotkeys ou menu: MENU (Esc no PC)

@@ -322,7 +322,7 @@ run_installation() {
         sync
 
         # insertOS: zero-config. Sem o manual do Onion e sem o gerenciador de
-        # pacotes ao fim da instalacao: os emuladores de GB, GBC, GBA e PICO-8
+        # pacotes ao fim da instalacao: os emuladores de GB, GBC e GBA
         # ja vem instalados na imagem (Makefile, "Preinstalled emulators").
         free_mma
 

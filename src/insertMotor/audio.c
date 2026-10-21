@@ -306,9 +306,9 @@ bool audio_iniciar(double taxa_core, double fps)
     }
     a.ativo = true;
     // Ate 1024 quadros por despejo, como o RetroArch, mas sem passar de 1/4
-    // do buffer na saida: o fake-08 manda 735 quadros (33 ms) de uma vez a
-    // cada dois quadros, que a 48 kHz dao metade do buffer; em pedacos, cada
-    // um espera a sua vez e a ocupacao nao encosta no topo.
+    // do buffer na saida: um core que manda o som de dois quadros de uma vez
+    // (735 quadros, 33 ms) chega a metade do buffer a 48 kHz; em pedacos,
+    // cada um espera a sua vez e a ocupacao nao encosta no topo.
     a.lote_max = (size_t)(a.saida->tamanho() / 4 / 4 / (a.razao_orig * (1 + DELTA_DRC)));
     if (a.lote_max > LOTE_QUADROS)
         a.lote_max = LOTE_QUADROS;
