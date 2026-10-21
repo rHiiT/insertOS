@@ -143,10 +143,12 @@ ligar_hotspot() {
     roda ifconfig wlan1 up
     sleep 1
     roda ifconfig wlan1 $hotspot_ip netmask 255.255.255.0
-    # DNS local: sem upstream o dnsmasq respondia REFUSED a tudo e o iPhone
-    # insistia em consultar. Agora so "insertos.lan" resolve (para o IP do
-    # console) e o resto ganha NXDOMAIN na hora. Na linha de comando, e nao no
-    # dnsmasq.conf, para valer tambem em cartoes com o conf antigo.
+    # DNS do portal cativo: todo nome resolve para o console. O teste de
+    # internet do celular (captive.apple.com, connectivitycheck.gstatic.com)
+    # cai no insertServidor, que o manda para a pagina, e o sistema abre a
+    # janela de login de rede sozinho. "insertos.lan" e o endereco da pagina.
+    # Na linha de comando, e nao no dnsmasq.conf, para valer tambem em cartoes
+    # com o conf antigo.
     # Aviso na hora em que o celular recebe o IP (add) ou renova o de outra
     # vez (old). Na partida o dnsmasq chama o script com "old" para cada lease
     # guardado no cartao: so vale depois de armado, com o hostapd no ar. Em
@@ -158,7 +160,7 @@ ligar_hotspot() {
 case "\$1" in add | old) : > $marca_dhcp ;; esac
 FIM
     chmod +x $script_dhcp
-    dnsmasq --conf-file=$config/dnsmasq.conf -u root --local=/#/ --address=/insertos.lan/$hotspot_ip \
+    dnsmasq --conf-file=$config/dnsmasq.conf -u root --address=/#/$hotspot_ip \
         --dhcp-script=$script_dhcp >> $sysdir/logs/insert_dnsmasq.log 2>&1 &
     hostapd -i wlan1 /tmp/insert_hostapd.conf > $sysdir/logs/insert_hostapd.log 2>&1 &
     sleep 1
@@ -187,12 +189,16 @@ registro conectar hotspot_no_ar resultado=ok "wifi_de_casa=$wifi_estava_ligado" 
 # relogio e o fuso (config/.tz) pela hora do celular; o que muda o sistema
 # vai para logs/insertServidor.log. Com --raiz, mostra o estado do console,
 # recebe a BIOS do GBA e prepara atualizacoes do insertOS (rotas_sistema.c).
+# --portal: portal cativo; celulares novos pedem para entrar e o launcher
+# responde (A/B) em --resposta; os permitidos ficam em config/insert_celulares.
 mkdir -p $sysdir/logs
 $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
     --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res \
     --fotos /mnt/SDCARD/Screenshots --logs $sysdir/logs \
-    --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD &
+    --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD \
+    --portal --celulares $config/insert_celulares --resposta /tmp/insert_conectar_resposta \
+    --leases $config/dhcp.leases &
 servidor=$!
 
 pronto() { escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip" "$@"; }

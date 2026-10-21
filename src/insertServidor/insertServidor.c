@@ -9,19 +9,28 @@
 // acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota e
 // manual, versoes do save e backup de todos os saves: rotas_biblioteca.c.
 //
-// Acesso: PIN de 6 digitos mostrado no console (o QR code ja o leva na URL).
-// O PIN vale uma vez; a cada uso ou 5 erros vira outro. Quem acerta recebe
-// um cookie de sessao que vale ate o servidor parar.
+// Acesso: na rede do console, o celular e reconhecido pelo MAC e o console
+// aprova cada celular novo uma vez (celulares.c). Fora dela (simulador), ou
+// se a pessoa preferir, vale o PIN de 6 digitos mostrado no console (o QR
+// code ja o leva na URL): vale uma vez, e a cada uso ou 5 erros vira outro.
+// Quem acerta recebe um cookie de sessao que vale ate o servidor parar.
+//
+// --portal liga o portal cativo: o DNS da rede aponta todos os nomes para o
+// console, e pedido a outro nome (teste de internet do celular) vai para a
+// pagina, que o sistema abre sozinho ao entrar na rede.
 //
 // O estado vai para o arquivo --status (chave=valor por linha), que o
 // launcher le para mostrar o PIN e o que o celular fez: pin, celulares,
-// seq, evento, enviando (arquivo chegando agora; vazio sem envio) e os
-// contadores da sessao jogos, capas, saves e apagados.
+// seq, evento, enviando (arquivo chegando agora; vazio sem envio), os
+// contadores da sessao jogos, capas, saves e apagados, e pedido/pedido_nome
+// (celular novo esperando A ou B no console).
 //
 // Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
 //        [--res <res do launcher>] [--fotos <pasta>]
 //        [--logs <pasta>] [--log <arq>] [--fuso <arq .tz>] [--relogio] [--raiz <cartao>]
+//        [--portal] [--endereco insertos.lan] [--celulares <arq>] [--resposta <arq>]
+//        [--leases <arq>]
 //
 // --raiz liga as rotas do sistema (rotas_sistema.c): BIOS do GBA e atualizar
 // o insertOS por um zip, que escrevem so dentro dela.
@@ -50,6 +59,7 @@
 #include <unistd.h>
 
 #include "biblioteca.h"
+#include "celulares.h"
 #include "civetweb.h"
 #include "registro_servidor.h"
 #include "rotas_biblioteca.h"
@@ -60,14 +70,14 @@
 #define TAM_TOKEN 32      // hex de 16 bytes aleatorios
 #define TENTATIVAS_PIN 5  // erros antes de trocar o PIN
 #define MAX_ENVIO_ARQS 64 // arquivos por envio
-#define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 4 threads)
+#define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 8 threads)
 #define MAX_FOTOS 1000    // o keymon numera ate _999 por nome
 #define MAX_ZIP_ARQS 256
 #define MAX_ZIP_TOTAL (20 << 20)    // diagnostico: 20 MB no maximo
 #define MAX_ZIP_ARQ (4 << 20)       // por arquivo; maior que isso, so o final
 #define DIFERENCA_RELOGIO_MS 120000 // so acerta o relogio com mais de 2 min de diferenca
 
-servidor_cfg_t cfg = {.porta = "80"};
+servidor_cfg_t cfg = {.porta = "80", .endereco = "insertos.lan"};
 
 // Tudo que le ou muda a biblioteca, o PIN ou o status passa por esta trava:
 // o CivetWeb atende cada pedido numa thread.
@@ -130,8 +140,9 @@ void escrever_status(void)
             enviando = envios[i].nome;
             ordem = envios[i].ordem;
         }
-    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\nenviando=%s\n", pin, num_sessoes, seq, evento,
-            enviando);
+    fprintf(f, "pin=%s\ncelulares=%d\nseq=%d\nevento=%s\nenviando=%s\n", pin,
+            num_sessoes + celulares_na_sessao(), seq, evento, enviando);
+    celulares_status(f);
     fprintf(f, "jogos=%d\ncapas=%d\nsaves=%d\napagados=%d\n", feitos.jogos, feitos.capas, feitos.saves,
             feitos.apagados);
     fclose(f);
@@ -252,18 +263,50 @@ bool ler_corpo(struct mg_connection *conn, char *buf, size_t n)
 
 // ------------------------------------------------------------------- sessao
 
+// Celular permitido abriu a pagina: na primeira vez da sessao, o console
+// mostra "Celular conectado". Com a trava.
+static void anotar_visita(const char *mac)
+{
+    if (celular_visitou(mac)) {
+        registrar_evento(false, "Celular conectado");
+        reg_pedido_int("celulares", num_sessoes + celulares_na_sessao());
+    }
+}
+
+// Celular permitido (pelo MAC, na rede do console) ou cookie de sessao do PIN.
 static bool autenticado(struct mg_connection *conn)
 {
+    char mac[TAM_MAC];
+    bool tem_mac = celular_mac(conn, mac, sizeof(mac));
     const char *cookie = mg_get_header(conn, "Cookie");
     char token[TAM_TOKEN + 1];
-    if (!cookie || mg_get_cookie(cookie, "insert", token, sizeof(token)) != TAM_TOKEN)
-        return false;
+    bool tem_token = cookie && mg_get_cookie(cookie, "insert", token, sizeof(token)) == TAM_TOKEN;
     pthread_mutex_lock(&trava);
-    bool achou = false;
-    for (int i = 0; i < num_sessoes && !achou; i++)
+    bool achou = tem_mac && celular_permitido(mac);
+    if (achou)
+        anotar_visita(mac);
+    for (int i = 0; i < num_sessoes && !achou && tem_token; i++)
         achou = strcmp(sessoes[i], token) == 0;
     pthread_mutex_unlock(&trava);
     return achou;
+}
+
+// A pagina pergunta como entrar. Na rede do console, celular novo abre um
+// pedido que o console mostra (A Permitir / B Recusar) e a pagina repete a
+// pergunta ate a resposta; fora dela, so o PIN.
+static int api_sessao(struct mg_connection *conn)
+{
+    if (autenticado(conn))
+        return responder(conn, 200, "application/json", "{\"entrou\":true}", 15, NULL), 200;
+    char mac[TAM_MAC];
+    if (!celular_mac(conn, mac, sizeof(mac)))
+        return responder(conn, 200, "application/json", "{\"entrou\":false,\"aprovacao\":false}", 34, NULL), 200;
+    pthread_mutex_lock(&trava);
+    pedido_t p = celular_pedir(mac);
+    pthread_mutex_unlock(&trava);
+    buf_t b = {0};
+    bput(&b, "{\"entrou\":false,\"aprovacao\":true,\"recusado\":%s}", p == PEDIDO_RECUSADO ? "true" : "false");
+    return json(conn, &b);
 }
 
 static int api_entrar(struct mg_connection *conn)
@@ -280,6 +323,16 @@ static int api_entrar(struct mg_connection *conn)
         escrever_status();
         pthread_mutex_unlock(&trava);
         return erro(conn, 403, trocou ? "PIN errado. O console mostra um PIN novo." : "PIN errado.");
+    }
+    // Na rede do console, o PIN certo tambem guarda o celular: nas proximas
+    // vezes ele entra direto, inclusive pela janela de login de rede
+    char mac[TAM_MAC];
+    if (celular_mac(conn, mac, sizeof(mac))) {
+        celular_permitir(mac);
+        novo_pin();
+        anotar_visita(mac);
+        pthread_mutex_unlock(&trava);
+        return ok(conn);
     }
     unsigned char b[TAM_TOKEN / 2];
     aleatorio(b, sizeof(b));
@@ -1657,6 +1710,19 @@ void zip_transmitir(struct mg_connection *conn, zip_item_t *itens, int n, const 
 
 // -------------------------------------------------------------------- rotas
 
+// O pedido veio para o console (endereco, IP ou localhost)? Os outros nomes
+// so chegam aqui porque o DNS da rede aponta todos para ele.
+static bool nome_do_console(const char *host)
+{
+    if (!host)
+        return true; // HTTP/1.0 sem Host: so quem digitou o IP
+    size_t n = strcspn(host, ":");
+    if ((n == strlen(cfg.endereco) && strncasecmp(host, cfg.endereco, n) == 0) ||
+        (n == 9 && strncasecmp(host, "localhost", 9) == 0))
+        return true;
+    return n > 0 && strspn(host, "0123456789.") == n;
+}
+
 static int rotear(struct mg_connection *conn, void *dados)
 {
     (void)dados;
@@ -1664,6 +1730,8 @@ static int rotear(struct mg_connection *conn, void *dados)
     const char *uri = ri->local_uri, *query = ri->query_string;
     bool post = strcmp(ri->request_method, "POST") == 0, get = strcmp(ri->request_method, "GET") == 0;
 
+    if (cfg.portal && !nome_do_console(mg_get_header(conn, "Host")))
+        return portal_cativo(conn, uri, cfg.endereco);
     if (get && strcmp(uri, "/") == 0) {
         char pagina[MAX_CAMINHO];
         snprintf(pagina, sizeof(pagina), "%s/index.html", cfg.web);
@@ -1676,6 +1744,8 @@ static int rotear(struct mg_connection *conn, void *dados)
     }
     if (post && strcmp(uri, "/api/entrar") == 0)
         return api_entrar(conn);
+    if (post && strcmp(uri, "/api/sessao") == 0)
+        return api_sessao(conn);
     int sistema = rotas_sistema(conn, autenticado(conn)); // estado, BIOS, atualizacao, ajustes, PWA
     if (sistema)
         return sistema;
@@ -1771,8 +1841,11 @@ static void limpar_parciais(const char *pasta, int profundidade)
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++)
-        if (strcmp(argv[i], "--relogio") == 0) { // sem valor: tira da lista
-            cfg.relogio = true;
+        if (strcmp(argv[i], "--relogio") == 0 || strcmp(argv[i], "--portal") == 0) { // sem valor: tira da lista
+            if (argv[i][2] == 'r')
+                cfg.relogio = true;
+            else
+                cfg.portal = true;
             memmove(&argv[i], &argv[i + 1], (argc - i) * sizeof(char *));
             argc--;
             i--;
@@ -1805,11 +1878,20 @@ int main(int argc, char **argv)
             cfg.log = v;
         else if (strcmp(k, "--fuso") == 0)
             cfg.fuso = v;
+        else if (strcmp(k, "--celulares") == 0)
+            cfg.celulares = v;
+        else if (strcmp(k, "--resposta") == 0)
+            cfg.resposta = v;
+        else if (strcmp(k, "--leases") == 0)
+            cfg.leases = v;
+        else if (strcmp(k, "--endereco") == 0)
+            cfg.endereco = v;
     }
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
                         "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>] "
-                        "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>]\n",
+                        "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>] "
+                        "[--portal] [--endereco <nome>] [--celulares <arq>] [--resposta <arq>] [--leases <arq>]\n",
                 argv[0]);
         return 2;
     }
@@ -1830,6 +1912,7 @@ int main(int argc, char **argv)
     signal(SIGINT, ao_sinal);
     signal(SIGPIPE, SIG_IGN);
 
+    celulares_iniciar(cfg.celulares, cfg.resposta, cfg.leases);
     limpar_parciais(cfg.roms, 3);
     novo_pin();
     escrever_status();
@@ -1839,8 +1922,10 @@ int main(int argc, char **argv)
     const char *log_acesso = getenv("INSERT_LOG_ACESSO");
     const char *opcoes[] = {"listening_ports",
                             cfg.porta,
+                            // com o DNS da rede apontando tudo para o console, apps
+                            // em segundo plano tambem abrem conexoes
                             "num_threads",
-                            "4",
+                            "8",
                             "request_timeout_ms",
                             "60000",
                             "enable_keep_alive",
@@ -1860,8 +1945,10 @@ int main(int argc, char **argv)
     reg_servidor_aberto(cfg.porta);
     fprintf(stderr, "insertServidor: porta %s, PIN %s\n", cfg.porta, pin);
 
-    while (!parar)
+    while (!parar) {
         usleep(200 * 1000);
+        celulares_ler_resposta(); // A ou B no console
+    }
 
     mg_stop(ctx);
     mg_exit_library();

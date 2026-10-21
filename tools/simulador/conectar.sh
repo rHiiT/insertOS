@@ -46,7 +46,9 @@ ip=$(hostname -I 2> /dev/null | awk '{print $1}')
 # Relogio: sem --relogio e com INSERT_RELOGIO_ARQ, o servidor nunca mexe no
 # relogio do PC; so anota em relogio.txt o que faria. Redes Wi-Fi, fuso,
 # registros e capturas de tela ficam na pasta de dados do simulador. A BIOS
-# escreve so no cartao falso ($INSERT_DADOS/cartao).
+# escreve so no cartao falso ($INSERT_DADOS/cartao). Sem --portal: no PC o
+# DNS e outro. Para ver a aprovacao do celular (A/B na tela), aponte
+# INSERT_ARP para uma tabela ARP falsa com o IP do celular.
 mkdir -p "$INSERT_DADOS/logs" "$INSERT_DADOS/Screenshots" "$INSERT_DADOS/cartao"
 INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
     "$INSERT_SERVIDOR" --roms "$INSERT_ROMS" --web "$INSERT_RAIZ/src/insertServidor/res/conectar" \
@@ -55,7 +57,8 @@ INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
     --status "$status_servidor" --porta "$porta" --res "$INSERT_RAIZ/src/insertLauncher/res" \
     --fotos "$INSERT_DADOS/Screenshots" --logs "$INSERT_DADOS/logs" \
     --log "$INSERT_DADOS/logs/insertServidor.log" --fuso "$INSERT_DADOS/tz" \
-    --raiz "$INSERT_DADOS/cartao" &
+    --raiz "$INSERT_DADOS/cartao" \
+    --celulares "$INSERT_DADOS/celulares" --resposta /tmp/insert_conectar_resposta &
 servidor=$!
 
 pronto() { escrever etapa=pronto rede=insertOS-1A2B senha=k7mxq2pazr "url=http://$ip:$porta" "$@"; }

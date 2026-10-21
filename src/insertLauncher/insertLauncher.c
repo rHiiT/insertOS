@@ -1975,19 +1975,21 @@ static void desenhar_confirmar_ocultar(const jogo_t *j)
 // A tela so mostra o que dois processos escrevem em arquivos chave=valor:
 // o insert_conectar.sh (rede do console: etapa, rede, senha, url, erro) e o
 // insertServidor que ele sobe (pin, celulares, seq, evento, enviando,
-// jogos, capas, saves, apagados). O launcher le os
+// jogos, capas, saves, apagados, pedido, pedido_nome). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
 
 #define CONECTAR_STATUS_REDE "/tmp/insert_conectar"
 #define CONECTAR_STATUS_SERVIDOR "/tmp/insert_servidor"
 #define CONECTAR_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/insert_conectar.sh"
-#define CONECTAR_ESPERA_FIM 5000 // ms para o script desligar a rede antes do SIGKILL
+#define CONECTAR_RESPOSTA "/tmp/insert_conectar_resposta" // A/B ao celular novo, para o servidor
+#define CONECTAR_ESPERA_FIM 5000                          // ms para o script desligar a rede antes do SIGKILL
 
 static pid_t conectar_pid = -1;
 static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
 static int conectar_codigo_y;                            // codigo escolhido com Y (1 rede, 2 pagina); 0 = automatico
+static char conectar_respondido[24];                     // MAC do ultimo pedido respondido (some antes do servidor reler)
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -2025,6 +2027,8 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     remove(CONECTAR_STATUS_SERVIDOR);
     conectar_rede[0] = conectar_servidor[0] = '\0';
     conectar_codigo_y = 0;
+    conectar_respondido[0] = '\0';
+    remove(CONECTAR_RESPOSTA);
     fflush(NULL);
     pid_t pid = fork();
     if (pid == 0) {
@@ -2075,6 +2079,29 @@ static bool conectar_fechar(void)
     }
     conectar_pid = -1;
     return atoi(seq) > 0;
+}
+
+// Celular novo pedindo para entrar (MAC em `saida`); "" se nenhum. O servidor
+// mostra um pedido por vez e o tira do status quando le a resposta.
+static void conectar_pedido(char *saida, size_t n)
+{
+    valor_kv(conectar_servidor, "pedido", saida, n);
+    if (strcmp(saida, conectar_respondido) == 0)
+        *saida = '\0';
+}
+
+// A (permitir) ou B (recusar) ao pedido: o servidor le o arquivo em ate 200 ms.
+static void conectar_responder(const char *acao, const char *mac)
+{
+    char tmp[64];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", CONECTAR_RESPOSTA);
+    FILE *f = fopen(tmp, "w");
+    if (!f)
+        return;
+    fprintf(f, "%s %s\n", acao, mac);
+    fclose(f);
+    rename(tmp, CONECTAR_RESPOSTA);
+    snprintf(conectar_respondido, sizeof(conectar_respondido), "%s", mac);
 }
 
 // Qual QR a tela mostra: o da rede (1) ate o celular entrar nela (na_rede,
@@ -2246,6 +2273,25 @@ static void desenhar_conectar(void)
         texto(fonte_body, "Aponte a câmera do celular para o código.", COR_TEXTO_SECUNDARIO, 320, CONECTAR_EVENTO_CY,
               true);
     desenhar_acoes("B", "Fechar", 0, "Y", codigo == 1 ? "Código 2" : "Código 1");
+}
+
+// Celular novo na rede do console: entra so com A aqui (presenca fisica).
+// Permitido, fica guardado no cartao e nas proximas vezes entra direto.
+static void desenhar_pedido(void)
+{
+    char nome[64];
+    valor_kv(conectar_servidor, "pedido_nome", nome, sizeof(nome));
+    desenhar_fundo();
+    desenhar_topo("Conectar celular", NULL);
+    int x = MARGEM * 4, w = 640 - 2 * x, y = 120, h = 220;
+    pilula(x, y, w, h, 0);
+    desenhar_icone(IC_CELULAR, 320, y + 40, COR_TEXTO_SECUNDARIO);
+    texto(fonte_body, "Um celular quer entrar", COR_TEXTO, 320, y + 88, true);
+    texto_cortado(fonte_body, nome[0] ? nome : "Celular sem nome", COR_TEXTO_SECUNDARIO, 320, y + 120,
+                  w - 2 * PILULA_PADDING, true);
+    texto(fonte_body, "Ele poderá enviar e apagar", COR_TEXTO_SECUNDARIO, 320, y + h - 54, true);
+    texto(fonte_body, "jogos e saves.", COR_TEXTO_SECUNDARIO, 320, y + h - 28, true);
+    desenhar_acoes("A", "Permitir", COR_ACAO, "B", "Recusar");
 }
 
 // Nome do arquivo que o celular esta enviando agora; "" se nenhum.
@@ -3051,6 +3097,14 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (em_conectar) {
+                    // Celular novo esperando: A permite, B recusa (antes de tudo)
+                    char pedido[24];
+                    conectar_pedido(pedido, sizeof(pedido));
+                    if (pedido[0]) {
+                        if (k == BTN_A || k == BTN_B)
+                            conectar_responder(k == BTN_A ? "permitir" : "recusar", pedido);
+                        continue;
+                    }
                     // B fecha; com um envio em andamento, so depois de confirmar (A)
                     char enviando[256];
                     conectar_enviando(enviando, sizeof(enviando));
@@ -3437,7 +3491,11 @@ int main(int argc, char **argv)
             conectar_enviando(enviando, sizeof(enviando));
             if (confirmando_fechar && !enviando[0])
                 confirmando_fechar = false; // o envio terminou: nada mais a perder
-            if (confirmando_fechar)
+            char pedido[24];
+            conectar_pedido(pedido, sizeof(pedido));
+            if (pedido[0])
+                desenhar_pedido();
+            else if (confirmando_fechar)
                 desenhar_confirmar_fechar(enviando);
             else
                 desenhar_conectar();

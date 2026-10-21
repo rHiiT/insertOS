@@ -28,9 +28,15 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 
 ## Acesso
 
-- **PIN de 6 dígitos**, de uso único. O QR code já leva o PIN na URL (`/?pin=...`); a página entra sozinha e tira o PIN da barra de endereço.
-- Depois de usado, ou após 5 erros, o PIN muda (a tela mostra o novo). Um segundo celular usa o PIN novo.
-- Quem acerta recebe um cookie de sessão (`HttpOnly`, `SameSite=Strict`) que vale até a tela fechar.
+> Portal cativo e aprovação no console: 2026-10-21 (Fase 2 do QR único, ver [revisao-celular-2026-10-21.md](revisao-celular-2026-10-21.md)).
+
+- **Um QR code basta.** O DNS da rede do console aponta todo nome para ele (`dnsmasq --address=/#/192.168.100.100`). Ao entrar na rede, o celular testa a internet (iOS: `captive.apple.com/hotspot-detect.html`; Android: `generate_204`); o `insertServidor` responde com `302 → http://insertos.lan/` e o sistema abre sozinho a **janela de login da rede** com a página.
+- **Celular reconhecido pelo MAC**, pela tabela ARP (`celulares.c`), não por cookie: a janela de login e o navegador não dividem cookies. O iPhone e o Android usam um MAC privado fixo por rede, então o reconhecimento vale entre sessões.
+- **Celular novo pede para entrar.** A página mostra "Aperte A no console para deixar este celular entrar." e o console mostra "Um celular quer entrar", com o nome que o celular deu ao pedir IP, e **A Permitir · B Recusar**. Permitido, ele fica em `config/insert_celulares` (até 32; cheio, sai o mais antigo) e nas próximas vezes entra direto. Recusado, não pergunta de novo até a tela fechar. Estar com o console na mão é a barreira: a senha da rede sozinha não dá acesso.
+- **Depois da primeira visita na sessão**, o teste de internet do celular responde "online" (`Success`, 204, `Microsoft Connect Test`). A janela de login pode fechar ("Concluído") sem o celular sair da rede. Pedidos a outros nomes (apps em segundo plano) recebem 404 com a conexão fechada.
+- **Na janela de login**, enviar e baixar arquivos podem não funcionar (navegador limitado; a confirmar no aparelho). A página detecta a janela (iOS sem `Safari/` no user agent; Android com `; wv)`) e mostra "abra insertos.lan no navegador" com **Copiar endereço**.
+- **O PIN continua valendo** como alternativa ("Ou digite o PIN que aparece no console.") e pelo QR 2 (`/?pin=...`). Na rede do console, o PIN certo também guarda o celular. Fora dela (simulador no PC), só o PIN, com cookie de sessão (`HttpOnly`, `SameSite=Strict`) até a tela fechar. De uso único: depois de usado, ou após 5 erros, o PIN muda.
+- **HTTPS não se aplica aqui.** A rede é fechada, sem internet nem domínio público; certificado autoassinado trocaria o rótulo "não seguro" por uma tela de alerta a cada acesso. A rede já é cifrada (WPA2) e nada sai dela.
 - O servidor só roda com a tela aberta. Fechar a tela derruba tudo; nada fica escutando na rede.
 
 ## Página do celular

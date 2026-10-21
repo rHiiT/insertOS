@@ -18,7 +18,8 @@
 typedef struct {
     const char *roms, *web, *fonte, *estado, *recentes, *chave, *status, *res;
     const char *fotos, *logs, *log, *fuso, *relogio_arq;
-    bool relogio;
+    const char *celulares, *resposta, *leases, *endereco; // celulares.c
+    bool relogio, portal;
     char capas[MAX_CAMINHO + 8];
     const char *porta;
 } servidor_cfg_t;
