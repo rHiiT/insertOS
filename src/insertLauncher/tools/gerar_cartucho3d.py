@@ -1,7 +1,8 @@
 """Converte o modelo 3D do cartucho (.obj) no cabecalho C do launcher.
 
 O launcher nao le .obj: a malha vira uma tabela de triangulos em
-`cartucho3d_modelo.h`, e a textura vai para `res/cartucho-3d.png`.
+`src/common/cartucho3d/cartucho3d_modelo.h` (o launcher e o bootScreen usam),
+e a textura vai para `res/cartucho-3d.png` do launcher.
 
 Tambem desenha `res/cartucho-3d-frente.png`: o cartucho de frente, no tamanho
 e com a mesma conta do launcher (render_3d_frente). A pagina do celular o usa
@@ -120,11 +121,11 @@ def main():
             tris.append(linha)
 
     lx, ly, lw, lh = (int(x) for x in a.label.split(","))
-    destino = Path(a.launcher)
+    destino = Path(a.launcher).resolve()
     textura = destino / "res" / "cartucho-3d.png"
     if Path(a.textura).resolve() != textura.resolve():
         shutil.copyfile(a.textura, textura)
-    with open(destino / "cartucho3d_modelo.h", "w") as out:
+    with open(destino.parent / "common" / "cartucho3d" / "cartucho3d_modelo.h", "w") as out:
         out.write("// Gerado por tools/gerar_cartucho3d.py: nao editar a mao.\n")
         out.write('// Modelo de cartucho de Game Boy de leafthief (https://leafthief.itch.io/gbcartridge).\n')
         out.write("#ifndef INSERT_CARTUCHO3D_MODELO_H\n#define INSERT_CARTUCHO3D_MODELO_H\n\n")

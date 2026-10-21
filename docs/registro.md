@@ -48,6 +48,7 @@ Textos são escapados e sempre UTF-8 válido (byte inválido vira U+FFFD); cada 
 
 | Evento | Dados | Resultado e ms |
 |---|---|---|
+| `boot_animado_parado` | `saiu` (1 se o bootScreen do cartucho girando saiu antes do 1º quadro do launcher) | |
 | `launcher_aberto` | `jogos`, `sistema`, `tema` | `ok`; ms do início do programa ao 1º quadro (o `mono` diz quanto depois do boot) |
 | `launcher_fechado` | `motivo`: `retroarch` (ajustes do RetroArch) ou `saiu` (desligou, janela fechada) | ms aberto. Não aparece quando um jogo entra (vale o `jogo_inserido`) |
 | `tela_aberta` | `tela`: `ajustes`, `wifi`, `conectar`, `buscar_capas`, `controles`, `sobre`, `opcoes`, `apagar`, `atalhos`, `vazio`, `biblioteca`; `anterior` | ms que a `anterior` ficou aberta |

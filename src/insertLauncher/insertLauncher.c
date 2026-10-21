@@ -35,7 +35,7 @@
 #include "atalhos.h"
 #include "biblioteca.h"
 #include "capturas.h"
-#include "cartucho3d.h"
+#include "cartucho3d/cartucho3d.h"
 #include "controles_jogo.h"
 #include "entrada_hw.h"
 #include "fb.h"
@@ -103,6 +103,35 @@ bool imagem_cheia = false;
 static bool jogar_do_inicio = false;
 
 // ---------------------------------------------------------------- utilidades
+
+// O bootScreen "Boot" gira o cartucho em segundo plano (pid em BOOT_PID) e
+// escreve direto no framebuffer: ele precisa sair antes do primeiro quadro do
+// launcher. SIGUSR1 o faz sair na hora; espera ate 300 ms.
+#define BOOT_PID "/tmp/boot_animado.pid"
+static void parar_boot_animado(void)
+{
+    FILE *f = fopen(BOOT_PID, "r");
+    int pid = 0;
+    if (!f)
+        return;
+    if (fscanf(f, "%d", &pid) != 1)
+        pid = 0;
+    fclose(f);
+    // so se o pid ainda for o bootScreen (um arquivo velho apontaria para outro processo)
+    char caminho[32], nome[32] = "";
+    snprintf(caminho, sizeof(caminho), "/proc/%d/comm", pid);
+    f = pid > 1 ? fopen(caminho, "r") : NULL;
+    if (f) {
+        if (!fgets(nome, sizeof(nome), f))
+            nome[0] = '\0';
+        fclose(f);
+    }
+    if (strncmp(nome, "bootScreen", 10) != 0 || kill(pid, SIGUSR1) != 0)
+        return;
+    for (int i = 0; i < 60 && kill(pid, 0) == 0; i++)
+        SDL_Delay(5);
+    registro_evento(REG_LAUNCHER, "boot_animado_parado", "saiu=%d", kill(pid, 0) != 0);
+}
 
 SDL_Color cor_sdl(Uint32 rgb)
 {
@@ -3496,6 +3525,8 @@ int main(int argc, char **argv)
             }
         }
         menu_rapido_desenhar(); // por cima da tela que estiver aberta (nada se fechado)
+        if (primeiro_quadro)
+            parar_boot_animado(); // o cartucho do boot gira ate aqui
         apresentar();
 
         if (primeiro_quadro) {

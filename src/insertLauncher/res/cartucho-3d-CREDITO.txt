@@ -1,4 +1,4 @@
-Cartucho 3D (cartucho-3d.png e a malha em cartucho3d_modelo.h)
+Cartucho 3D (cartucho-3d.png e a malha em src/common/cartucho3d/cartucho3d_modelo.h)
 
 Modelo e textura: cartucho e caixa de Game Boy, de leafthief
 https://leafthief.itch.io/gbcartridge
