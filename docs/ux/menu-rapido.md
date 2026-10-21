@@ -34,12 +34,11 @@ Filosofia "Desacelerar" (README): nada de salvar/carregar estado, acelerar ou tu
 
 ### Desempenho: economia fixa
 
-Não há perfis para escolher. O processador (SigmaStar SSD202D, dois Cortex-A7 de até 1,2 GHz) fica sempre em `ondemand` com teto de **800 MHz** (`scaling_max_freq`), o que sobra para GB, GBC, GBA e PICO-8 e poupa bateria. Antes o padrão ia até o máximo de fábrica e ficava em 1,0–1,1 GHz com o launcher aberto.
+Não há perfis para escolher. O processador (SigmaStar SSD202D, dois Cortex-A7 de até 1,2 GHz) fica sempre em `ondemand` com teto de **800 MHz** (`scaling_max_freq`), o que sobra para GB, GBC e GBA e poupa bateria. Antes o padrão ia até o máximo de fábrica e ficava em 1,0–1,1 GHz com o launcher aberto.
 
 - **Quem aplica:** o `runtime.sh` chama `desempenho.sh aplicar` no boot, ao abrir um jogo e ao voltar à biblioteca (apps e emuladores mexem no governor). Os valores moram só em `static/build/.tmp_update/script/desempenho.sh`.
 - **Nunca acima do máximo de fábrica** (`cpuinfo_max_freq`, 1,2 GHz): nada de overclock (o `cpuclock` do Onion mexe direto no PLL e passa disso).
 - **Governor ausente:** se o kernel não tiver `ondemand`, fica o atual e só o teto muda.
-- **PICO-8 (fake-08):** o `launch.sh` do Fake8 roda o `cpufreq.sh`, que põe o governor em `performance`; o teto de 800 MHz continua valendo.
 - **Suspender:** o `system_powersave` do keymon troca o governor e volta ao anterior ao acordar; o teto não é tocado.
 
 ### Brilho e volume
@@ -111,7 +110,7 @@ Riscos (só o aparelho mostra):
 5. **Desempenho na biblioteca:** por telnet/ssh, `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor scaling_max_freq` mostra `ondemand` e 800000 (ou o degrau abaixo), no boot, no jogo e de volta à biblioteca.
 6. **Ajustes do RetroArch:** o último item abre o RetroArch sem jogo, como o antigo MENU + A; sair dele volta à biblioteca.
 7. **Imagem e Wi-Fi na biblioteca:** trocam como nos Ajustes (abrir os Ajustes mostra o mesmo valor); Wi-Fi mostra "Ligando..." e depois "Ligado".
-8. **No jogo (GB, GBC, GBA e PICO-8):** MENU + A pausa o jogo (som e imagem param) e o painel aparece sobre a imagem do jogo escurecida, sem tela preta antes. Anotar quanto tempo leva.
+8. **No jogo (GB, GBC e GBA):** MENU + A pausa o jogo (som e imagem param) e o painel aparece sobre a imagem do jogo escurecida, sem tela preta antes. Anotar quanto tempo leva.
 9. Com o painel aberto, apertar A, B, direcional, START e SELECT várias vezes: ao fechar, **nada disso pode ter chegado ao jogo** (personagem parado, sem menu do jogo aberto).
 10. Fechar com B, com MENU + A e com POWER: o jogo volta exatamente como estava (sem lixo na tela, sem a imagem do painel piscando) e continua com som. Depois do POWER, um novo toque no POWER suspende.
 11. Depois de fechar com MENU + A e soltar o MENU: o jogo **não** salva e volta à biblioteca. Um toque curto no MENU depois disso salva e volta, como sempre.
@@ -122,7 +121,6 @@ Riscos (só o aparelho mostra):
 17. **Imagem no jogo:** trocar para Tela cheia, voltar à biblioteca, reabrir o cartucho: a imagem ocupa a altura toda (GB) ou a largura toda (GBA).
 18. **Wi-Fi no jogo:** ligar pelo painel, fechar; o jogo continua normal; nos Ajustes o Wi-Fi está ligado.
 19. **Bateria:** na tomada aparece "Carregando" e o ícone de raio; fora dela, só a porcentagem.
-20. **PICO-8:** com Economia, conferir que o jogo roda (o `cpufreq.sh` do Fake8 põe `performance`, mas o teto de 800 MHz segue).
-21. Nos ajustes do RetroArch sem jogo, MENU + A abre o painel normalmente.
-22. **Diagnóstico:** depois do boot, `.tmp_update/logs/diagnostico.txt` existe com todas as seções; o boot não ficou mais lento.
-23. Desligar (POWER segurado) e suspender com o jogo aberto continuam iguais (com o painel fechado).
+20. Nos ajustes do RetroArch sem jogo, MENU + A abre o painel normalmente.
+21. **Diagnóstico:** depois do boot, `.tmp_update/logs/diagnostico.txt` existe com todas as seções; o boot não ficou mais lento.
+22. Desligar (POWER segurado) e suspender com o jogo aberto continuam iguais (com o painel fechado).

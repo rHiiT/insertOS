@@ -1,6 +1,8 @@
 # Planejamento de UX — Launcher do insertOS
 
 > Status: **ideação com decisões de produto fechadas** (2026-10-07). Itens marcados com **[SUPOSIÇÃO]** precisam ser validados com usuários.
+>
+> **2026-10-21:** o PICO-8 saiu do plano até a versão 1.0 (o código foi removido; o histórico do git guarda o que havia) e volta depois dela. O que este documento diz sobre o PICO-8 fica como registro do plano original.
 
 Launcher próprio que substitui o `MainUI` do Miyoo Mini Plus. A biblioteca é um carrossel horizontal de cartuchos, inspirado no frontend Socket, para GB, GBC, GBA e PICO-8. Norte: **simples e amigável**, como a Apple faz: bons padrões e cada escolha clara (antes chamado de "zero-config").
 

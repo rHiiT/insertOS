@@ -1,6 +1,6 @@
 # insertOS
 
-SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game Boy, Game Boy Color, Game Boy Advance**) e no **PICO-8**.
+SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game Boy, Game Boy Color, Game Boy Advance**). O PICO-8 saiu do plano até a versão 1.0 e volta depois dela.
 
 A proposta é ser **simples e amigável**: copiar os jogos para o cartão SD e jogar, com bons padrões e cada escolha clara. A biblioteca é um carrossel de cartuchos 3D em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
 
@@ -25,17 +25,17 @@ Desacelerar não é perder nada. É reencontrar a paciência, o silêncio entre 
 
 - **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
 - **Jogar como no console original**: sem turbo, fast-forward, rewind ou save state; só os botões que o console tinha. Ao inserir o cartucho, uma tela mostra o mapa dos controles enquanto o jogo carrega. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
-- **Pixels nítidos**: escala inteira, sem filtro (GB, GBC e PICO-8 em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
-- **Capas**: label do próprio cartucho no PICO-8, imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave (só capas quadradas). Sem capa, o cartucho fica sem adesivo.
+- **Pixels nítidos**: escala inteira, sem filtro (GB e GBC em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
+- **Capas**: imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave (só capas quadradas). Sem capa, o cartucho fica sem adesivo.
 - **Conectar celular**: o console cria a própria rede e mostra dois QR codes; o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves.
 - **Wi-Fi**: em Ajustes, desligado por padrão; lista as redes e a senha se digita num teclado na tela. Serve para buscar capas.
 - **Temas escuro e claro**, paleta zinc, fonte Departure Mono e ícones Lucide.
 
 ## Telas
 
-| Biblioteca (tema claro) | PICO-8 |
+| Biblioteca (tema claro) | Controles antes do jogo |
 |---|---|
-| ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Cartucho de PICO-8 em foco](docs/ui/telas/pico8.png) |
+| ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Mapa dos controles do GBA ao inserir o cartucho](docs/ui/telas/controles-gba.png) |
 | **Opções do jogo (Y)**: capa, capturas, nota, ocultar e apagar | **Ajustes (X)** |
 | ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo, Wi-Fi, conectar celular, buscar capas, controles e sobre](docs/ui/telas/ajustes.png) |
 | **Conectar celular**: o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |

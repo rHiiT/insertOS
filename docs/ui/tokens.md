@@ -86,7 +86,7 @@ No layout v2 os sistemas aparecem pela sigla na pílula do topo, sem cor própri
 
 ## Capas
 
-O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a do próprio jogo (PICO-8: `.p8.png` em (16, 24), ou a seção `__label__` do `.p8`), a imagem do cartão (`<pasta da ROM>/Imgs/<nome>.png`) e, sem nenhuma, o rebaixo vazio (cinza do plástico, sem texto; ver o cartucho 3D em [imagem-do-jogo.md](../ux/imagem-do-jogo.md)). A imagem é recortada pelo centro para preencher a janela e reduzida pela média dos pixels, uma vez por cartucho. A escolha manual (Opções do jogo) fica em `<estado>.capas`.
+O label do cartucho vem da melhor fonte disponível (`CAPA_AUTO`): a imagem do cartão (`<pasta da ROM>/Imgs/<nome>.png`) e, sem ela, o rebaixo vazio (cinza do plástico, sem texto; ver o cartucho 3D em [imagem-do-jogo.md](../ux/imagem-do-jogo.md)). A imagem é recortada pelo centro para preencher a janela e reduzida pela média dos pixels, uma vez por cartucho. A escolha manual (Opções do jogo) fica em `<estado>.capas`.
 
 ## Ícones
 
