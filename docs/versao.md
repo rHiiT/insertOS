@@ -18,14 +18,16 @@ A numeração é do insertOS, independente da do Onion. A versão do Onion de qu
 |---|---|
 | `Makefile` | `VERSION` (insertOS) e `ONION_BASE`; `make version` imprime a versão |
 | Cartão | `.tmp_update/onionVersion/version.txt` (`v0.1.0-alpha.1`) e `base.txt` (`Onion v…`), gravados pelo build. A pasta mantém o nome `onionVersion` porque a tela de boot e scripts herdados a leem |
-| Release | tag `v<versão>` → workflow `tagged-release.yml` gera `insertOS-v<versão>.zip`; tags com `-` saem como pré-release |
+| Release | tag `v<versão>` → workflow `tagged-release.yml` gera `insertOS-v<versão>.zip` com `SEM_RA=1` (sem o RetroArch, o mesmo build testado no aparelho) e cria a release em rascunho; tags com `-` saem como pré-release |
 | Mudanças | `CHANGELOG.md` |
 
 ## Como lançar uma versão
 
 1. Atualizar `VERSION` no `Makefile` e mover as entradas de "Não lançado" para a versão no `CHANGELOG.md`.
 2. PR para a `main`, CI verde, merge.
-3. Tag na `main`: `git tag v0.1.0-alpha.1 && git push origin v0.1.0-alpha.1`. O workflow monta o zip e cria o release em rascunho para revisar e publicar.
+3. Tag na `main`: `git tag v0.1.0-alpha.1 && git push origin v0.1.0-alpha.1`. O workflow monta o zip e cria o release em rascunho.
+4. Testar **o zip do rascunho** no aparelho (`gh release download v0.1.0-alpha.1 -p 'insertOS-*.zip'` baixa o do rascunho; instalar com `tools/instalar-no-cartao.sh -z <zip>`).
+5. Publicar **o próprio rascunho** (revisar as notas antes): `gh release edit v0.1.0-alpha.1 --draft=false`. Não criar outra release para a mesma tag: ficariam duas, com zips e sha256 diferentes, e a atualização pelo console confere o sha256 da publicada. Se aparecer um rascunho a mais, apagar pelo ID (`gh api -X DELETE repos/rHiiT/insertOS/releases/<id>`), nunca pela tag.
 
 ## Atualização no aparelho
 

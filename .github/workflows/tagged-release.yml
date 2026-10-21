@@ -18,6 +18,10 @@ jobs:
     container:
       image: aemiii91/miyoomini-toolchain:latest
       options: --user root
+    # Mesmo build das releases testadas no aparelho: sem o binario do
+    # RetroArch, jogos so no insertMotor (SEM_RA no Makefile).
+    env:
+      SEM_RA: 1
     steps:
     - name: Checkout repository
       uses: actions/checkout@v3
