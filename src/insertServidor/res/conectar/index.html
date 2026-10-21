@@ -99,7 +99,7 @@ label.rotulo { display: block; margin: 12px 0 4px; color: var(--texto-2); }
 .topo h1 { font-size: 22px; }
 .topo small { color: var(--texto-2); font-size: 14px; text-align: right; }
 .abas { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; padding: 8px 0; background: var(--fundo); }
-.abas button { flex: 1; }
+.abas button { flex: 1; min-width: 0; padding: 8px 4px; }
 .abas button[aria-current=true] { background: var(--acao); color: var(--acao-texto); outline-color: var(--acao); }
 .faixa { margin: 0 0 8px; padding: 8px 12px; font: 14px/1.4 var(--corrido); }
 #mudancas { position: sticky; top: 60px; z-index: 2; background: var(--superficie); color: var(--texto-2); outline: 2px solid var(--borda); outline-offset: -2px; }
@@ -171,6 +171,17 @@ details > .dentro { padding: 4px 0 0; }
 .marcar { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 8px 0; cursor: pointer; }
 .marcar input { width: 22px; height: 22px; min-height: 0; flex: none; padding: 0; clip-path: none; accent-color: var(--perigo); }
 
+/* Capturas: grade de duas colunas; tocar abre grande num quadro */
+.grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.foto { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--superficie); text-align: left; }
+.foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--destaque); image-rendering: pixelated; }
+.foto span { display: block; padding: 4px 8px 6px; font: 13px/1.4 var(--corrido); color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foto span:first-of-type { color: var(--texto); font: 14px/1.4 var(--mono); padding-bottom: 0; }
+dialog { width: calc(100% - 16px); max-width: 560px; max-height: calc(100% - 16px); margin: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; background: var(--fundo); color: var(--texto); outline: 2px solid var(--borda); outline-offset: -2px; overflow: auto; }
+dialog::backdrop { background: rgba(9, 9, 11, .85); }
+dialog img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--destaque); }
+dialog h3 { font-size: 16px; margin: 12px 0 0; overflow-wrap: anywhere; }
+
 /* Console */
 .cartao { margin: 8px 0; padding: 12px 16px 16px; background: var(--superficie); outline: 2px solid var(--borda); outline-offset: -2px; }
 .cartao dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
@@ -219,6 +230,7 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; }
     </div>
     <nav class="abas" aria-label="Seções">
       <button type="button" data-aba="biblioteca" aria-current="true">Biblioteca</button>
+      <button type="button" data-aba="capturas">Capturas</button>
       <button type="button" data-aba="console">Console</button>
     </nav>
     <p id="mudancas" class="faixa cortado" role="status" hidden>As mudanças aparecem no console ao fechar Conectar celular.</p>
@@ -248,6 +260,13 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; }
 
     <!-- Tela do jogo (#jogo/<id>): montada por abrirJogo() -->
     <section data-painel="jogo" id="tela-jogo" hidden></section>
+
+    <!-- Capturas de tela do console (MENU + R1) -->
+    <section data-painel="capturas" hidden>
+      <div class="grade" id="fotos"></div>
+      <p class="sec" id="fotos-vazio" hidden>Nenhuma captura ainda. No console, segure MENU e aperte R1 para guardar o que está na tela.</p>
+      <p class="sec" id="fotos-dica" hidden>Da mais nova para a mais antiga. Para tirar outra, segure MENU e aperte R1 no console.</p>
+    </section>
 
     <!-- Console: estado, backup dos saves e o que raramente se usa -->
     <section data-painel="console" hidden>
@@ -314,6 +333,16 @@ body:has(#aviso:not([hidden])) { padding-bottom: 120px; }
     </section>
   </section>
 </main>
+<dialog id="foto" class="cortado" aria-labelledby="foto-titulo">
+  <img alt="">
+  <h3 id="foto-titulo"></h3>
+  <p class="sec" id="foto-data"></p>
+  <div class="linha">
+    <a class="botao primario" id="foto-baixar" download>Baixar</a>
+    <button type="button" class="perigo" id="foto-apagar">Apagar</button>
+  </div>
+  <div class="linha"><button type="button" id="foto-fechar">Fechar</button></div>
+</dialog>
 <div id="aviso" class="cortado" aria-live="polite" hidden><span></span><button type="button" aria-label="Fechar aviso">×</button></div>
 
 <template id="tpl-jogo">
@@ -579,13 +608,13 @@ async function acertarRelogio() {
 }
 
 // -------------------------------------------------------------- rotas
-// "" = Biblioteca, "#console", "#jogo/<id>". O voltar do celular (e o gesto
+// "" = Biblioteca, "#capturas", "#console", "#jogo/<id>". O voltar do celular (e o gesto
 // do iPhone) fecha o jogo em vez de sair da pagina.
 
 function rota() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("jogo/")) return { painel: "jogo", id: h.slice(5) };
-  return { painel: h === "console" ? "console" : "biblioteca" };
+  return { painel: h === "console" || h === "capturas" ? h : "biblioteca" };
 }
 
 let veioDaLista = false;
@@ -594,15 +623,16 @@ function irPara(hash) { veioDaLista = hash.startsWith("#jogo/"); location.hash =
 function mostrarRota() {
   if (!entrou || !biblioteca) return;
   const r = rota();
-  const aba = r.painel === "console" ? "console" : "biblioteca";
+  const aba = r.painel === "jogo" ? "biblioteca" : r.painel;
   $$(".abas button").forEach(b => b.setAttribute("aria-current", b.dataset.aba === aba));
   $$("[data-painel]").forEach(p => (p.hidden = p.dataset.painel !== r.painel));
   if (r.painel === "jogo") abrirJogo(r.id);
   if (r.painel === "console") carregarConsole();
+  if (r.painel === "capturas") carregarFotos();
   if (r.painel === "biblioteca") { desenharSistemas(); desenharJogos(); restaurarRolagem(); }
 }
 window.addEventListener("hashchange", mostrarRota);
-$$(".abas button").forEach(b => b.addEventListener("click", () => irPara(b.dataset.aba === "console" ? "#console" : "#")));
+$$(".abas button").forEach(b => b.addEventListener("click", () => irPara(b.dataset.aba === "biblioteca" ? "#" : "#" + b.dataset.aba)));
 
 // Ao voltar do jogo, a lista fica onde estava e o foco volta ao jogo
 let rolagemLista = 0, ultimoJogo = null;
@@ -1113,6 +1143,72 @@ async function cabeNoCartao(arquivos) {
   avisoErro(`Não cabe no cartão. ${quais} ${tamanhoCartao(novos)} e há ${tamanhoCartao(livre)} livres. Apague jogos que não usa ou escolha menos.`);
   return false;
 }
+
+// ------------------------------------------------------------ capturas
+//
+// Capturas de tela do console (MENU + R1). A miniatura e o proprio PNG
+// (640x480), carregado so quando aparece (loading=lazy) e guardado no
+// celular: a data vai na URL, e uma foto nova com o nome de uma apagada nao
+// repete a imagem antiga.
+
+const TELAS = { insertLauncher: "Biblioteca", MainUI: "Menu", Screenshot: "Captura" };
+// Titulo: o nome do jogo como esta na biblioteca (o keymon grava com o nome do
+// arquivo da ROM); a biblioteca do console vira "Biblioteca"
+function tituloFoto(nome) {
+  const base = nome.replace(/(_\d{3})?\.png$/i, "");
+  if (TELAS[base]) return TELAS[base];
+  const achado = biblioteca && todosOsJogos().find(({ j }) => j.arquivo.replace(/\.[^.]+$/, "") === base);
+  return achado ? achado.j.nome : base;
+}
+// Na grade, a forma curta ("09/10/26, 14:32") cabe inteira na legenda
+const formatoCurto = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+const urlFoto = (f, baixar) => "/api/foto?" + new URLSearchParams(baixar ? { nome: f.nome, baixar: "1" } : { nome: f.nome, v: f.data });
+let fotoAberta = null, fotoOrigem = null;
+
+async function carregarFotos(foco) {
+  let r;
+  try { r = await api("/api/fotos"); } catch (e) { return; }
+  $("#fotos-vazio").hidden = r.fotos.length > 0;
+  $("#fotos-dica").hidden = !r.fotos.length;
+  $("#fotos").replaceChildren(...r.fotos.map(f => {
+    const b = el("button", "foto cortado");
+    b.type = "button";
+    b.setAttribute("aria-label", `${tituloFoto(f.nome)}, ${formatoData.format(new Date(f.data * 1000))}`);
+    const img = el("img");
+    Object.assign(img, { loading: "lazy", decoding: "async", alt: "", width: 640, height: 480, src: urlFoto(f) });
+    b.append(img, el("span", "", tituloFoto(f.nome)), el("span", "", formatoCurto.format(new Date(f.data * 1000))));
+    b.onclick = () => abrirFoto(f, b);
+    return b;
+  }));
+  // Depois de apagar: o foco vai para a foto que ficou no lugar
+  if (foco !== undefined) { const fs = $$("#fotos .foto"); (fs[Math.min(foco, fs.length - 1)] || $(".abas button[data-aba=capturas]")).focus(); }
+}
+
+function abrirFoto(f, origem) {
+  fotoAberta = f;
+  fotoOrigem = origem;
+  const img = $("#foto img");
+  img.src = urlFoto(f);
+  img.alt = `Captura de tela: ${tituloFoto(f.nome)}`;
+  $("#foto-titulo").textContent = tituloFoto(f.nome);
+  $("#foto-data").textContent = `${formatoData.format(new Date(f.data * 1000))} · ${tamanho(f.tamanho)}`;
+  $("#foto-baixar").href = urlFoto(f, true);
+  $("#foto-baixar").download = f.nome;
+  $("#foto").showModal();
+  $("#foto-fechar").focus();
+}
+
+$("#foto-fechar").addEventListener("click", () => $("#foto").close());
+$("#foto").addEventListener("close", () => { if (fotoOrigem && fotoOrigem.isConnected) fotoOrigem.focus(); });
+$("#foto-apagar").addEventListener("click", async () => {
+  const f = fotoAberta, posicao = $$("#fotos .foto").indexOf(fotoOrigem);
+  if (!confirm("Apagar esta captura do cartão? Não dá para desfazer.")) return;
+  fotoOrigem = null;
+  $("#foto").close(); // o aviso fica por baixo do quadro aberto
+  try { await api("/api/foto/apagar", { nome: f.nome }); aviso("Captura apagada."); }
+  catch (err) { avisoErro(err.message); }
+  await carregarFotos(Math.max(0, posicao));
+});
 
 // -------------------------------------------------------------- console
 //

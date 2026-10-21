@@ -41,12 +41,13 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 
 ## Página do celular
 
-> Reorganizada em 2026-10-21 (revisão em [revisao-celular-2026-10-21.md](revisao-celular-2026-10-21.md), direção "Estante de cartuchos"): duas abas e o jogo em tela própria, com os tokens do launcher.
+> Reorganizada em 2026-10-21 (revisão em [revisao-celular-2026-10-21.md](revisao-celular-2026-10-21.md), direção "Estante de cartuchos"): três abas (Biblioteca, Capturas, Console) e o jogo em tela própria, com os tokens do launcher. Saíram da página: o manual do jogo, Aparência (tema e imagem do jogo mudam só no console), a capa Automática e o download do estado (`GET /api/save` só entrega `tipo=saves`).
 
 | Onde | O que tem |
 |---|---|
 | **Biblioteca** (aba) | **Buscar jogo** e **Enviar jogos** (primário) na mesma linha; filtros **Todos** (padrão) e um por sistema com jogos, com a contagem. A estante lista os jogos em ordem alfabética: miniatura do label (a imagem do cartão, ou o rebaixo cinza com o sistema), faixa na cor do sistema (GB verde, GBC turquesa, GBA roxo), nome, sistema e horas jogadas ("GBA · 12 h · jogado há 3 dias"), e as marcas "save" e "oculto". A busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e esconde os filtros. O envio aparece aqui: quadro com "Enviando 2 de 5 · 18 MB", barra do lote, **Cancelar** e cada arquivo com a sua barra; no fim, "Último envio" com o resultado de cada um até o **Ok**. Biblioteca vazia: "Nenhum jogo no cartão ainda. Toque em Enviar jogos…" |
 | **Jogo** (`#jogo/<id>`, tela própria) | **‹ Biblioteca** no topo (e o voltar do celular, que volta à lista na mesma posição). O cartucho 3D de frente com a capa, o nome e a linha do sistema. **Capa**: **Imagem** ou **Sem capa** (Imagem desligada sem imagem no cartão), **Enviar imagem** e **Remover imagem**. **Save**: cada save com **Baixar** ("Save anterior" com **Restaurar**), **Enviar save** e **Versões anteriores** (recolhido). **Nota**: **Salvar nota** só acende quando o texto muda. **Gerenciar** (recolhido): nome no console (**Limpar nome**, **Salvar nome**), **Ocultar no console** e **Apagar jogo** (com "Apagar também os saves e a nota"). Depois de uma ação, a tela se refaz mantendo abertos Gerenciar e Versões |
+| **Capturas** (aba, `#capturas`) | Capturas de tela do console (MENU + R1) em grade de duas colunas, da mais nova para a mais antiga, com o nome do jogo como está na biblioteca (ou "Biblioteca") e a data. Tocar abre grande, com **Baixar**, **Apagar** (pede confirmação) e **Fechar**. Sem capturas: "Nenhuma captura ainda. No console, segure MENU e aperte R1…". Ver [Capturas](#capturas) |
 | **Console** (aba) | Estado (versão, bateria, espaço livre com barra e aviso de pouco espaço), **Saves de todos os jogos** (**Baixar todos os saves**, primário, e **Restaurar backup**). **Avançado** (recolhido): **BIOS do GBA**, **SteamGridDB** e **Diagnóstico** |
 
 - **Ações**: secundária com contorno (a pílula do launcher), primária cheia (uma por tela), perigo com contorno vermelho. Pressionar desce 2 px; foco com contorno na cor `foco`.
@@ -179,9 +180,15 @@ O servidor responde `{"ajustado":true|false}`:
 
 > Saiu da página na alpha.7 (decidido em 2026-10-09): as redes se escolhem no console, em Ajustes › Wi-Fi (teclado na tela; ver [wifi.md](wifi.md)). O servidor não tem mais `--wifi` nem as rotas `/api/redes`. O arquivo (`/appconfigs/wpa_supplicant.conf`) segue sendo lido e gravado só pelo `insert_wifi.sh`.
 
-## Fotos (removido)
+## Capturas
 
-> Saiu da página em 2026-10-21. As capturas (MENU + R1) seguem no console, em Capturas.
+> A aba Fotos saiu da página em 2026-10-21 por leitura errada do pedido ("fotos e manual" era o manual) e voltou no mesmo dia como **Capturas**.
+
+- Pasta: `/mnt/SDCARD/Screenshots`, onde o keymon grava as capturas do MENU + R1 (`<jogo>_000.png`, `insertLauncher_000.png` na biblioteca).
+- `GET /api/fotos` → `{"fotos":[{"nome","tamanho","data"}]}`, da mais nova para a mais antiga (data de modificação).
+- `GET /api/foto?nome=<arquivo>&v=<data>` serve o PNG com cache longo (a data na URL muda se o nome for reaproveitado); sem `v`, `no-cache`. Com `baixar=1`, como anexo. A miniatura é o próprio arquivo, reduzido pelo navegador (`loading="lazy"`, recorte 4:3).
+- `POST /api/foto/apagar` com `nome`.
+- Só arquivos `.png` comuns da própria pasta: nada de `/`, `..`, ocultos, subpastas ou links (400 para nome inválido, 404 para o que não existe).
 
 ## Diagnóstico
 
@@ -282,7 +289,7 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
 - A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A rota antiga `/api/wifi` (uma rede só, que apagava as outras) saiu em 2026-10-07; desde 2026-10-08 as redes voltam pela seção "Redes Wi-Fi do console", que guarda várias no formato do `insert_wifi.sh`.
-- Argumentos do servidor para os recursos de 2026-10-08: `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
+- Argumentos do servidor para os recursos de 2026-10-08: `--fotos <pasta>`, `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
 
 ## Fora do escopo desta etapa
 
