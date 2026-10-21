@@ -62,7 +62,7 @@ Eventos novos em `docs/registro.md`: `atualizacao_verificada` (canal, instalada,
 ## Entrega em partes (uma branch cada)
 
 1. **Comparação de versões, canal e escolha da release** (C, com teste): branch `feat/ota-versoes`.
-2. **Baixar e conferir** (processo `curl`, parcial, retomada, `sha256`).
+2. **Baixar e conferir** (processo `curl`, parcial, retomada, `sha256`): branch `feat/ota-download`, sobre a parte 1. Retoma sozinho e desiste depois de 3 tentativas seguidas sem byte novo; SHA-256 conferido aos poucos (até 12 ms por quadro). Teste: `tools/simulador/ota_teste.sh` (GitHub falso por HTTPS, 18 cenários).
 3. **Preparar e instalar** (a instalação segura, agora no console, sem a página).
 4. **Tela em Ajustes** e os textos (revisão `/ux` e `/escrita`).
 5. **Assinatura** do zip (decisão 3), antes da 1.0.
