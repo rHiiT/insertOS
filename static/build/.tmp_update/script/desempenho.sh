@@ -4,9 +4,9 @@
 #   desempenho.sh aplicar [rom]   aplica a economia (o argumento e ignorado)
 #
 # Quem chama: o runtime.sh, no boot, ao abrir um jogo e ao voltar a
-# biblioteca (apps e emuladores mexem no governor). GB, GBC, GBA e PICO-8
-# rodam bem a 800 MHz; o ondemand sobe ate la so quando a cena pesa, o que
-# poupa bateria (antes o padrao ia ate 1,2 GHz e ficava em 1,0-1,1 GHz).
+# biblioteca (apps e emuladores mexem no governor). GB, GBC e GBA rodam bem
+# a 800 MHz; o ondemand sobe ate la so quando a cena pesa, o que poupa
+# bateria (antes o padrao ia ate 1,2 GHz e ficava em 1,0-1,1 GHz).
 #
 # O processador (SSD202D, dois Cortex-A7) muda pelo cpufreq do kernel: o
 # governor e a frequencia maxima (scaling_max_freq). Nunca acima de

@@ -9,7 +9,7 @@ f22=font(22); f33=font(33)
 # barra de sistemas
 d.rectangle([0,0,640,48],fill=SURF)
 d.text((16,13),"L1",font=f22,fill=DIS); d.text((600,13),"R1",font=f22,fill=DIS)
-tabs=[("GB",SEC),("GBC",SEC),("GBA",TXT),("PICO-8",SEC)]
+tabs=[("GB",SEC),("GBC",SEC),("GBA",TXT)]
 x=96
 for name,col in tabs:
     w=d.textlength(name,font=f22)

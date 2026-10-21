@@ -18,7 +18,7 @@
 void sgdb_abrir_jogo(int idx, const char *arq_capas);
 
 // Ajustes > Buscar capas: a primeira capa do melhor resultado para cada jogo
-// sem capa (pula PICO-8, jogos com imagem e capa escolhida a mao). B para.
+// sem capa (pula jogos com imagem e capa escolhida a mao). B para.
 void sgdb_abrir_lote(void);
 
 bool sgdb_aberto(void);

@@ -1,6 +1,8 @@
 # Motor próprio: levantamento
 
 > Escrito em 2026-10-08, antes do marco 1. O RetroArch (RA) continua em produção; o **insertMotor** é construído em paralelo e só entra no lugar dele, sistema por sistema, depois de medido no aparelho (marcos 5 e 6).
+>
+> **2026-10-21:** o PICO-8 (fake-08) saiu até a versão 1.0 e volta depois dela. O build não leva mais o core `fake08` nem o põe em `motor_cores.conf`; o que este levantamento mediu e decidiu sobre ele fica como registro.
 
 O insertMotor é um frontend libretro pequeno, só para o insertOS: carrega os mesmos cores que o RA usa hoje (gpSP no GBA, Gambatte no GB/GBC, fake-08 no PICO-8) pela API do `libretro.h` (MIT) e não acompanha as atualizações do RA. Como o insertOS é GPL-3.0, como o RA e o Onion, podemos copiar do RA as peças difíceis, sempre com comentário de origem.
 

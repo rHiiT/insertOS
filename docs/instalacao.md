@@ -34,12 +34,12 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 2. O instalador roda sozinho: barra de progresso "1/2: Instalando insertOS…" e depois "2/2: Instalando emuladores…". Leva alguns minutos. **Não desligue** nem tire o cartão.
 3. No fim, o console abre o insertOS com a biblioteca vazia: "Nenhum jogo no cartão".
 
-Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.
+Nada para escolher: GB, GBC e GBA já vêm prontos. O PICO-8 fica para depois da versão 1.0.
 
 ## 5. Coloque os jogos
 
 - **Pelo celular**: na biblioteca vazia, aperte **A** (Conectar celular). O console cria a própria rede: escaneie o primeiro QR code para entrar nela e o segundo para abrir a página. Em **Enviar**, escolha os jogos.
-- **Pelo computador**: copie os arquivos para `Roms/GB`, `Roms/GBC`, `Roms/GBA` e `Roms/PICO` no cartão (`.gb`, `.gbc`, `.gba`, `.p8`, `.p8.png`). Jogos compactados (`.zip`) ainda não são reconhecidos.
+- **Pelo computador**: copie os arquivos para `Roms/GB`, `Roms/GBC` e `Roms/GBA` no cartão (`.gb`, `.gbc`, `.gba`). Uma pasta `Roms/PICO` de antes continua no cartão, mas a biblioteca não a mostra até o PICO-8 voltar, depois da 1.0. Jogos compactados (`.zip`) ainda não são reconhecidos.
 
 ## 6. Wi-Fi e capas (opcional)
 
@@ -90,7 +90,7 @@ Anote o que acontecer (foto da tela ajuda; MENU + R1 salva um screenshot em `Scr
 2. Biblioteca: abre rápido? Carrossel, troca de sistema e salto de letra fluidos?
 3. Conectar celular: a rede do console aparece? O QR code de Wi-Fi conecta? A página abre? Na segunda vez, o celular entra sozinho na rede?
 4. Envio de um jogo de cada sistema pelo celular; ao fechar Conectar, os jogos aparecem.
-5. Jogar GB, GBC, GBA e PICO-8: imagem nítida (pixel perfect) e, em Ajustes › Imagem do jogo, tela cheia; bordas com o fundo do launcher, som, desempenho.
+5. Jogar GB, GBC e GBA: imagem nítida (pixel perfect) e, em Ajustes › Imagem do jogo, tela cheia; bordas com o fundo do launcher, som, desempenho.
 6. MENU no jogo volta à biblioteca; inserir o cartucho de novo continua de onde parou.
 7. POWER: toque suspende e acorda; segurar desliga salvando.
 8. Brilho (MENU + ↑/↓), volume e screenshot.

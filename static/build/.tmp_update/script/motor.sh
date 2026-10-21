@@ -5,7 +5,7 @@
 #     . /mnt/SDCARD/.tmp_update/script/motor.sh
 #     motor_se_ativo <core> "$1"
 # antes da linha do RetroArch. Se o core estiver em config/motor_cores.conf
-# (um nome por linha, sem "_libretro": gambatte, gpsp, mgba, fake08) e o
+# (um nome por linha, sem "_libretro": gambatte, gpsp, mgba) e o
 # binario existir, este processo vira o insertMotor e o launch.sh termina
 # ali. Senao a funcao volta sem fazer nada e o RetroArch abre como sempre.
 #
