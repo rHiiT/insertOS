@@ -6,7 +6,8 @@
 #
 # Chamado pelo launcher (INSERT_CONECTAR), com os mesmos argumentos do script
 # do aparelho: <status-rede> <status-servidor> <estado-launcher> <recentes>.
-# INSERT_FALHA=1 simula o hotspot sem subir (tela de erro).
+# INSERT_FALHA=1 simula o hotspot sem subir (tela de erro). INSERT_NA_REDE=<s>
+# simula o celular entrando na rede depois de <s> segundos (padrao 6; 0 nunca).
 set -u
 
 status=$1
@@ -21,7 +22,9 @@ escrever() {
 }
 
 servidor=""
+vigia=""
 encerrar() {
+    [ -n "$vigia" ] && kill "$vigia" 2> /dev/null
     [ -n "$servidor" ] && kill "$servidor" 2> /dev/null && wait "$servidor"
     rm -f "$status"
     exit 0
@@ -55,10 +58,23 @@ INSERT_LOG_ACESSO=/dev/stderr INSERT_RELOGIO_ARQ="$INSERT_DADOS/relogio.txt" \
     --raiz "$INSERT_DADOS/cartao" &
 servidor=$!
 
-escrever etapa=pronto rede=insertOS-1A2B senha=k7mxq2pazr "url=http://$ip:$porta"
+pronto() { escrever etapa=pronto rede=insertOS-1A2B senha=k7mxq2pazr "url=http://$ip:$porta" "$@"; }
+pronto
 echo "[simulador] Conectar celular: http://$ip:$porta (PIN na tela)" >&2
+
+# No aparelho, o insert_conectar.sh ve o celular na tabela ARP; aqui, o tempo
+espera=${INSERT_NA_REDE:-6}
+if [ "$espera" -gt 0 ]; then
+    (
+        trap - TERM INT
+        sleep "$espera"
+        pronto na_rede=1
+    ) &
+    vigia=$!
+fi
 
 wait "$servidor"
 servidor=""
+[ -n "$vigia" ] && kill "$vigia" 2> /dev/null
 escrever etapa=erro "erro=O servidor parou."
 while :; do sleep 1; done

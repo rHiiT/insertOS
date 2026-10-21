@@ -16,7 +16,9 @@ O console não tem teclado bom para digitar chave de API nem para escolher arqui
 | Situação | O console faz | A tela mostra |
 |---|---|---|
 | Abrir | Cria a própria rede (hotspot) `insertOS-XXXX`, com senha aleatória gerada no primeiro uso e guardada no cartão (o celular lembra da rede nas próximas vezes). Se o Wi-Fi de casa estava ligado, ele cai enquanto a tela está aberta: o chip faz uma coisa ou outra | "Criando a rede do console..." e **B Cancelar** |
-| Rede pronta | Sobe o servidor da página | Dois QR codes: **1. Entre na rede** (QR de Wi-Fi, a câmera do celular conecta sozinha) e **2. Abra a página**, mais nome, senha, endereço e PIN em texto; embaixo, "Aponte a câmera do celular para o código." |
+| Rede pronta | Sobe o servidor da página | Um QR code por vez, grande e no centro: **1 de 2 · Entre na rede do console** (QR de Wi-Fi, a câmera do celular conecta sozinha), com nome e senha da rede embaixo; e "Aponte a câmera do celular para o código." |
+| Celular entrou na rede | O script vê o celular na tabela ARP do `wlan1` e grava `na_rede=1` no status | A tela troca sozinha para **2 de 2 · Abra a página** (QR com o endereço e o PIN), com endereço e PIN em texto. Também troca se o celular abrir a página direto |
+| Y | — | Alterna entre os dois códigos ("Código 1" / "Código 2"): celular que já estava na rede, ou um segundo celular |
 | O hotspot não sobe | Desfaz o que ligou e devolve o Wi-Fi como estava | "Não deu para criar a rede do console." e "Feche e tente de novo.", com **B Voltar** |
 | Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") e, embaixo, o acumulado da sessão sem zeros ("2 jogos recebidos · 1 capa"; se não couber numa linha, a forma curta "2 jogos · 3 capas · 2 saves · 1 apagado") |
 | B | Desliga o servidor e o hotspot e devolve o Wi-Fi ao estado anterior (desligado, ou reconectado ao Wi-Fi de casa se estava ligado); se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |

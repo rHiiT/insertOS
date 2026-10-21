@@ -43,6 +43,7 @@ Outro controle: rode com `INSERT_CONTROLE_DEBUG=1` para ver o número de cada bo
 | `INSERT_SAVES` | `~/.local/share/insertos-simulador/saves` | Pasta de saves/estados que "Só o save" e "Jogo e save" limpam (no aparelho, `/mnt/SDCARD/Saves/CurrentProfile`) |
 | `INSERT_BATERIA` | `76` | Nível da bateria na barra (no aparelho vem de `/tmp/percBat`). Teste o alerta com `INSERT_BATERIA=7` |
 | `INSERT_FALHA` | `0` | Conectar celular: com `1`, simula a rede do console sem subir (tela de erro) |
+| `INSERT_NA_REDE` | `6` | Conectar celular: segundos até simular o celular entrando na rede (a tela passa ao QR da página); `0` nunca |
 | `INSERT_PORTA` | `8080` | Porta do servidor da página do celular |
 | `INSERT_SGDB_BASE` / `INSERT_SGDB_CDN` | (o SteamGridDB de verdade) | API e CDN das capas; aponte para o `sgdb_falso.py` nos testes |
 | `INSERT_DESEMPENHO` / `INSERT_CPUFREQ` | o `desempenho.sh` do repositório / `~/.local/share/insertos-simulador/cpufreq` | Perfis do menu rápido (MENU + A): o script escreve governor e frequência máxima numa pasta falsa, nunca no `/sys` do PC. Sem `INSERT_DESEMPENHO`, a troca de perfil não aplica nada |

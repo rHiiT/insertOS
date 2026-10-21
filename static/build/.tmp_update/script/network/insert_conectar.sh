@@ -13,7 +13,8 @@
 #
 # <status-rede> e lido pelo launcher, chave=valor por linha:
 #   etapa=rede|pronto|erro, rede=<ssid>, senha=<hotspot>, url=http://<ip>,
-#   erro=<mensagem>
+#   na_rede=1 (um celular ja entrou na rede: a tela troca do QR da rede para o
+#   da pagina), erro=<mensagem>
 
 sysdir=/mnt/SDCARD/.tmp_update
 miyoodir=/mnt/SDCARD/miyoo
@@ -57,6 +58,7 @@ v=$(/customer/app/jsonval wifi 2> /dev/null)
 [ "$v" = 1 ] && wifi_estava_ligado=1
 hotspot=0 # 1 depois de derrubar o cliente Wi-Fi para subir o hotspot
 servidor=""
+vigia="" # processo que espera o celular entrar na rede
 
 cliente_wifi() {
     ifconfig wlan0 up
@@ -88,6 +90,7 @@ encerrar() {
     trap - TERM INT
     log "Conectar: encerrando"
     registro conectar conectar_fechado "ms=$(($(registro_ms) - t_inicio))"
+    [ -n "$vigia" ] && kill "$vigia" 2> /dev/null
     [ -n "$servidor" ] && kill "$servidor" 2> /dev/null && wait "$servidor"
     desfazer_rede
     rm -f "$status" "$status.tmp"
@@ -174,11 +177,31 @@ $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD &
 servidor=$!
 
-escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip"
+pronto() { escrever etapa=pronto "rede=$rede" "senha=$senha" "url=http://$ip" "$@"; }
+pronto
+
+# A tela mostra um QR por vez: o da rede ate o celular entrar nela, depois o
+# da pagina. "Entrou" = uma entrada completa (flags 0x2) do wlan1 na tabela
+# ARP, que aparece assim que o celular fala com o console (DHCP pronto, DNS,
+# teste de internet). O dhcp.leases nao serve: fica no cartao e guarda
+# celulares de outras vezes. Num processo a parte, sem a trap do encerrar,
+# para o wait do servidor seguir atendendo ao SIGTERM na hora.
+(
+    trap - TERM INT
+    while ! awk '$3 == "0x2" && $6 == "wlan1" { achou = 1 } END { exit !achou }' /proc/net/arp 2> /dev/null; do
+        sleep 1
+    done
+    pronto na_rede=1
+    log "Conectar: celular na rede"
+    registro conectar celular_na_rede "ms=$(($(registro_ms) - t_inicio))"
+) &
+vigia=$!
 
 # O sinal interrompe o wait e roda encerrar(); se o servidor cair sozinho, avisa.
 wait $servidor
 servidor=""
+kill "$vigia" 2> /dev/null
+vigia=""
 escrever etapa=erro "erro=O servidor parou."
 registro conectar servidor_caiu resultado=falha
 while :; do sleep 1; done
