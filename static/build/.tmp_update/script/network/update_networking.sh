@@ -170,6 +170,8 @@ wifi_on() {
     $miyoodir/app/wpa_supplicant -B -D nl80211 -iwlan0 -c /appconfigs/wpa_supplicant.conf
     udhcpc -i wlan0 -s /etc/init.d/udhcpc.script &
     iw dev wlan0 set power_save off
+    # insertOS: sem uso, o Wi-Fi desliga sozinho (vigia em insert_wifi_vigia.sh)
+    sh $netscript/insert_wifi.sh vigiar > /dev/null 2>&1 &
 }
 
 wifi_off() {

@@ -1845,6 +1845,12 @@ static void desenhar_confirmar_ocultar(const jogo_t *j)
 // jogos, capas, saves, apagados, pedido, pedido_nome). O launcher le os
 // dois a cada CONECTAR_LEITURA ms enquanto a tela esta aberta e, ao fechar,
 // manda SIGTERM ao script, que desliga o servidor e devolve o Wi-Fi.
+//
+// Sem uso, a tela fecha sozinha (como o B): o hotspot gasta bateria. Uso =
+// um pedido do celular (o `pedidos` do servidor muda), um envio em andamento
+// (`enviando`), um celular novo esperando A/B ou um botao no console. Passado
+// wifi_ocioso_ms() (5 min) sem nada disso, contando de quando a tela abriu,
+// conectar_sem_uso() diz que e hora de fechar.
 
 #define CONECTAR_STATUS_REDE "/tmp/insert_conectar"
 #define CONECTAR_STATUS_SERVIDOR "/tmp/insert_servidor"
@@ -1857,6 +1863,8 @@ static SDL_TimerID conectar_timer;
 static char conectar_rede[512], conectar_servidor[1024]; // ultima leitura de cada arquivo
 static int conectar_codigo_y;                            // codigo escolhido com Y (1 rede, 2 pagina); 0 = automatico
 static char conectar_respondido[24];                     // MAC do ultimo pedido respondido (some antes do servidor reler)
+static Uint32 conectar_uso;                              // SDL_GetTicks do ultimo uso (abrir, pedido, envio, botao)
+static char conectar_pedidos[16];                        // ultimo `pedidos` do servidor visto
 
 // Valor de `chave` num texto "chave=valor" por linha; "" se nao houver.
 void valor_kv(const char *texto, const char *chave, char *saida, size_t n)
@@ -1895,6 +1903,8 @@ static void conectar_abrir(const char *arq_estado, const char *arq_recentes)
     conectar_rede[0] = conectar_servidor[0] = '\0';
     conectar_codigo_y = 0;
     conectar_respondido[0] = '\0';
+    conectar_pedidos[0] = '\0';
+    conectar_uso = SDL_GetTicks(); // sem nenhum celular, conta desde a abertura
     remove(CONECTAR_RESPOSTA);
     fflush(NULL);
     pid_t pid = fork();
@@ -1923,7 +1933,20 @@ static void conectar_atualizar(void)
         return;
     ler_arquivo(CONECTAR_STATUS_REDE, conectar_rede, sizeof(conectar_rede));
     ler_arquivo(CONECTAR_STATUS_SERVIDOR, conectar_servidor, sizeof(conectar_servidor));
+
+    // Uso: pedido novo, envio chegando ou celular esperando A/B
+    char pedidos[16], enviando[8], pedido[8];
+    valor_kv(conectar_servidor, "pedidos", pedidos, sizeof(pedidos));
+    valor_kv(conectar_servidor, "enviando", enviando, sizeof(enviando));
+    valor_kv(conectar_servidor, "pedido", pedido, sizeof(pedido));
+    if (strcmp(pedidos, conectar_pedidos) != 0 || enviando[0] || pedido[0])
+        conectar_uso = SDL_GetTicks();
+    snprintf(conectar_pedidos, sizeof(conectar_pedidos), "%s", pedidos);
 }
+
+// Tempo sem uso esgotado: a tela fecha sozinha. Com um envio em andamento,
+// nunca (conectar_atualizar renova o uso a cada leitura).
+static bool conectar_sem_uso(void) { return SDL_GetTicks() - conectar_uso >= wifi_ocioso_ms(); }
 
 // Fecha a tela: o script desliga servidor e rede. Devolve true se o celular
 // mudou a biblioteca (o launcher reescaneia).
@@ -2876,6 +2899,7 @@ int main(int argc, char **argv)
     bool em_conectar = false;
     // B com um envio em andamento: confirmacao antes de fechar (o arquivo se perderia)
     bool confirmando_fechar = false;
+    bool fechar_conectar = false; // B (ou o tempo sem uso): fecha depois das teclas deste quadro
     // Y abre as Opcoes do jogo em foco; a capa vale na hora (como os Ajustes):
     // muda a previa e e gravada. Apagar e ocultar passam por uma confirmacao.
     bool em_opcoes = false, confirmando = false, confirmando_ocultar = false;
@@ -2962,6 +2986,7 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (em_conectar) {
+                    conectar_uso = SDL_GetTicks(); // alguem mexendo no console
                     // Celular novo esperando: A permite, B recusa (antes de tudo)
                     char pedido[24];
                     conectar_pedido(pedido, sizeof(pedido));
@@ -2988,24 +3013,8 @@ int main(int argc, char **argv)
                     }
                     else if (k == BTN_Y)
                         conectar_codigo_y = conectar_codigo() == 1 ? 2 : 1;
-                    if (fechar) {
-                        confirmando_fechar = false;
-                        // Desligar a rede leva um instante: a tela avisa antes
-                        desenhar_fundo();
-                        desenhar_topo("Conectar celular", NULL);
-                        texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
-                        apresentar();
-                        bool mudou = conectar_fechar();
-                        reler_aparencia(arq_estado);
-                        if (mudou) {
-                            recarregar_biblioteca(argv[1], arq_capas);
-                            vazio = visiveis() == 0;
-                            if (!vazio && tam_pilha[sistema] == 0)
-                                sistema = proximo_sistema(sistema, 1);
-                            pos = foco_pilha[sistema];
-                        }
-                        em_conectar = false;
-                    }
+                    if (fechar)
+                        fechar_conectar = true;
                     continue;
                 }
                 if (em_ajustes && ajuste_tela == AJ_WIFI) {
@@ -3311,6 +3320,38 @@ int main(int argc, char **argv)
                 }
             } while (SDL_PollEvent(&ev));
         }
+
+        // Conectar celular: 5 min sem uso fecha como o B. Com um envio em
+        // andamento o uso se renova a cada leitura e a tela nao fecha. Le aqui
+        // tambem: com outra tela por cima (atalhos), o desenho nao le.
+        if (em_conectar)
+            conectar_atualizar();
+        if (em_conectar && !fechar_conectar && conectar_sem_uso()) {
+            char celulares[8];
+            valor_kv(conectar_servidor, "celulares", celulares, sizeof(celulares));
+            registro_evento("conectar", "fechado_sem_uso", "parado_s=%u celulares=%d",
+                            (unsigned)((SDL_GetTicks() - conectar_uso) / 1000), atoi(celulares));
+            fechar_conectar = true;
+        }
+        if (em_conectar && fechar_conectar) {
+            fechar_conectar = confirmando_fechar = false;
+            // Desligar a rede leva um instante: a tela avisa antes
+            desenhar_fundo();
+            desenhar_topo("Conectar celular", NULL);
+            texto(fonte_body, "Desligando o Wi-Fi...", COR_TEXTO_SECUNDARIO, 320, 230, true);
+            apresentar();
+            bool mudou = conectar_fechar();
+            reler_aparencia(arq_estado);
+            if (mudou) {
+                recarregar_biblioteca(argv[1], arq_capas);
+                vazio = visiveis() == 0;
+                if (!vazio && tam_pilha[sistema] == 0)
+                    sistema = proximo_sistema(sistema, 1);
+                pos = foco_pilha[sistema];
+            }
+            em_conectar = false;
+        }
+        fechar_conectar = false;
 
         Uint32 t_quadro = SDL_GetTicks();
         girando = false; // so a biblioteca, abaixo, liga

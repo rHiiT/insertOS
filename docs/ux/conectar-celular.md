@@ -23,6 +23,9 @@ O console não tem teclado bom para digitar chave de API nem para escolher arqui
 | Celular conectado | — | "Celular conectado" e, depois, o que ele fez por último ("Recebido: Tetris (World).gb") e, embaixo, o acumulado da sessão sem zeros ("2 jogos recebidos · 1 capa"; se não couber numa linha, a forma curta "2 jogos · 3 capas · 2 saves · 1 apagado") |
 | B | Desliga o servidor e o hotspot e devolve o Wi-Fi ao estado anterior (desligado, ou reconectado ao Wi-Fi de casa se estava ligado); se o celular mudou algo, a biblioteca é relida | "Desligando o Wi-Fi..." e volta para onde estava |
 | B com um envio em andamento | Nada, até confirmar: fechar derruba o servidor e o arquivo se perde | Confirmação sozinha na tela: "Um envio está em andamento: <nome>. Fechar mesmo?", **A Fechar** (cor de perigo) ou **B Continuar**. Se o envio terminar com ela aberta, ela some |
+| 5 min sem uso | Fecha sozinha, como o B (o hotspot gasta bateria). Uso = um pedido do celular à página (a página aberta e visível pergunta ao console a cada 5 s), um envio em andamento, um celular novo esperando A/B ou um botão no console; sem nenhum celular, conta desde a abertura. **Com um envio em andamento (`enviando=`), nunca fecha.** Registra `conectar/fechado_sem_uso` | "Desligando o Wi-Fi..." e volta para onde estava |
+
+Sem uso: o servidor conta os pedidos atendidos (`pedidos=` no status, atualizado no máximo uma vez por segundo) e o launcher guarda quando o valor mudou pela última vez. O tempo é o do Wi-Fi de casa (`wifi_ocioso_ms()`: 300 s ou `INSERT_WIFI_OCIOSO_S`, para testar). Só contam os pedidos à página: os do portal cativo (teste de internet, apps em segundo plano, que chegam sem parar porque o DNS da rede aponta tudo para o console) não seguram a tela aberta.
 
 O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se confundem. A senha evita caracteres ambíguos (l, 1, 0, o) para quem precisar digitar.
 

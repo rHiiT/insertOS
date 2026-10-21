@@ -9,6 +9,10 @@
 #
 # Estado (interruptor, redes salvas, rede conectada) fica em
 # $INSERT_DADOS/wifi/, como o system.json e o wpa_supplicant.conf no cartao.
+#
+# Sem uso, desliga sozinho como no aparelho: o mesmo vigia
+# (insert_wifi_vigia.sh) e a mesma marca /tmp/insert_wifi_uso. Para testar
+# sem esperar 5 min: INSERT_WIFI_OCIOSO_S=<segundos>.
 set -u
 
 status=/tmp/insert_wifi
@@ -29,6 +33,13 @@ Sinal Fraco|senha|0'
 
 
 hex() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n'; }
+
+# Marca o uso e inicia o vigia de inatividade do aparelho (sai se ja houver um)
+vigiar() {
+    : > /tmp/insert_wifi_uso
+    vigia="$(dirname "$0")/../../static/build/.tmp_update/script/network/insert_wifi_vigia.sh"
+    setsid sh "$vigia" "$0" < /dev/null > /dev/null 2>&1 &
+}
 
 ligado=$(cat "$dados/ligado" 2> /dev/null || echo 0)
 conectada=$(cat "$dados/conectada" 2> /dev/null || true) # hex
@@ -88,6 +99,7 @@ ligar)
     echo 1 > "$dados/ligado"
     etapa=ligando
     escrever
+    vigiar
     sleep 1.5
     ler_estado
     escanear
@@ -105,6 +117,8 @@ ligar)
     escrever
     ;;
 desligar)
+    # "desligar sem_uso <s>": o vigia, depois de <s> segundos sem uso
+    [ "${1:-}" = sem_uso ] && echo "[simulador] Wi-Fi: ${2:-?} s sem uso, desligando" >&2
     etapa=desligando
     escrever
     sleep 1
@@ -141,6 +155,11 @@ conectar)
     etapa=conectando
     ssid=$h
     escrever
+    if [ "$ligado" != 1 ]; then
+        ligado=1
+        echo 1 > "$dados/ligado"
+    fi
+    vigiar
     if [ "$nome" = "Sinal Fraco" ]; then
         sleep "$espera"
         falha=sem_resposta
