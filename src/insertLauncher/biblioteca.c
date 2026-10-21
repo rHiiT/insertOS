@@ -519,15 +519,6 @@ void caminho_nota(const char *rom, char *saida, size_t n)
         *saida = '\0';
 }
 
-void pasta_manual(const char *rom, char *saida, size_t n)
-{
-    char pasta[MAX_CAMINHO + 64];
-    pasta_do_jogo(rom, pasta, sizeof(pasta));
-    snprintf(saida, n, "%s/manual", pasta);
-    if (!pasta[0])
-        *saida = '\0';
-}
-
 bool ler_nota(const char *rom, char *saida, size_t n)
 {
     char caminho[MAX_CAMINHO * 2];
@@ -551,7 +542,7 @@ bool gravar_nota(const char *rom, const char *texto)
     pasta_do_jogo(rom, pasta, sizeof(pasta));
     if (!*texto) {
         remove(caminho);
-        rmdir(pasta); // sem manual, a pasta do jogo fica vazia: sai
+        rmdir(pasta); // so com a nota, a pasta do jogo fica vazia: sai
         return true;
     }
     snprintf(tmp, sizeof(tmp), "%s.tmp", caminho);

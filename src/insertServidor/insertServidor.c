@@ -5,9 +5,9 @@
 // fechar a tela. Serve uma pagina para o navegador do celular: enviar e
 // apagar jogos, trocar capa, baixar e repor saves, guardar a chave do
 // SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
-// rede do console nao ha internet), ver e apagar as capturas de tela, baixar os registros num zip e
-// acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota e
-// manual, versoes do save e backup de todos os saves: rotas_biblioteca.c.
+// rede do console nao ha internet), ver e apagar as capturas de tela, baixar
+// os registros num zip e acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota, versoes do
+// save e backup de todos os saves: rotas_biblioteca.c.
 //
 // Acesso: na rede do console, o celular e reconhecido pelo MAC e o console
 // aprova cada celular novo uma vez (celulares.c). Fora dela (simulador), ou
@@ -70,8 +70,8 @@
 #define TAM_TOKEN 32      // hex de 16 bytes aleatorios
 #define TENTATIVAS_PIN 5  // erros antes de trocar o PIN
 #define MAX_ENVIO_ARQS 64 // arquivos por envio
-#define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 8 threads)
 #define MAX_FOTOS 1000    // o keymon numera ate _999 por nome
+#define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 8 threads)
 #define MAX_ZIP_ARQS 256
 #define MAX_ZIP_TOTAL (20 << 20)    // diagnostico: 20 MB no maximo
 #define MAX_ZIP_ARQ (4 << 20)       // por arquivo; maior que isso, so o final
@@ -217,6 +217,49 @@ void responder(struct mg_connection *conn, int status, const char *tipo, const c
         mg_response_header_add(conn, "Set-Cookie", cookie, -1);
     mg_response_header_send(conn);
     mg_write(conn, corpo, n);
+}
+
+// Arquivo pequeno (pagina, fonte, capa) com o cache que a pagina precisa. O
+// mg_send_mime_file2 do CivetWeb, compilado com NO_CACHING, junta sempre um
+// "Cache-Control: no-store" e ignora o If-None-Match: o celular baixava tudo
+// de novo a cada abertura. Aqui a ETag (data e tamanho) responde 304 quando
+// nada mudou.
+#define MAX_ARQUIVO_SERVIDO (4 << 20)
+static int servir_arquivo(struct mg_connection *conn, const char *caminho, const char *tipo, const char *cache)
+{
+    struct stat st;
+    if (stat(caminho, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > MAX_ARQUIVO_SERVIDO)
+        return erro(conn, 404, "Arquivo não encontrado.");
+    char etag[48];
+    snprintf(etag, sizeof(etag), "\"%llx.%llx\"", (unsigned long long)st.st_mtime, (unsigned long long)st.st_size);
+    const char *pedida = mg_get_header(conn, "If-None-Match");
+    if (pedida && strstr(pedida, etag)) {
+        mg_response_header_start(conn, 304);
+        mg_response_header_add(conn, "ETag", etag, -1);
+        mg_response_header_add(conn, "Cache-Control", cache, -1);
+        mg_response_header_send(conn);
+        return 304;
+    }
+    FILE *f = fopen(caminho, "rb");
+    char *dados = f ? malloc(st.st_size + 1) : NULL;
+    size_t n = dados ? fread(dados, 1, st.st_size, f) : 0;
+    if (f)
+        fclose(f);
+    if (!dados || n != (size_t)st.st_size) {
+        free(dados);
+        return erro(conn, 500, "Não deu para ler o arquivo.");
+    }
+    char tam[24];
+    snprintf(tam, sizeof(tam), "%zu", n);
+    mg_response_header_start(conn, 200);
+    mg_response_header_add(conn, "Content-Type", tipo, -1);
+    mg_response_header_add(conn, "Content-Length", tam, -1);
+    mg_response_header_add(conn, "Cache-Control", cache, -1);
+    mg_response_header_add(conn, "ETag", etag, -1);
+    mg_response_header_send(conn);
+    mg_write(conn, dados, n);
+    free(dados);
+    return 200;
 }
 
 int json(struct mg_connection *conn, buf_t *b)
@@ -418,11 +461,16 @@ static int api_biblioteca(struct mg_connection *conn)
             bstr(&b, j->nome);
             bput(&b, ",\"arquivo\":");
             bstr(&b, strrchr(j->caminho, '/') + 1);
-            bput(&b, ",\"tamanho\":%lld,\"capa\":\"%s\",\"imagem\":%s,\"saves\":[", tamanho(j->caminho),
-                 CAPA_CHAVE[j->capa], existe(img) ? "true" : "false");
+            // imagem_v (data da imagem): a pagina pede a capa com ?v= e o
+            // celular a guarda em cache ate ela mudar
+            struct stat st;
+            bool tem_img = stat(img, &st) == 0;
+            bput(&b, ",\"tamanho\":%lld,\"capa\":\"%s\",\"imagem\":%s,\"imagem_v\":%lld,\"saves\":[",
+                 tamanho(j->caminho), CAPA_CHAVE[j->capa], tem_img ? "true" : "false",
+                 tem_img ? (long long)st.st_mtime : 0LL);
             listar_saves(j->caminho, save_json, &b);
             bput(&b, "]");
-            extras_json(&b, j); // nome, oculto, horas, nota e manual
+            extras_json(&b, j); // nome, oculto, horas e nota
             bput(&b, "}");
             primeiro = false;
         }
@@ -499,8 +547,11 @@ static int api_imagem_get(struct mg_connection *conn, const char *query)
     pthread_mutex_unlock(&trava);
     if (i < 0 || !existe(caminho))
         return erro(conn, 404, "Sem imagem.");
-    mg_send_mime_file2(conn, caminho, "image/png", "Cache-Control: no-store\r\n");
-    return 200;
+    // Com ?v= (a data da imagem, de /api/biblioteca) a URL muda quando a capa
+    // muda: o celular guarda a imagem e nao a baixa de novo a cada lista.
+    char v[24];
+    bool versionada = campo(query, "v", v, sizeof(v)) && v[0];
+    return servir_arquivo(conn, caminho, "image/png", versionada ? "private, max-age=31536000, immutable" : "no-cache");
 }
 
 // Tira a imagem da pasta Imgs. Se a capa escolhida era ela, volta a automatica.
@@ -962,8 +1013,9 @@ static int api_save_get(struct mg_connection *conn, const char *query)
     if (i >= 0)
         prefixo_saves(jogos[i].caminho, prefixo, sizeof(prefixo));
     pthread_mutex_unlock(&trava);
-    // So arquivos do proprio jogo, numa pasta de core, em saves ou states
-    if (i < 0 || (strcmp(tipo, "saves") != 0 && strcmp(tipo, "states") != 0) || !nome_seguro(core) ||
+    // So saves do proprio jogo, numa pasta de core. O estado (states/) so serve
+    // para o console voltar ao ponto exato e nao sai pela pagina.
+    if (i < 0 || strcmp(tipo, "saves") != 0 || !nome_seguro(core) ||
         !nome_seguro(arquivo) || strncmp(arquivo, prefixo, strlen(prefixo)) != 0)
         return erro(conn, 404, "Save não encontrado.");
     char caminho[MAX_CAMINHO * 3], cabecalho[MAX_CAMINHO + 64];
@@ -1326,6 +1378,7 @@ static int api_relogio(struct mg_connection *conn)
 // -------------------------------------------------------------------- fotos
 //
 // Capturas de tela do keymon (MENU + R1): PNG em --fotos, "<jogo>_000.png".
+// Saiu em 2026-10-21 e voltou no mesmo dia, como aba Capturas da pagina.
 // So arquivos .png da propria pasta, sem subpastas nem ocultos.
 
 typedef struct {
@@ -1382,21 +1435,24 @@ static int api_fotos(struct mg_connection *conn)
     return json(conn, &b);
 }
 
-// ?nome=<arquivo>; com baixar=1 vai como anexo (Content-Disposition).
+// ?nome=<arquivo>[&v=<data>]; com baixar=1 vai como anexo. Para ver, a
+// pagina pede com a data na URL e o celular guarda a imagem ate ela mudar.
 static int api_foto_get(struct mg_connection *conn, const char *query)
 {
-    char nome[MAX_NOME], baixar[4] = "", caminho[MAX_CAMINHO * 2], cabecalho[MAX_NOME + 64] = "";
+    char nome[MAX_NOME], baixar[4] = "", v[24] = "", caminho[MAX_CAMINHO * 2], cabecalho[MAX_NOME + 64] = "";
     if (!campo(query, "nome", nome, sizeof(nome)) || !nome_seguro(nome))
         return erro(conn, 400, "Pedido inválido.");
     if (!caminho_da_foto(nome, caminho, sizeof(caminho)))
         return erro(conn, 404, "Foto não encontrada.");
     campo(query, "baixar", baixar, sizeof(baixar));
-    if (strcmp(baixar, "1") == 0) {
-        for (char *c = nome; *c; c++)
-            if (*c == '"')
-                *c = '_';
-        snprintf(cabecalho, sizeof(cabecalho), "Content-Disposition: attachment; filename=\"%s\"\r\n", nome);
+    if (strcmp(baixar, "1") != 0) {
+        campo(query, "v", v, sizeof(v));
+        return servir_arquivo(conn, caminho, "image/png", v[0] ? "private, max-age=31536000, immutable" : "no-cache");
     }
+    for (char *c = nome; *c; c++)
+        if (*c == '"')
+            *c = '_';
+    snprintf(cabecalho, sizeof(cabecalho), "Content-Disposition: attachment; filename=\"%s\"\r\n", nome);
     mg_send_mime_file2(conn, caminho, "image/png", cabecalho);
     return 200;
 }
@@ -1726,12 +1782,13 @@ static int rotear(struct mg_connection *conn, void *dados)
     if (get && strcmp(uri, "/") == 0) {
         char pagina[MAX_CAMINHO];
         snprintf(pagina, sizeof(pagina), "%s/index.html", cfg.web);
-        mg_send_mime_file2(conn, pagina, "text/html; charset=utf-8", "Cache-Control: no-store\r\n");
-        return 200;
+        // no-cache: o celular guarda e so confere (ETag) se mudou; a pagina
+        // inteira nao passa de novo pelo Wi-Fi a cada abertura
+        return servir_arquivo(conn, pagina, "text/html; charset=utf-8", "no-cache");
     }
     if (get && strcmp(uri, "/fonte.otf") == 0) {
-        mg_send_mime_file2(conn, cfg.fonte, "font/otf", NULL);
-        return 200;
+        // a fonte so muda com uma atualizacao do insertOS: guarda por uma semana
+        return servir_arquivo(conn, cfg.fonte, "font/otf", "max-age=604800");
     }
     if (post && strcmp(uri, "/api/entrar") == 0)
         return api_entrar(conn);

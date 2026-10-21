@@ -1,6 +1,6 @@
 // Rotas da biblioteca alem do basico do insertServidor.c (ver
 // rotas_biblioteca.h). Os metadados ficam onde biblioteca.h define: nome,
-// oculto, nota e manual em <roms>/.insertos; versoes em
+// oculto e nota em <roms>/.insertos; versoes em
 // <saves>/saves/.historico.
 
 #define _GNU_SOURCE // timegm
@@ -18,14 +18,11 @@
 
 #include "atividade.h"
 
-#define MAX_MANUAL_ARQ (64 << 20) // por arquivo do manual (um PDF escaneado)
-#define MAX_MANUAL_ENVIO 32       // arquivos por envio do manual
-#define MAX_MANUAL_LISTA 200      // arquivos listados por jogo
-#define MAX_BACKUP (256 << 20)    // zip enviado para restaurar
-#define MAX_BACKUP_ITENS 8192     // arquivos num zip de backup
-#define MAX_ESTADO (8 << 20)      // .state.auto (o do GBA tem uns 400 KB)
-#define MAX_RTC 64                // .rtc do Gambatte: 8 bytes
-#define MAX_IGNORADOS 20          // motivos listados na resposta
+#define MAX_BACKUP (256 << 20) // zip enviado para restaurar
+#define MAX_BACKUP_ITENS 8192  // arquivos num zip de backup
+#define MAX_ESTADO (8 << 20)   // .state.auto (o do GBA tem uns 400 KB)
+#define MAX_RTC 64             // .rtc do Gambatte: 8 bytes
+#define MAX_IGNORADOS 20       // motivos listados na resposta
 
 // -------------------------------------------------------------- utilidades
 
@@ -125,20 +122,6 @@ void extras_iniciar(void)
     atividade_listar(juntar_horas, NULL);
 }
 
-static int contar_manual(const char *rom)
-{
-    char pasta[MAX_CAMINHO * 2];
-    pasta_manual(rom, pasta, sizeof(pasta));
-    DIR *d = pasta[0] ? opendir(pasta) : NULL;
-    struct dirent *e;
-    int n = 0;
-    while (d && (e = readdir(d)))
-        n += e->d_name[0] != '.';
-    if (d)
-        closedir(d);
-    return n;
-}
-
 void extras_json(buf_t *b, const jogo_t *j)
 {
     char original[MAX_NOME], nota[MAX_CAMINHO * 2];
@@ -146,8 +129,8 @@ void extras_json(buf_t *b, const jogo_t *j)
     caminho_nota(j->caminho, nota, sizeof(nota));
     bput(b, ",\"original\":");
     bstr(b, original);
-    bput(b, ",\"nome_proprio\":%s,\"oculto\":%s,\"nota\":%s,\"manual\":%d", j->nome_proprio ? "true" : "false",
-         j->oculto ? "true" : "false", nota[0] && existe(nota) ? "true" : "false", contar_manual(j->caminho));
+    bput(b, ",\"nome_proprio\":%s,\"oculto\":%s,\"nota\":%s", j->nome_proprio ? "true" : "false",
+         j->oculto ? "true" : "false", nota[0] && existe(nota) ? "true" : "false");
     const char *id = id_do_rom(j->caminho);
     for (int i = 0; i < num_horas; i++)
         if (strcmp(horas[i].id, id) == 0 && horas[i].segundos >= 60)
@@ -216,39 +199,7 @@ static int api_ocultar(struct mg_connection *conn)
     return ok(conn);
 }
 
-// ------------------------------------------------------ nota e manual
-
-static const struct {
-    const char *ext, *tipo;
-} MANUAL_TIPOS[] = {
-    {".pdf", "application/pdf"},
-    {".jpg", "image/jpeg"},
-    {".jpeg", "image/jpeg"},
-    {".png", "image/png"},
-    {".gif", "image/gif"},
-    {".webp", "image/webp"},
-    {".heic", "image/heic"},
-    {".heif", "image/heif"},
-};
-#define NUM_MANUAL_TIPOS (int)(sizeof(MANUAL_TIPOS) / sizeof(MANUAL_TIPOS[0]))
-
-static const char *tipo_do_manual(const char *nome)
-{
-    for (int i = 0; i < NUM_MANUAL_TIPOS; i++)
-        if (termina_com(nome, MANUAL_TIPOS[i].ext))
-            return MANUAL_TIPOS[i].tipo;
-    return NULL;
-}
-
-typedef struct {
-    char nome[MAX_NOME];
-    long long tamanho, data;
-} arquivo_t;
-
-static int por_nome(const void *a, const void *b)
-{
-    return strcasecmp(((const arquivo_t *)a)->nome, ((const arquivo_t *)b)->nome);
-}
+// --------------------------------------------------------------- nota
 
 typedef struct {
     buf_t *b;
@@ -281,7 +232,7 @@ static void versao_json(const char *core, const char *save, const char *versao, 
     l->primeira = false;
 }
 
-// GET ?jogo= -> {"nota":"...","manual":[{arquivo,tamanho,tipo}],"versoes":[...]}
+// GET ?jogo= -> {"nota":"...","versoes":[...]}
 static int api_jogo(struct mg_connection *conn, const char *query)
 {
     char id[MAX_CAMINHO];
@@ -299,35 +250,7 @@ static int api_jogo(struct mg_connection *conn, const char *query)
     bstr(&b, nota);
     free(nota);
 
-    bput(&b, ",\"manual\":[");
-    char pasta[MAX_CAMINHO * 2];
-    pasta_manual(j->caminho, pasta, sizeof(pasta));
-    arquivo_t *arqs = calloc(MAX_MANUAL_LISTA, sizeof(arquivo_t));
-    int n = 0;
-    DIR *d = pasta[0] ? opendir(pasta) : NULL;
-    struct dirent *e;
-    while (d && n < MAX_MANUAL_LISTA && (e = readdir(d))) {
-        char caminho[MAX_CAMINHO * 3];
-        snprintf(caminho, sizeof(caminho), "%s/%s", pasta, e->d_name);
-        struct stat st;
-        if (!nome_seguro(e->d_name) || !tipo_do_manual(e->d_name) || lstat(caminho, &st) != 0 || !S_ISREG(st.st_mode))
-            continue;
-        snprintf(arqs[n].nome, sizeof(arqs[n].nome), "%.*s", MAX_NOME - 1, e->d_name);
-        arqs[n].tamanho = st.st_size;
-        arqs[n].data = st.st_mtime;
-        n++;
-    }
-    if (d)
-        closedir(d);
-    qsort(arqs, n, sizeof(arquivo_t), por_nome);
-    for (int k = 0; k < n; k++) {
-        bput(&b, "%s{\"arquivo\":", k ? "," : "");
-        bstr(&b, arqs[k].nome);
-        bput(&b, ",\"tamanho\":%lld,\"tipo\":\"%s\"}", arqs[k].tamanho,
-             strcmp(tipo_do_manual(arqs[k].nome), "application/pdf") == 0 ? "pdf" : "imagem");
-    }
-    free(arqs);
-    bput(&b, "],\"versoes\":[");
+    bput(&b, ",\"versoes\":[");
     lista_t l = {&b, true};
     historico_listar(j->caminho, versao_json, &l);
     bput(&b, "]}");
@@ -377,82 +300,16 @@ static int api_nota(struct mg_connection *conn)
     return gravou ? ok(conn) : erro(conn, 500, "Não deu para gravar a nota no cartão.");
 }
 
-// Caminho de um arquivo do manual do jogo; false se o nome nao serve ou nao existe.
-static bool arquivo_do_manual(const jogo_t *j, const char *nome, char *caminho, size_t n)
-{
-    char pasta[MAX_CAMINHO * 2];
-    pasta_manual(j->caminho, pasta, sizeof(pasta));
-    if (!pasta[0] || !nome_seguro(nome) || !tipo_do_manual(nome))
-        return false;
-    snprintf(caminho, n, "%s/%s", pasta, nome);
-    struct stat st;
-    return lstat(caminho, &st) == 0 && S_ISREG(st.st_mode);
-}
-
-// GET ?jogo=&arquivo=[&baixar=1]: na pagina (inline) ou como anexo
-static int api_manual_get(struct mg_connection *conn, const char *query)
-{
-    char id[MAX_CAMINHO], nome[MAX_NOME], baixar[4] = "", caminho[MAX_CAMINHO * 3];
-    if (!campo(query, "jogo", id, sizeof(id)) || !campo(query, "arquivo", nome, sizeof(nome)))
-        return erro(conn, 400, "Pedido inválido.");
-    campo(query, "baixar", baixar, sizeof(baixar));
-    pthread_mutex_lock(&trava);
-    int i = jogo_do_pedido(conn, id);
-    if (i < 0)
-        return 404;
-    bool achou = arquivo_do_manual(&jogos[i], nome, caminho, sizeof(caminho));
-    pthread_mutex_unlock(&trava);
-    if (!achou)
-        return erro(conn, 404, "Arquivo não encontrado.");
-    for (char *c = nome; *c; c++)
-        if (*c == '"')
-            *c = '_';
-    char cabecalho[MAX_NOME + 96];
-    snprintf(cabecalho, sizeof(cabecalho), "Content-Disposition: %s; filename=\"%s\"\r\nCache-Control: no-store\r\n",
-             strcmp(baixar, "1") == 0 ? "attachment" : "inline", nome);
-    mg_send_mime_file2(conn, caminho, tipo_do_manual(nome), cabecalho);
-    return 200;
-}
-
-static int api_manual_apagar(struct mg_connection *conn)
-{
-    char corpo[MAX_CAMINHO * 3 + MAX_NOME * 3 + 32], id[MAX_CAMINHO], nome[MAX_NOME], caminho[MAX_CAMINHO * 3];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "jogo", id, sizeof(id)) ||
-        !campo(corpo, "arquivo", nome, sizeof(nome)))
-        return erro(conn, 400, "Pedido inválido.");
-    pthread_mutex_lock(&trava);
-    int i = jogo_do_pedido(conn, id);
-    if (i < 0)
-        return 404;
-    bool achou = arquivo_do_manual(&jogos[i], nome, caminho, sizeof(caminho));
-    bool apagou = achou && remove(caminho) == 0;
-    if (apagou) {
-        char pasta[MAX_CAMINHO * 2];
-        pasta_manual(jogos[i].caminho, pasta, sizeof(pasta));
-        rmdir(pasta); // vazia: sai
-        registrar_evento(false, "Manual: arquivo apagado de %s", jogos[i].nome);
-    }
-    pthread_mutex_unlock(&trava);
-    if (!achou)
-        return erro(conn, 404, "Arquivo não encontrado.");
-    return apagou ? ok(conn) : erro(conn, 500, "Não deu para apagar o arquivo.");
-}
-
 // ------------------------------------------------------------- envios
 //
-// Multipart como em receber(): cada arquivo chega como ".<nome>.parcial" na
-// pasta de destino e so ganha o nome final inteiro.
-
-typedef enum { REC_MANUAL,
-               REC_BACKUP } rec_tipo_t;
+// O zip do backup chega como multipart, como em receber(): grava como
+// ".<nome>.parcial" ao lado do destino e so ganha o nome final inteiro.
 
 typedef struct {
-    rec_tipo_t tipo;
-    char pasta[MAX_CAMINHO * 2]; // manual: pasta do jogo; backup: arquivo final
-    char final[MAX_MANUAL_ENVIO][MAX_CAMINHO * 3];
-    char parcial[MAX_MANUAL_ENVIO][MAX_CAMINHO * 3 + 16];
-    char nome[MAX_MANUAL_ENVIO][MAX_NOME];
-    const char *falha[MAX_MANUAL_ENVIO];
+    char final[MAX_CAMINHO * 2]; // onde o zip fica
+    char parcial[MAX_CAMINHO * 2 + 16];
+    char nome[MAX_NOME];
+    const char *falha;
     int n, recebidos, vaga;
 } rec_t;
 
@@ -466,37 +323,17 @@ static int rec_campo(const char *key, const char *filename, char *path, size_t p
 {
     (void)key;
     rec_t *r = dados;
-    int max = r->tipo == REC_MANUAL ? MAX_MANUAL_ENVIO : 1;
-    if (!filename || !*filename || r->n == max)
+    if (!filename || !*filename || r->n == 1)
         return MG_FORM_FIELD_STORAGE_SKIP;
-    int k = r->n++;
-    snprintf(r->nome[k], sizeof(r->nome[k]), "%s", filename);
-    r->falha[k] = NULL;
+    r->n = 1;
+    snprintf(r->nome, sizeof(r->nome), "%s", filename);
+    r->falha = NULL;
     pthread_mutex_lock(&trava);
     envio_arquivo(r->vaga, filename);
     pthread_mutex_unlock(&trava);
-    if (r->tipo == REC_BACKUP) {
-        criar_pastas(pasta_saves());
-        snprintf(r->final[k], sizeof(r->final[k]), "%s", r->pasta);
-    }
-    else {
-        if (!nome_seguro(filename) || !tipo_do_manual(filename)) {
-            r->falha[k] = nome_seguro(filename) ? "só fotos (JPG, PNG, HEIC, WebP, GIF) ou PDF" : "nome de arquivo inválido";
-            return MG_FORM_FIELD_STORAGE_SKIP;
-        }
-        if (!criar_pastas(r->pasta)) {
-            r->falha[k] = "não deu para gravar no cartão";
-            return MG_FORM_FIELD_STORAGE_SKIP;
-        }
-        // Mesmo nome de um que ja esta la: "manual (2).pdf"
-        snprintf(r->final[k], sizeof(r->final[k]), "%s/%s", r->pasta, filename);
-        const char *ponto = strrchr(filename, '.');
-        for (int s = 2; existe(r->final[k]) && s < 100; s++)
-            snprintf(r->final[k], sizeof(r->final[k]), "%s/%.*s (%d)%s", r->pasta, (int)(ponto - filename), filename, s,
-                     ponto);
-    }
-    parcial_do(r->final[k], r->parcial[k], sizeof(r->parcial[k]));
-    snprintf(path, pathlen, "%s", r->parcial[k]);
+    criar_pastas(pasta_saves());
+    parcial_do(r->final, r->parcial, sizeof(r->parcial));
+    snprintf(path, pathlen, "%s", r->parcial);
     return MG_FORM_FIELD_STORAGE_STORE;
 }
 
@@ -512,16 +349,14 @@ static int rec_valor(const char *key, const char *value, size_t n, void *dados)
 static int rec_guardado(const char *path, long long tam, void *dados)
 {
     rec_t *r = dados;
-    int k = r->n - 1;
-    if (strcmp(path, r->parcial[k]) != 0)
+    if (strcmp(path, r->parcial) != 0)
         return MG_FORM_FIELD_HANDLE_NEXT;
-    long long max = r->tipo == REC_MANUAL ? MAX_MANUAL_ARQ : MAX_BACKUP;
-    if (tam <= 0 || tam > max) {
-        r->falha[k] = tam <= 0 ? "arquivo vazio" : "grande demais";
+    if (tam <= 0 || tam > MAX_BACKUP) {
+        r->falha = tam <= 0 ? "arquivo vazio" : "grande demais";
         remove(path);
     }
-    else if (rename(path, r->final[k]) != 0) {
-        r->falha[k] = "não deu para gravar no cartão";
+    else if (rename(path, r->final) != 0) {
+        r->falha = "não deu para gravar no cartão";
         remove(path);
     }
     else
@@ -529,7 +364,7 @@ static int rec_guardado(const char *path, long long tam, void *dados)
     return MG_FORM_FIELD_HANDLE_NEXT;
 }
 
-// Recebe sem a trava (um PDF grande leva tempo); a vaga aparece no status.
+// Recebe sem a trava (um zip grande leva tempo); a vaga aparece no status.
 static void receber_arquivos(struct mg_connection *conn, rec_t *r)
 {
     pthread_mutex_lock(&trava);
@@ -537,54 +372,14 @@ static void receber_arquivos(struct mg_connection *conn, rec_t *r)
     pthread_mutex_unlock(&trava);
     struct mg_form_data_handler fdh = {rec_campo, rec_valor, rec_guardado, r};
     mg_handle_form_request(conn, &fdh);
-    if (r->n > 0 && existe(r->parcial[r->n - 1])) { // conexao caiu no meio
-        remove(r->parcial[r->n - 1]);
-        if (!r->falha[r->n - 1])
-            r->falha[r->n - 1] = "envio interrompido";
+    if (r->n > 0 && existe(r->parcial)) { // conexao caiu no meio
+        remove(r->parcial);
+        if (!r->falha)
+            r->falha = "envio interrompido";
     }
     pthread_mutex_lock(&trava);
     envio_liberar(r->vaga);
     pthread_mutex_unlock(&trava);
-}
-
-// POST ?jogo= (multipart, varios arquivos) -> {"recebidos":n,"arquivos":[{nome,erro}]}
-static int api_manual_enviar(struct mg_connection *conn, const char *query)
-{
-    char id[MAX_CAMINHO] = "", nome_jogo[MAX_NOME];
-    campo(query, "jogo", id, sizeof(id));
-    rec_t *r = calloc(1, sizeof(rec_t));
-    r->tipo = REC_MANUAL;
-    pthread_mutex_lock(&trava);
-    int i = jogo_do_pedido(conn, id);
-    if (i < 0) {
-        free(r);
-        return 404;
-    }
-    pasta_manual(jogos[i].caminho, r->pasta, sizeof(r->pasta));
-    snprintf(nome_jogo, sizeof(nome_jogo), "%s", jogos[i].nome);
-    pthread_mutex_unlock(&trava);
-
-    receber_arquivos(conn, r);
-    if (r->recebidos > 0) {
-        pthread_mutex_lock(&trava);
-        registrar_evento(false, "Manual: %s", nome_jogo);
-        pthread_mutex_unlock(&trava);
-    }
-    buf_t b = {0};
-    bput(&b, "{\"recebidos\":%d,\"arquivos\":[", r->recebidos);
-    for (int k = 0; k < r->n; k++) {
-        bput(&b, "%s{\"nome\":", k ? "," : "");
-        bstr(&b, r->nome[k]);
-        bput(&b, ",\"erro\":");
-        if (r->falha[k])
-            bstr(&b, r->falha[k]);
-        else
-            bput(&b, "null");
-        bput(&b, "}");
-    }
-    bput(&b, "]}");
-    free(r);
-    return json(conn, &b);
 }
 
 // --------------------------------------------------- versoes do save
@@ -1071,15 +866,14 @@ static int responder_analise(struct mg_connection *conn, analise_t *a, const cha
 static int api_backup_analisar(struct mg_connection *conn)
 {
     rec_t *r = calloc(1, sizeof(rec_t));
-    r->tipo = REC_BACKUP;
-    caminho_backup(r->pasta, sizeof(r->pasta));
+    caminho_backup(r->final, sizeof(r->final));
     pthread_mutex_lock(&trava);
     token_backup[0] = '\0'; // um zip novo substitui o que esperava
     pthread_mutex_unlock(&trava);
     receber_arquivos(conn, r);
-    const char *falha = r->n == 0 ? "nenhum arquivo" : r->falha[0];
+    const char *falha = r->n == 0 ? "nenhum arquivo" : r->falha;
     char nome[MAX_NOME];
-    snprintf(nome, sizeof(nome), "%s", r->nome[0]);
+    snprintf(nome, sizeof(nome), "%s", r->nome);
     free(r);
     if (falha) {
         char msg[160];
@@ -1209,12 +1003,6 @@ int rotas_biblioteca(struct mg_connection *conn, const char *metodo, const char 
         return api_ocultar(conn);
     if (post && strcmp(uri, "/api/jogo/nota") == 0)
         return api_nota(conn);
-    if (get && strcmp(uri, "/api/jogo/manual") == 0)
-        return api_manual_get(conn, query);
-    if (post && strcmp(uri, "/api/jogo/manual") == 0)
-        return api_manual_enviar(conn, query);
-    if (post && strcmp(uri, "/api/jogo/manual/apagar") == 0)
-        return api_manual_apagar(conn);
     if (get && strcmp(uri, "/api/saves/versao") == 0)
         return api_versao_get(conn, query);
     if (post && strcmp(uri, "/api/saves/versao/restaurar") == 0)
