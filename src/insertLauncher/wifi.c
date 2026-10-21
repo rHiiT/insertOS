@@ -6,7 +6,12 @@
 // esquecer), um por vez, e le o que ele escreve em /tmp/insert_wifi (estado)
 // e /tmp/insert_wifi_redes (lista) a cada WIFI_LEITURA ms. Busca e conexao
 // levam segundos; a tela mostra o andamento e nunca espera o script.
+//
+// Sem uso, o Wi-Fi desliga sozinho (insert_wifi_vigia.sh): a tela aberta
+// conta como uso (wifi_marcar_uso a cada WIFI_ESTADO ms) e, se o vigia
+// desligar com ela visivel, o status relido a mostra desligada.
 
+#include <fcntl.h>
 #include <net/if.h>
 #include <signal.h>
 #include <stdio.h>
@@ -32,6 +37,8 @@
 #define WIFI_SALVAS "/tmp/insert_wifi_salvas"
 #define WIFI_SCRIPT "/mnt/SDCARD/.tmp_update/script/network/insert_wifi.sh"
 #define WIFI_SYSTEM_JSON "/mnt/SDCARD/system.json" // o "wifi" que o boot respeita
+#define WIFI_USO "/tmp/insert_wifi_uso"            // marca de uso que o vigia apaga ao ver
+#define WIFI_OCIOSO_S 300                          // s sem uso ate desligar (INSERT_WIFI_OCIOSO_S troca)
 #define WIFI_MAX_REDES 32
 #define WIFI_SSID 33 // 32 bytes + '\0'
 #define WIFI_SENHA_MIN 8
@@ -70,6 +77,7 @@ static char ultima_ssid[WIFI_SSID], ultima_senha[TECLADO_MAX];
 // na linha de estado ate a proxima acao; "" se deu certo
 static char falha[16], falha_rede[WIFI_SSID];
 static Uint32 proximo_estado; // quando reler o estado real (a conexao pode cair)
+static Uint32 proximo_uso;    // quando marcar de novo o uso (tela aberta)
 
 // ------------------------------------------------------------- utilidades
 
@@ -232,6 +240,22 @@ static void rede_do_status(char *saida, size_t n)
 }
 
 // --------------------------------------------------------------- contrato
+
+void wifi_marcar_uso(void)
+{
+    int fd = open(WIFI_USO, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd >= 0)
+        close(fd);
+}
+
+Uint32 wifi_ocioso_ms(void)
+{
+    const char *v = getenv("INSERT_WIFI_OCIOSO_S");
+    long s = v ? strtol(v, NULL, 10) : 0;
+    if (s <= 0 || s > 86400)
+        s = WIFI_OCIOSO_S;
+    return (Uint32)s * 1000;
+}
 
 bool wifi_conectado(void)
 {
@@ -522,6 +546,11 @@ static void atualizar(void)
         if (wifi_ligado())
             buscar_redes();
     }
+    // Tela aberta: a pessoa esta mexendo no Wi-Fi, o vigia nao o desliga
+    if (SDL_GetTicks() >= proximo_uso) {
+        proximo_uso = SDL_GetTicks() + WIFI_ESTADO;
+        wifi_marcar_uso();
+    }
     // Parada na tela, a conexao pode cair ou voltar sozinha: rele o estado real
     if (!ocupado() && SDL_GetTicks() >= proximo_estado) {
         proximo_estado = SDL_GetTicks() + WIFI_ESTADO;
@@ -537,6 +566,7 @@ void wifi_abrir(void)
     tela = TELA_LISTA;
     falha[0] = '\0';
     proximo_estado = SDL_GetTicks() + WIFI_ESTADO;
+    proximo_uso = 0; // marca ja no primeiro quadro
     sel = rolagem = 0;
     redes_ino = 0;
     ler_arquivo(WIFI_STATUS, status, sizeof(status));

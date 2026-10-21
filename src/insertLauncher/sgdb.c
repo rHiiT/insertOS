@@ -46,6 +46,7 @@
 #include "registro_launcher.h"
 #include "sgdb.h"
 #include "teclado.h"
+#include "wifi.h"
 
 #define SGDB_SISTEMA "/mnt/SDCARD/.tmp_update" // $sysdir do Onion: curl, CAs e a chave
 #define SGDB_RESPOSTA_MAX (8 << 20)            // capa de 1024 px em PNG: ~1,5 MB; folga
@@ -223,6 +224,7 @@ static bool pedir(pedido_tipo_t tipo, int alvo, const char *url, bool com_chave)
     fcntl(saida[0], F_SETFL, O_NONBLOCK);
     fcntl(saida[0], F_SETFD, FD_CLOEXEC); // outros filhos (Conectar) nao herdam o pipe
 
+    wifi_marcar_uso(); // o Wi-Fi nao desliga no meio da busca (insert_wifi_vigia.sh)
     ped.tipo = tipo;
     ped.alvo = alvo;
     ped.com_chave = com_chave;

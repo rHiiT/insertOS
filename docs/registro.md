@@ -128,6 +128,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 |---|---|---|
 | `wifi/ligar` | `etapa` (onde parou: `conectado`, `desconectado`...) | `ok` ou `erro`; ms |
 | `wifi/desligar` | | ms |
+| `wifi/desligado_sem_uso` | `parado_s` (segundos sem uso quando o vigia desligou; 300 por padrão) | ms do desligar. O vigia (`insert_wifi_vigia.sh`) desligou o Wi-Fi de casa, inclusive o interruptor |
 | `wifi/conectar` | `rede`, `nova` (rede nova ou senha nova) | `ok`, `senha_errada`, `sem_resposta` ou `erro`; ms |
 | `wifi/esquecer` | `rede` | |
 | `conectar/hotspot_no_ar` | `wifi_de_casa` (estava ligado), `motivo` | `ok` ou `erro`; ms desde que a tela abriu |

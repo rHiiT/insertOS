@@ -19,6 +19,13 @@ bool wifi_conectado(void);
 // Interruptor ligado (o "wifi" do system.json, ou o ultimo status do script).
 bool wifi_ligado(void);
 
+// Sem uso, o Wi-Fi de casa desliga sozinho (insert_wifi_vigia.sh). Quem usa a
+// internet marca o uso (cria /tmp/insert_wifi_uso): barato, pode ser a cada
+// pedido. wifi_ocioso_ms: o tempo sem uso ate desligar (300 s ou
+// INSERT_WIFI_OCIOSO_S), que tambem fecha o Conectar celular sem pedidos.
+void wifi_marcar_uso(void);
+Uint32 wifi_ocioso_ms(void);
+
 // Valor curto para a linha dos Ajustes: o nome da rede, "Ligado" ou "Desligado".
 void wifi_resumo(char *saida, size_t n);
 

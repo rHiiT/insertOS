@@ -17,6 +17,13 @@
 # Uso: insert_wifi.sh ligar | desligar | escanear | estado
 #      insert_wifi.sh conectar <ssid> [senha]   (sem senha: rede salva ou aberta)
 #      insert_wifi.sh esquecer <ssid>
+#      insert_wifi.sh vigiar   (inicia o vigia de inatividade, se nao estiver rodando)
+#
+# Sem uso, o Wi-Fi desliga sozinho: ligar e conectar iniciam o
+# insert_wifi_vigia.sh, que chama "desligar sem_uso" depois de
+# INSERT_WIFI_OCIOSO_S s (300) sem a marca de uso /tmp/insert_wifi_uso. Quem
+# usa a internet cria a marca (": > /tmp/insert_wifi_uso"): a busca de capas,
+# a tela do Wi-Fi aberta e, quando existir, o download de atualizacao.
 #
 # A rede so e gravada em /appconfigs/wpa_supplicant.conf depois de conectar:
 # uma senha errada nao apaga a que funcionava. SSID gravado em hex, como o
@@ -34,6 +41,7 @@ wpa_cli_bin=/mnt/SDCARD/miyoo/app/wpa_cli
 wpa_cli="$wpa_cli_bin -p /var/run/wpa_supplicant -i wlan0"
 status=/tmp/insert_wifi
 redes=/tmp/insert_wifi_redes
+uso=/tmp/insert_wifi_uso # marca de uso para o vigia (insert_wifi_vigia.sh)
 espera_conexao=20 # s ate desistir de associar a rede
 espera_ip=15      # s ate desistir do endereco (DHCP)
 espera_salva=15   # ao ligar, s esperando entrar sozinho numa rede salva ao alcance
@@ -249,6 +257,20 @@ gravar_rede() {
     sync
 }
 
+# Vigia de inatividade (insert_wifi_vigia.sh): marca o uso de agora e inicia
+# o vigia, que sai sozinho se ja houver um. Sessao propria (setsid): nao morre
+# junto com o grupo do launcher nem prende o comando que o iniciou.
+vigiar() {
+    : > $uso
+    vigia=$sysdir/script/network/insert_wifi_vigia.sh
+    [ -f $vigia ] || return
+    if command -v setsid > /dev/null 2>&1; then
+        setsid sh $vigia "$0" < /dev/null > /dev/null 2>&1 &
+    else
+        sh $vigia "$0" < /dev/null > /dev/null 2>&1 &
+    fi
+}
+
 # -------------------------------------------------------------- comandos
 
 escanear() {
@@ -292,6 +314,7 @@ ligar() {
     etapa=ligando
     ssid=""
     escrever
+    vigiar
     if ! ligar_radio; then
         log "Wi-Fi: wpa_supplicant nao subiu"
         etapa=erro
@@ -342,6 +365,7 @@ conectar() {
     escrever
     log "Wi-Fi: conectando a $1"
     if [ "$(ajuste_wifi)" != 1 ]; then gravar_ajuste 1; fi
+    vigiar
     if ! radio_ligado && ! ligar_radio; then
         etapa=erro
         escrever
@@ -451,8 +475,15 @@ ligar)
     registro wifi ligar "resultado=$reg" "etapa=$etapa" "ms=$(($(registro_ms) - t0))"
     ;;
 desligar)
-    desligar
-    registro wifi desligar "ms=$(($(registro_ms) - t0))"
+    # "desligar sem_uso <s>": o vigia, depois de <s> segundos sem uso
+    if [ "$1" = sem_uso ]; then
+        log "Wi-Fi: ${2:-?} s sem uso"
+        desligar
+        registro wifi desligado_sem_uso "parado_s=${2:-0}" "ms=$(($(registro_ms) - t0))"
+    else
+        desligar
+        registro wifi desligar "ms=$(($(registro_ms) - t0))"
+    fi
     ;;
 escanear)
     ler_estado
@@ -482,8 +513,16 @@ esquecer)
         registro wifi esquecer "rede=$1"
     fi
     ;;
+vigiar)
+    # Boot com o Wi-Fi ligado (update_networking.sh): o status para o vigia
+    [ -f $status ] || {
+        ler_estado
+        escrever
+    }
+    [ "$(ajuste_wifi)" = 1 ] && vigiar
+    ;;
 *)
-    echo "uso: $0 ligar|desligar|escanear|estado|conectar <ssid> [senha]|esquecer <ssid>" >&2
+    echo "uso: $0 ligar|desligar|escanear|estado|conectar <ssid> [senha]|esquecer <ssid>|vigiar" >&2
     exit 2
     ;;
 esac

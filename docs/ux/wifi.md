@@ -23,6 +23,28 @@ Ajustes › **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado")
 
 A senha só é gravada depois de conectar: uma senha errada não apaga a que funcionava.
 
+## Desliga sozinho sem uso
+
+> Decidido em 2026-10-21: Wi-Fi ligado gasta muita bateria no Miyoo.
+
+O Wi-Fi **desliga sozinho depois de 5 min ligado e sem uso**, como o "desligar" da tela: o interruptor `"wifi"` do `system.json` também vai para 0, para não religar no boot. Vale com um jogo aberto (o launcher não roda durante o jogo, mas o Wi-Fi pode ter ficado ligado).
+
+Conta como uso:
+
+- a **busca de capas** no SteamGridDB (cada pedido do `sgdb.c`);
+- a **tela Ajustes › Wi-Fi aberta** (a pessoa está mexendo; marca a cada 5 s);
+- ligar e conectar;
+- no futuro, o **download de atualização** (OTA): o script cria a marca de uso a cada pedaço baixado (abaixo).
+
+Com a tela Conectar celular aberta o chip está no hotspot e a contagem fica parada; ela recomeça quando a tela fecha e devolve o Wi-Fi. Se a tela do Wi-Fi estiver visível quando ele desligar, ela mostra "Desligado" (relê o status a cada 250 ms). O evento `wifi/desligado_sem_uso` vai para o [registro de uso](../registro.md).
+
+**Como funciona:** `ligar` e `conectar` iniciam o vigia `.tmp_update/script/network/insert_wifi_vigia.sh` (um só por vez; no boot com o Wi-Fi ligado, o `update_networking.sh` o inicia com `insert_wifi.sh vigiar`). Quem usa a internet cria a marca `/tmp/insert_wifi_uso` (`: > /tmp/insert_wifi_uso` num script, `wifi_marcar_uso()` no launcher). O vigia acorda a cada 30 s: se a marca existe, apaga e zera a contagem; senão, soma o tempo passado (pelo `/proc/uptime`). Chegou a 5 min, chama `insert_wifi.sh desligar sem_uso <s>` e sai. Também sai sozinho quando o Wi-Fi é desligado por outro caminho (`ligado=0` no status).
+
+- **Por que um vigia em shell e não o keymon:** o vigia só existe enquanto o Wi-Fi está ligado, não depende do launcher (roda durante o jogo) e reusa o `desligar` do script, com o mesmo log e registro. O keymon roda sempre e é o laço dos botões: pôr nele um relógio de rede misturaria responsabilidades e exigiria acordar o keymon mesmo com o Wi-Fi desligado (o caso comum).
+- **Por que a marca existe/não existe e não a data do arquivo:** o relógio muda (NTP, a hora do celular no Conectar). Comparar a data da marca com "agora" daria um salto e desligaria o Wi-Fi no meio do uso; o tempo do vigia vem do `uptime`, que só anda para a frente.
+- **Custo:** um `sleep` de 30 s por volta e a leitura de dois arquivos em `/tmp`, sem processos extras.
+- **Testar com um tempo curto:** `INSERT_WIFI_OCIOSO_S=<s>` troca os 300 s no aparelho, no launcher e no simulador (com menos de 90 s, o vigia acorda a cada um terço do tempo).
+
 ## Teclado na tela
 
 ![Teclado na tela, camada de maiúsculas](../ui/telas/wifi-teclado.png)
@@ -51,7 +73,8 @@ A tela não mexe na rede: faz fork de `.tmp_update/script/network/insert_wifi.sh
 | Comando | O que faz |
 |---|---|
 | `ligar` | Grava `"wifi": 1`, liga o rádio (`axp_test wifion`, `wpa_supplicant`, `udhcpc`, como o `update_networking.sh`), procura redes e espera entrar numa salva |
-| `desligar` | Grava `"wifi": 0`, para `wpa_supplicant`/`udhcpc`, `axp_test wifioff` |
+| `desligar` | Grava `"wifi": 0`, para `wpa_supplicant`/`udhcpc`, `axp_test wifioff`. `desligar sem_uso <s>`: o mesmo, chamado pelo vigia (registra `desligado_sem_uso`) |
+| `vigiar` | Inicia o vigia de inatividade se o Wi-Fi está ligado e ele não está rodando (boot) |
 | `escanear` | `wpa_cli scan` + `scan_results` (sem redes ocultas nem WEP) |
 | `estado` | Relê `wpa_cli status` e o IP |
 | `conectar <ssid> [senha]` | Rede nova (ou com senha): `add_network` + `select_network` só no `wpa_supplicant` em execução; grava no conf só se conectar. Senha errada = `TEMP-DISABLED` no `list_networks` (ou handshake que nunca completa) |
