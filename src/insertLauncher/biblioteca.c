@@ -1,5 +1,3 @@
-#define _GNU_SOURCE // strcasestr
-
 #include "biblioteca.h"
 
 #include <ctype.h>
@@ -13,25 +11,21 @@
 #include <unistd.h>
 
 // `core` e o nome que o RetroArch da a pasta com sort_savefiles_enable
-// (library_name do core): Gambatte para GB e GBC, gpSP no GBA, fake-08 no PICO-8.
+// (library_name do core): Gambatte para GB e GBC, gpSP no GBA.
+// O PICO-8 saiu ate a 1.0: a pasta Roms/PICO fica no cartao, mas nao e listada.
 const sistema_info_t SISTEMAS[NUM_SISTEMAS] = {
     {"gb", "GB", "GB", "GB", "Gambatte"},
     {"gbc", "GBC", "GBC", "GBC", "Gambatte"},
     {"gba", "GBA", "GBA", "GBA", "gpSP"},
-    {"pico8", "PICO-8", "PICO", "PICO", "fake-08"},
 };
 
-const char *CAPA_CHAVE[NUM_CAPAS] = {"auto", "gerada", "jogo", "cartao"};
-const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Sem capa", "Do jogo", "Do cartão"};
+const char *CAPA_CHAVE[NUM_CAPAS] = {"auto", "gerada", "cartao"};
+const char *CAPA_ROTULO[NUM_CAPAS] = {"Automática", "Sem capa", "Do cartão"};
 
 // -------------------------------------------------------------------- scan
 
 int sistema_por_extensao(const char *arquivo)
 {
-    size_t n = strlen(arquivo);
-    // `.p8.png` e extensao dupla: `.png` sozinho nao e jogo
-    if (n > 7 && strcasecmp(arquivo + n - 7, ".p8.png") == 0)
-        return SIS_PICO8;
     const char *ext = strrchr(arquivo, '.');
     if (!ext)
         return -1;
@@ -41,8 +35,6 @@ int sistema_por_extensao(const char *arquivo)
         return SIS_GBC;
     if (strcasecmp(ext, ".gba") == 0)
         return SIS_GBA;
-    if (strcasecmp(ext, ".p8") == 0)
-        return SIS_PICO8;
     return -1;
 }
 
@@ -50,9 +42,7 @@ int sistema_por_extensao(const char *arquivo)
 void nome_limpo(const char *arquivo, char *saida)
 {
     snprintf(saida, MAX_NOME, "%.*s", MAX_NOME - 1, arquivo); // nome longo e cortado de proposito
-    char *p = strcasestr(saida, ".p8.png");
-    if (!p)
-        p = strrchr(saida, '.');
+    char *p = strrchr(saida, '.');
     if (p)
         *p = '\0';
     for (char *c = saida; *c; c++) {
@@ -108,9 +98,7 @@ int escanear(const char *pasta, int profundidade, jogo_t *jogos, int n, int max)
 void sem_extensao(const char *arquivo, char *saida, size_t n)
 {
     snprintf(saida, n, "%s", arquivo);
-    char *ext = strcasestr(saida, ".p8.png");
-    if (!ext)
-        ext = strrchr(saida, '.');
+    char *ext = strrchr(saida, '.');
     if (ext)
         *ext = '\0';
 }

@@ -27,7 +27,6 @@
 #define COR_SYS_GB 0x9BBC0F
 #define COR_SYS_GBC 0x1FB5AC
 #define COR_SYS_GBA 0x7B6CF0
-#define COR_SYS_PICO8 0xFF77A8
 
 // cor: temas. Mesmos papeis, valores diferentes, como os blocos light/dark do shadcn.
 typedef struct {
@@ -148,9 +147,6 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define PILULA_ESPACO 8   // entre itens dentro da pilula
 #define CANTO 2           // canto cortado: 1 pixel da fonte em 22 px
 #define BOTAO_TAM 22      // circulo ABXY e retangulo L/R
-
-// capas
-#define PICO8_LABEL 128 // label nativo do PICO-8; a janela do cartucho tem o mesmo tamanho
 
 // profundidade
 #define SOMBRA_DESLOC 8

@@ -43,11 +43,6 @@ touch \
     "Pokemon - Emerald Version (USA, Europe).gba" \
     "Pokemon - FireRed Version (USA, Europe).gba" \
     "Wario Ware, Inc. - Mega Microgame\$ (USA).gba" \
-    "celeste.p8.png" \
-    "celeste_classic_2.p8.png" \
-    "poom.p8" \
-    "porklike.p8.png" \
-    "dank_tomb.p8.png" \
     "foto-solta.png"
 
 echo "Biblioteca de exemplo em $(pwd): $(ls | wc -l) arquivos (foto-solta.png deve ser ignorado)"

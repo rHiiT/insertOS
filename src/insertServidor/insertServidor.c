@@ -432,26 +432,17 @@ static int api_capa(struct mg_connection *conn)
     return ok(conn);
 }
 
-// Imagem da capa para a pagina. fonte=cartao: a da pasta Imgs; fonte=jogo:
-// o proprio .p8.png (a pagina recorta o label). Sem fonte, a primeira que
-// existir, nessa ordem.
+// Imagem da capa para a pagina: a da pasta Imgs.
 static int api_imagem_get(struct mg_connection *conn, const char *query)
 {
-    char id[MAX_CAMINHO], fonte[16] = "", caminho[MAX_CAMINHO * 2] = "";
+    char id[MAX_CAMINHO], caminho[MAX_CAMINHO * 2] = "";
     if (!campo(query, "jogo", id, sizeof(id)))
         return erro(conn, 400, "Pedido inválido.");
-    campo(query, "fonte", fonte, sizeof(fonte));
     pthread_mutex_lock(&trava);
     reescanear();
     int i = jogo_por_id(id);
-    if (i >= 0) {
-        size_t n = strlen(jogos[i].caminho);
-        bool p8png = n > 7 && strcasecmp(jogos[i].caminho + n - 7, ".p8.png") == 0;
-        if (strcmp(fonte, "jogo") != 0)
-            caminho_imagem(jogos[i].caminho, caminho, sizeof(caminho));
-        if (strcmp(fonte, "cartao") != 0 && !existe(caminho) && p8png)
-            snprintf(caminho, sizeof(caminho), "%s", jogos[i].caminho);
-    }
+    if (i >= 0)
+        caminho_imagem(jogos[i].caminho, caminho, sizeof(caminho));
     pthread_mutex_unlock(&trava);
     if (i < 0 || !existe(caminho))
         return erro(conn, 404, "Sem imagem.");
@@ -696,7 +687,7 @@ static int envio_campo(const char *key, const char *filename, char *path, size_t
     if (e->tipo == ENVIO_JOGOS) {
         int s = sistema_por_extensao(filename);
         if (!nome_seguro(filename) || s < 0) {
-            e->falha[k] = "não é um jogo de GB, GBC, GBA ou PICO-8";
+            e->falha[k] = "não é um jogo de GB, GBC ou GBA";
             return MG_FORM_FIELD_STORAGE_SKIP;
         }
         char pasta[MAX_CAMINHO];

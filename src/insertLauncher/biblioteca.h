@@ -14,7 +14,6 @@
 typedef enum { SIS_GB,
                SIS_GBC,
                SIS_GBA,
-               SIS_PICO8,
                NUM_SISTEMAS } sistema_t;
 
 typedef struct {
@@ -27,13 +26,13 @@ typedef struct {
 
 extern const sistema_info_t SISTEMAS[NUM_SISTEMAS];
 
-// De onde vem a imagem do label. AUTO usa a melhor disponivel: a do proprio
-// jogo (so PICO-8), a imagem do cartao (pasta Imgs, como o scraper do Onion
-// grava) e, sem nenhuma, o label vazio (CAPA_GERADA: a chave "gerada" segue
-// gravada no cartao, mas o cartucho fica sem adesivo, no cinza do plastico).
+// De onde vem a imagem do label. AUTO usa a imagem do cartao (pasta Imgs,
+// como o scraper do Onion grava) e, sem ela, o label vazio (CAPA_GERADA: a
+// chave "gerada" segue gravada no cartao, mas o cartucho fica sem adesivo, no
+// cinza do plastico). A chave "jogo" (label do proprio cartucho do PICO-8)
+// saiu com o PICO-8; gravada de antes, ela volta a valer como AUTO.
 typedef enum { CAPA_AUTO,
                CAPA_GERADA,
-               CAPA_JOGO,
                CAPA_CARTAO,
                NUM_CAPAS } capa_t;
 
@@ -62,7 +61,7 @@ void nome_limpo(const char *arquivo, char *saida);
 // `profundidade` niveis. Devolve o novo total.
 int escanear(const char *pasta, int profundidade, jogo_t *jogos, int n, int max);
 
-// Arquivo sem a extensao (".p8.png" conta como uma so).
+// Arquivo sem a extensao.
 void sem_extensao(const char *arquivo, char *saida, size_t n);
 
 // Imagem do cartao: <pasta da ROM>/Imgs/<nome do arquivo sem extensao>.png
