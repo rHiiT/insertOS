@@ -86,7 +86,7 @@ prompt_update() {
     prompt -r -m "Instalador do insertOS\nEscolha o que fazer:" \
         "Atualizar (mantém ajustes e saves)" \
         "Reinstalar (volta ao padrão)" \
-        "Só sistema e RetroArch"
+        "Só o sistema"
     retcode=$?
 
     if [ $retcode -eq 0 ]; then
@@ -265,7 +265,7 @@ run_installation() {
     if [ $install_ra -eq 1 ]; then
         verify_file
         install_core "1/2: $verb insertOS…"
-        install_retroarch "2/2: $verb RetroArch…"
+        install_retroarch "2/2: $verb emuladores…"
     else
         verify_file
         install_core "1/1: $verb insertOS…"

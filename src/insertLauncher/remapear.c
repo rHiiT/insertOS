@@ -228,7 +228,7 @@ void remapear_desenhar(sistema_t s)
     const atalho_t sem_select[] = {{NULL, "Não mudam"}, {"←↑↓→", "→ Direcional"}, {"START", start}, {"MENU", "Salva e volta"}};
     coluna_atalhos(m->select ? com_select : sem_select, m->select ? 5 : 4, CONTROLES_JOGO_COL2_X);
     if (!remapear_motor_ativo(s)) {
-        texto(fonte_body, "Este sistema abre no RetroArch.", COR_TEXTO_SECUNDARIO, CONTROLES_COL1_X, 384, false);
-        texto(fonte_body, "O mapa vale no insertMotor.", COR_TEXTO_SECUNDARIO, CONTROLES_COL1_X, 384 + 24, false);
+        texto(fonte_body, "O mapa ainda não vale", COR_TEXTO_SECUNDARIO, CONTROLES_COL1_X, 384, false);
+        texto(fonte_body, "neste sistema.", COR_TEXTO_SECUNDARIO, CONTROLES_COL1_X, 384 + 24, false);
     }
 }

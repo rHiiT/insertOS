@@ -56,11 +56,6 @@
 
 uint32_t suspendpid[PIDMAX];
 
-const int KONAMI_CODE[] = {HW_BTN_UP, HW_BTN_UP, HW_BTN_DOWN, HW_BTN_DOWN,
-                           HW_BTN_LEFT, HW_BTN_RIGHT, HW_BTN_LEFT, HW_BTN_RIGHT,
-                           HW_BTN_B, HW_BTN_A};
-const int KONAMI_CODE_LENGTH = sizeof(KONAMI_CODE) / sizeof(KONAMI_CODE[0]);
-
 // Registro de uso (docs/registro.md): onde o sistema estava, e por que
 // suspendeu ou desligou (quem chama troca antes; o padrao e o botao)
 static const char *reg_estado(void)
@@ -425,7 +420,6 @@ int main(void)
     // Main Loop
     uint32_t repeat_power = 0;
     uint32_t val;
-    int konamiCodeIndex = 0;
     bool b_BTN_Not_Menu_Pressed = false;
     bool b_BTN_Menu_Pressed = false;
     bool power_pressed = false;
@@ -655,26 +649,6 @@ int main(void)
             if (needWriteSettings && (ticks - save_settings_timestamp) > 150) {
                 settings_save();
                 needWriteSettings = false;
-            }
-
-            if ((val == PRESSED) && (system_state == MODE_MAIN_UI)) {
-                // Check for Konami code
-                if (ev.code == KONAMI_CODE[konamiCodeIndex]) {
-                    ++konamiCodeIndex;
-                    if (konamiCodeIndex == KONAMI_CODE_LENGTH) {
-                        // The entire Konami code was entered!
-                        FILE *file =
-                            fopen("/mnt/SDCARD/.tmp_update/cmd_to_run.sh", "w");
-                        fputs("cd /mnt/SDCARD/.tmp_update/bin; ./easter", file);
-                        fclose(file);
-
-                        konamiCodeIndex = 0;
-                        kill_mainUI();
-                    }
-                }
-                else {
-                    konamiCodeIndex = (ev.code == HW_BTN_UP);
-                }
             }
 
             if (system_state == MODE_MAIN_UI) {

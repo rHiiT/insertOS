@@ -60,6 +60,7 @@ typedef enum { LADO_ESQ,
 
 typedef struct {
     int indice; // indice global em `jogos`, -1 se livre
+    int pos;    // posicao na pilha (carrossel) da ultima vez que foi pedido
     SDL_Surface *foco, *vizinho[NUM_LADOS];
     SDL_Surface *label3d; // cartucho 3D: o label de `foco`, sem copia (ver label_do_foco)
 } cache_t;
@@ -736,7 +737,11 @@ static void liberar_cache(cache_t *c)
     c->indice = -1;
 }
 
-// Cache em janela: so os cartuchos perto do foco ficam em memoria.
+// Cache em janela: so os cartuchos perto do foco ficam em memoria. Cheio, sai
+// o mais longe no carrossel. A distancia e pela posicao na pilha (ordem
+// alfabetica), nao pelo indice em `jogos` (ordem em que o cartao foi lido):
+// com mais jogos que JANELA_CACHE, medir pelo indice descartava os vizinhos
+// da tela e cada passo do carrossel recompunha 2 ou 3 cartuchos (~40 ms cada).
 static cache_t *obter(sistema_t s, int pos)
 {
     int idx = pilha[s][pos];
@@ -744,9 +749,11 @@ static cache_t *obter(sistema_t s, int pos)
     int pior = -1;
     for (int i = 0; i < JANELA_CACHE; i++) {
         cache_t *c = &cache[s][i];
-        if (c->indice == idx)
+        if (c->indice == idx) {
+            c->pos = pos; // a pilha muda ao apagar ou ocultar um jogo
             return c;
-        int dist = c->indice < 0 ? 1 << 30 : abs(c->indice - idx);
+        }
+        int dist = c->indice < 0 ? 1 << 30 : abs(c->pos - pos);
         if (dist > pior) {
             pior = dist;
             livre = c;
@@ -754,6 +761,7 @@ static cache_t *obter(sistema_t s, int pos)
     }
     liberar_cache(livre);
     livre->indice = idx;
+    livre->pos = pos;
     // a capa e lida do disco uma vez e serve ao foco e aos dois vizinhos
     SDL_Surface *capa = carregar_capa(&jogos[idx], jogos[idx].capa);
     livre->foco = compor_foco(s, capa, jogos[idx].capa_x, jogos[idx].capa_y);
@@ -1561,9 +1569,8 @@ static void desenhar_controles(int pagina)
 // ----------------------------------------------------------------- sobre
 
 #define ARQ_VERSAO "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
-#define ARQ_BASE "/mnt/SDCARD/.tmp_update/onionVersion/base.txt" // Onion de que o insertOS partiu
 
-static char sobre_versao[32], sobre_base[48], sobre_espaco[64];
+static char sobre_versao[32], sobre_espaco[64];
 
 // "12,3 GB" (decimal, como na etiqueta do cartao) ou "850 MB".
 static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
@@ -1577,8 +1584,8 @@ static void formatar_tamanho(unsigned long long bytes, char *saida, size_t n)
 }
 
 // Le versao e espaco livre ao abrir a tela (nao a cada quadro). Versao:
-// INSERT_VERSAO (simulador), o version.txt do cartao ou "dev". Base: o Onion
-// de origem, gravado pelo build em base.txt (credito e diagnostico).
+// INSERT_VERSAO (simulador), o version.txt do cartao ou "dev". A base de
+// origem (base.txt, gravado pelo build) fica so no diagnostico.
 static void sobre_ler(const char *roms)
 {
     const char *env = getenv("INSERT_VERSAO");
@@ -1590,10 +1597,6 @@ static void sobre_ler(const char *roms)
     sobre_versao[strcspn(sobre_versao, "\r\n")] = '\0';
     if (!sobre_versao[0])
         snprintf(sobre_versao, sizeof(sobre_versao), "dev");
-    ler_arquivo(ARQ_BASE, sobre_base, sizeof(sobre_base));
-    sobre_base[strcspn(sobre_base, "\r\n")] = '\0';
-    if (!sobre_base[0])
-        snprintf(sobre_base, sizeof(sobre_base), "Onion");
 
     struct statvfs fs;
     if (statvfs(roms, &fs) == 0) {
@@ -1610,9 +1613,9 @@ static void desenhar_sobre(void)
 {
     desenhar_fundo();
     desenhar_topo("Sobre", NULL);
-    const char *rotulos[] = {"Versão", "Baseado em", "Espaço livre"};
-    const char *valores[] = {sobre_versao, sobre_base, sobre_espaco};
-    for (int i = 0; i < 3; i++) {
+    const char *rotulos[] = {"Versão", "Espaço livre"};
+    const char *valores[] = {sobre_versao, sobre_espaco};
+    for (int i = 0; i < 2; i++) {
         int cy = AJUSTES_TOPO + i * (AJUSTES_LINHA + ESPACO_2) + AJUSTES_LINHA / 2;
         texto(fonte_body, rotulos[i], COR_TEXTO_SECUNDARIO, MARGEM + PILULA_PADDING, cy, false);
         texto(fonte_body, valores[i], COR_TEXTO, 640 - MARGEM - PILULA_PADDING - largura_texto(fonte_body, valores[i]),
