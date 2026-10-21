@@ -6,8 +6,7 @@ O console só lê o que o celular escreve (nome, nota, oculto) e o que o playAct
 
 ## Nome de exibição
 
-- O carrossel, o cartucho gerado, a pílula do nome, as Opções e a confirmação de apagar usam o nome escolhido no celular ("Link's Awakening" no lugar de "Legend of Zelda, The - Link's Awakening"). A ordem alfabética e o salto por letra (L2/R2) seguem o nome escolhido; a busca de capas usa ele também.
-- A cor do label gerado vem do nome: trocar o nome troca a cor (a prévia da página faz igual).
+- O carrossel, a pílula do nome, as Opções e a confirmação de apagar usam o nome escolhido no celular ("Link's Awakening" no lugar de "Legend of Zelda, The - Link's Awakening"). A ordem alfabética e o salto por letra (L2/R2) seguem o nome escolhido; a busca de capas usa ele também.
 - O arquivo não muda, então saves e capas continuam.
 
 ## Opções do jogo (Y)

@@ -11,6 +11,8 @@ CJSON = ../../include/cjson
 COMUM = ../common
 # Registro de uso (docs/registro.md), o mesmo do keymon e do servidor
 REGISTRO = $(COMUM)/registro/registro.c
+# Cartucho 3D (o bootScreen usa o mesmo): src/common/cartucho3d
+CARTUCHO3D = $(COMUM)/cartucho3d/cartucho3d.c
 # -ldl: a libsqlite3 das horas jogadas abre so quando preciso (atividade.c)
 LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl
 
@@ -29,13 +31,13 @@ all: $(BUILD_DIR)/$(TARGET)
 # Cada tela grande fica num modulo proprio (wifi.c, sgdb.c...); interface.h liga todos.
 FONTES = $(wildcard *.c)
 
-$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO)
+$(BUILD_DIR)/$(TARGET): $(FONTES) $(wildcard *.h) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO) $(CARTUCHO3D) $(wildcard $(COMUM)/cartucho3d/*.h)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO) $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(FONTES) $(QRCODEGEN)/qrcodegen.c $(CJSON)/cJSON.c $(REGISTRO) $(CARTUCHO3D) $(LDFLAGS) $(LDLIBS)
 
-# Gera os moldes de cartucho (res/) a partir do pixel art em Python.
+# Gera o cartucho 3D (../common/cartucho3d/cartucho3d_modelo.h e res/) a partir do modelo em tools/.
 res:
-	python3 -I tools/gerar_cartuchos.py res
+	python3 -I tools/gerar_cartucho3d.py tools/cartucho-3d.obj res/cartucho-3d.png .
 
 # Roda no PC com uma pasta de ROMs de exemplo.
 run: $(BUILD_DIR)/$(TARGET)

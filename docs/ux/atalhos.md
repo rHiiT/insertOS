@@ -123,7 +123,7 @@ Painel à direita, por cima da biblioteca (qualquer tela, menos Conectar celular
 | A ou → em Wi-Fi, Conectar celular, Buscar capas, Controles ou Sobre | Abre a tela do item |
 | B ou X | Volta à biblioteca |
 
-Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perfect, padrão, ou tela cheia; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Cartuchos** (o modelo de cartucho de cada sistema; abre uma lista: ↑/↓ escolhe o sistema, ←/→ troca o modelo, com prévia; padrão GB em todos; guardado no estado como `cartucho_<sistema><TAB><modelo>`), **Armazenamento** (espaço de cada jogo, saves e capturas; ver [armazenamento.md](armazenamento.md)), **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Imagem do jogo: "Escala inteira: pixels nítidos."). A ajuda cabe numa linha (até 40 caracteres).
+Itens hoje: **Tema** (escuro, padrão, ou claro), **Imagem do jogo** (pixel perfect, padrão, ou tela cheia; ver [imagem-do-jogo.md](imagem-do-jogo.md)), ambos guardados no arquivo de estado do launcher, **Armazenamento** (espaço de cada jogo, saves e capturas; ver [armazenamento.md](armazenamento.md)), **Wi-Fi** (a linha mostra a rede conectada, "Ligado" ou "Desligado"; ver [wifi.md](wifi.md)), **Conectar celular**, **Buscar capas** (SteamGridDB para os jogos sem capa; precisa do Wi-Fi; ver [imagem-do-jogo.md](imagem-do-jogo.md)), **Controles** e **Sobre**. Sob o item selecionado, uma linha de ajuda diz o que ele faz (ex.: Imagem do jogo: "Escala inteira: pixels nítidos."). A ajuda cabe numa linha (até 40 caracteres).
 
 ### Controles
 
@@ -171,7 +171,7 @@ O resto acontece no celular. Ver [conectar-celular.md](conectar-celular.md).
 | Atalho | Ação |
 |---|---|
 | ↑ / ↓ | Itens, em grupos: Jogar do início · Capa, Buscar capa, Posicionar arte · Capturas, Nota · Ocultar jogo, Apagar jogo |
-| ← / → ou A | Na Capa: alterna Automática, Gerada, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
+| ← / → ou A | Na Capa: alterna Automática, Sem capa, Do jogo (PICO-8), Do cartão (pasta `Imgs`). Vale na hora, como nos Ajustes: a prévia muda e a escolha é gravada |
 | A ou → em Buscar capa | Abre a busca no SteamGridDB (abaixo) |
 | A ou → em Capturas | Abre o visualizador (apagado e sem ação quando o jogo não tem capturas) |
 | A em Apagar jogo | Abre a confirmação |
@@ -223,4 +223,4 @@ Fluxo e textos em [imagem-do-jogo.md](imagem-do-jogo.md#capas-do-steamgriddb-pel
 | SELECT + L2/R2 | Brilho (só no Mini) |
 | Hotkeys do RetroArch | Menu do RA, FPS, voltar no tempo, acelerar, salvar/carregar estado, slot, tela cheia |
 
-Os atalhos exclusivos do `MainUI` (Select, X, Y, código Konami) continuam no `keymon`, mas só valem no fallback `config/.useStockMainUI`.
+Os atalhos exclusivos do `MainUI` (Select, X, Y) continuam no `keymon`, mas só valem no fallback `config/.useStockMainUI`.

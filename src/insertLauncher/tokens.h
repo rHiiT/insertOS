@@ -104,10 +104,6 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define COR_AVISO (tema->aviso)
 #define COR_PERIGO (tema->perigo)
 
-// O label gerado tem cor propria (do nome do jogo), entao o texto dele nao muda com o tema
-#define COR_LABEL_TEXTO_ESCURO ZINC_950
-#define COR_LABEL_TEXTO_CLARO ZINC_50
-
 // tipo: Departure Mono so e nitida em multiplos de 11 px
 #define TIPO_BODY 22
 #define TIPO_DISPLAY 66
@@ -168,6 +164,17 @@ extern const tema_t *tema; // definido em insertLauncher.c (escuro e o padrao)
 #define MOVIMENTO_INSERT 300
 #define LETRA_DURACAO 500
 #define LETRA_FUNDO 96 // quadrado atras da letra do salto (66 px + folga)
+
+// cartucho 3D (o unico modelo): so o do centro gira
+#define CARTUCHO_3D_ALTURA 248 // px do cartucho de frente em foco (o vizinho, metade)
+#define GIRO_VELOCIDADE 90     // graus por segundo: uma volta a cada 4 s
+#define GIRO_ACELERACAO 600    // ms para sair de frente e chegar na velocidade
+#define GIRO_TEMPO 20000       // ms sem botao ate terminar a volta e parar de frente
+#define GIRO_INCLINACAO 10     // graus de balanco para frente e para tras durante a volta
+#define GIRO_ROLAGEM 6         // graus de balanco para os lados
+#define GIRO_QUADRO 33         // ms por quadro so com o giro na tela (~30 qps, poupa bateria)
+#define GIRO_ALINHAR_MIN 250   // ms: ao inserir, o giro fecha a volta em 250 ms + 1,5 ms por grau
+#define GIRO_ALINHAR_GRAU 1.5
 
 // Conectar celular: QR de ate 200 px por coluna (metade da tela cada)
 #define CONECTAR_LEITURA 250     // ms entre leituras dos arquivos de status

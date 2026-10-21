@@ -11,7 +11,7 @@
 
 ## 1. Guarde o que já está no cartão
 
-Se o cartão tem jogos e saves de outro sistema, copie tudo para o computador antes. A formatação apaga o cartão. Os saves do Onion ficam em `Saves/`; os jogos, em `Roms/`.
+Se o cartão tem jogos e saves de outro sistema, copie tudo para o computador antes. A formatação apaga o cartão. Os saves costumam ficar em `Saves/`; os jogos, em `Roms/`.
 
 ## 2. Formate o cartão em FAT32
 
@@ -23,7 +23,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 
 ## 3. Copie o insertOS para o cartão
 
-1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `RetroArch`, `BIOS`, `Themes` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.5`.
+1. Extraia o zip **na raiz do cartão**: as pastas `.tmp_update`, `miyoo`, `BIOS` e as outras ficam direto no cartão, não dentro de uma pasta `insertOS-v0.1.0-alpha.5`.
 2. A pasta `.tmp_update` começa com ponto e fica oculta no macOS e no Linux. Ela precisa estar lá: no macOS, `Cmd + Shift + .` mostra os ocultos no Finder.
 3. No macOS, rode `dot_clean /Volumes/<nome do cartão>` no Terminal antes de ejetar (remove os arquivos `._*` que o Finder cria).
 4. Ejete o cartão com segurança.
@@ -31,7 +31,7 @@ O Miyoo só lê **FAT32** (tabela de partição **MBR**). exFAT e NTFS não func
 ## 4. Primeira inicialização
 
 1. Coloque o cartão no Miyoo e ligue (segure POWER).
-2. O instalador roda sozinho: barra de progresso "Instalando insertOS..." e depois "RetroArch". Leva alguns minutos. **Não desligue** nem tire o cartão.
+2. O instalador roda sozinho: barra de progresso "1/2: Instalando insertOS…" e depois "2/2: Instalando emuladores…". Leva alguns minutos. **Não desligue** nem tire o cartão.
 3. No fim, o console abre o insertOS com a biblioteca vazia: "Nenhum jogo no cartão".
 
 Nada para escolher: GB, GBC, GBA e PICO-8 já vêm prontos.

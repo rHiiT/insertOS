@@ -248,7 +248,7 @@ O ícone abre `http://192.168.100.100/`, o endereço do console: funciona quando
 
 ## Prévia e imagem da capa
 
-- O painel do jogo mostra o **cartucho com a capa**, desenhado num `canvas` com as regras do launcher: o mesmo molde (`/api/cartucho`, os PNG de `res/` do launcher), a mesma área do label, recorte pelo centro e, sem capa, o nome em Departure Mono sobre a cor da paleta escolhida pelo CRC32 do nome. Muda na hora ao trocar a capa. Limite: o label do `.p8` em texto (não `.p8.png`) aparece como gerado na prévia.
+- O painel do jogo mostra o **cartucho com a capa**, desenhado num `canvas` com as regras do launcher: o mesmo cartucho 3D de frente (`/api/cartucho`, `res/cartucho-3d-frente.png` do launcher, igual em todos os sistemas), a mesma área do label, recorte pelo centro e, sem capa, o rebaixo vazio no cinza do plástico. Muda na hora ao trocar a capa. Limite: o label do `.p8` em texto (não `.p8.png`) aparece como gerado na prévia.
 - **Remover imagem** apaga a imagem enviada da pasta `Imgs`; se ela era a capa escolhida, o cartucho volta à automática.
 
 ## Arquitetura

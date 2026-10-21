@@ -26,8 +26,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "static/build/.tmp_update/res/fonts/DepartureMono-Regular.otf"
-MOLDE = RAIZ / "src/insertLauncher/res/cartucho-gb.png"
-MOLDE_LABEL = (28, 44, 168, 160)  # cartuchos.json, gb/foco/label
+# O cartucho de Game Boy da marca. Era o molde do GB no launcher, antes de o
+# cartucho 3D ser o unico; ficou aqui so para a marca.
+MOLDE = Path(__file__).resolve().parent / "cartucho-gb.png"
+MOLDE_LABEL = (28, 44, 168, 160)  # area do label no PNG
 ICONES = Path(__file__).resolve().parent / "icones"
 
 # cor: os mesmos valores de src/insertLauncher/tokens.h (tema escuro)
@@ -210,6 +212,14 @@ def boot():
     # bootScreen.c escreve a versao em (20, 450) e a mensagem em (620, 450)
     im = tela()
     marca(im, 220)
+    return im
+
+
+def boot_fundo():
+    """O boot sem o cartucho: o bootScreen desenha por cima o cartucho 3D
+    girando, centrado onde o da marca fica (320, 176)."""
+    im = tela()
+    palavra_marca(im, (W // 2, 220 + 64))
     return im
 
 
@@ -414,6 +424,7 @@ CONECTAR = RAIZ / "src/insertServidor/res/conectar"
 # arquivo: (funcao, modo de cor do original)
 SAIDAS = {
     BOOT / "bootScreen.png": (boot, "RGBA"),
+    BOOT / "bootScreen_fundo.png": (boot_fundo, "RGB"),
     BOOT / "Screen_Off.png": (desligando, "RGBA"),
     BOOT / "Screen_Off_Save.png": (salvando_desligando, "RGB"),
     BOOT / "lowBat.png": (bateria_fraca, "RGBA"),
