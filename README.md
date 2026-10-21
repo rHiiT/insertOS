@@ -1,12 +1,24 @@
-# insertOS
+<p align="center">
+  <img src="docs/ui/telas/capa-giro.gif" width="480" alt="Cartucho do insertOS girando no centro da biblioteca">
+</p>
 
-SO custom para o **Miyoo Mini Plus**, focado nos portáteis da Nintendo (**Game Boy, Game Boy Color, Game Boy Advance**). O PICO-8 saiu do plano até a versão 1.0 e volta depois dela.
+<h1 align="center">insertOS</h1>
 
-A proposta é ser **simples e amigável**: copiar os jogos para o cartão SD e jogar, com bons padrões e cada escolha clara. A biblioteca é um carrossel de cartuchos 3D em pixel art, inspirado na ideia de mídia física. Escolher um jogo é "inserir" o cartucho no console.
+<p align="center"><b>Inserir. Jogar. Desligar. Voltar.</b></p>
 
-> Em desenvolvimento inicial. Ainda não há imagem para instalar. Versão de teste: **0.1.0-alpha.5**: [como instalar](docs/instalacao.md), [mudanças](CHANGELOG.md), [versões](docs/versao.md).
+<p align="center">
+  Um sistema para o <b>Miyoo Mini Plus</b> que devolve aos jogos de<br>
+  <b>Game Boy</b>, <b>Game Boy Color</b> e <b>Game Boy Advance</b> o jeito de cartucho.
+</p>
 
-![Biblioteca do insertOS: cartucho de GBA em foco no carrossel](docs/ui/telas/biblioteca-escuro.png)
+<p align="center">
+  <a href="docs/instalacao.md">Instalar</a> ·
+  <a href="https://github.com/rHiiT/insertOS/releases">Versões</a> ·
+  <a href="CHANGELOG.md">Mudanças</a> ·
+  <a href="README.en.md">English</a>
+</p>
+
+---
 
 ## Desacelerar
 
@@ -19,67 +31,79 @@ Uma fase difícil não se pula: se aprende. A vitória não cai numa chuva de re
 
 Desacelerar não é perder nada. É reencontrar a paciência, o silêncio entre uma partida e outra, e a calma de desligar o console sabendo que ele vai esperar por você exatamente onde você parou.
 
-*Inserir. Jogar. Desligar. Voltar.*
-
 ## Como é
 
-- **Um sistema por vez**, trocado com L1/R1; L2/R2 pulam de letra. Abre no último sistema e no último jogo.
-- **Jogar como no console original**: sem turbo, fast-forward, rewind ou save state; só os botões que o console tinha. Ao inserir o cartucho, uma tela mostra o mapa dos controles enquanto o jogo carrega. MENU salva e volta à biblioteca; reinserir o cartucho retoma de onde parou.
-- **Pixels nítidos**: escala inteira, sem filtro (GB e GBC em 3×, GBA em 2×). As bordas que sobram ganham um fundo desfocado com as cores da capa.
-- **Capas**: imagens da pasta `Imgs` ou busca no SteamGridDB pelo próprio console (um jogo ou todos de uma vez), com a sua chave (só capas quadradas). Sem capa, o cartucho fica sem adesivo.
-- **Conectar celular**: o console cria a própria rede e mostra dois QR codes; o celular gerencia tudo por uma página: enviar e apagar jogos, trocar capas, baixar e repor saves.
-- **Wi-Fi**: em Ajustes, desligado por padrão; lista as redes e a senha se digita num teclado na tela. Serve para buscar capas.
-- **Temas escuro e claro**, paleta zinc, fonte Departure Mono e ícones Lucide.
+**A biblioteca é uma estante de cartuchos.** Cada jogo vira um cartucho em pixel art, com a capa no adesivo, e o do centro gira devagar. Um sistema por vez: L1 e R1 trocam de sistema, L2 e R2 pulam de letra. O console abre no último jogo que você jogou.
 
-## Telas
-
-| Biblioteca (tema claro) | Controles antes do jogo |
+| | |
 |---|---|
-| ![Biblioteca no tema claro com cartucho de GBC](docs/ui/telas/biblioteca-claro.png) | ![Mapa dos controles do GBA ao inserir o cartucho](docs/ui/telas/controles-gba.png) |
-| **Opções do jogo (Y)**: capa, capturas, nota, ocultar e apagar | **Ajustes (X)** |
-| ![Opções do jogo com prévia da capa](docs/ui/telas/opcoes.png) | ![Ajustes: tema, bordas do jogo, Wi-Fi, conectar celular, buscar capas, controles e sobre](docs/ui/telas/ajustes.png) |
-| **Conectar celular**: o console cria a própria rede | **Biblioteca vazia**: A conecta o celular |
-| ![Dois QR codes: entrar na rede do console e abrir a página](docs/ui/telas/conectar.png) | ![Biblioteca vazia com a ação Conectar celular](docs/ui/telas/vazia.png) |
+| ![Biblioteca no tema escuro, com um cartucho de Game Boy Advance no centro](docs/ui/telas/biblioteca-escuro.png) | ![Biblioteca no tema claro, com um cartucho de Game Boy Color no centro](docs/ui/telas/biblioteca-claro.png) |
 
-**No jogo**: pixel perfect com as bordas preenchidas pelo fundo desfocado da capa (cena de exemplo, sem conteúdo de jogo real).
+**Jogar é como no console original.** Sem turbo, sem avanço rápido, sem voltar no tempo e sem estados salvos: só os botões que o aparelho tinha. Ao inserir o cartucho, o mapa dos controles aparece enquanto o jogo carrega. MENU guarda o jogo e volta à estante; inserir de novo continua de onde parou. Desligar também: ao ligar, o jogo está lá.
 
-![Jogo de GBA em 2× com fundo desfocado nas bordas](docs/ui/telas/jogo-bordas.png)
-
-**Wi-Fi (Ajustes)**: redes ao alcance e teclado na tela para a senha.
-
-| Redes | Teclado |
+| | |
 |---|---|
-| ![Lista de redes Wi-Fi com sinal, cadeado e rede conectada](docs/ui/telas/wifi-redes.png) | ![Teclado na tela digitando a senha](docs/ui/telas/wifi-teclado.png) |
+| ![Mapa dos controles do Game Boy Advance ao inserir o cartucho](docs/ui/telas/controles-gba.png) | ![Jogo de Game Boy Advance em pixels nítidos, com as bordas preenchidas pelas cores da capa](docs/ui/telas/jogo-bordas.png) |
 
-**Página do web mobile**: biblioteca e painel do jogo (capa, saves, apagar); a aba Ajustes guarda a chave do SteamGridDB.
+**Pixels nítidos.** O jogo aparece em escala inteira, sem filtro, e as bordas que sobram ganham um fundo desfocado com as cores da capa. Prefere a tela cheia? É um ajuste.
 
-![Página do celular: lista de jogos e painel do jogo](docs/ui/telas/celular.png)
+**O celular cuida do resto.** Em Ajustes › Conectar celular, o console cria a própria rede e mostra um QR code. A câmera do celular entra na rede e a página abre sozinha; na primeira vez, o console pergunta se o celular pode entrar. Pela página você envia jogos, troca capas, guarda e devolve saves, escreve notas e leva as capturas de tela para o celular.
 
-As telas saem do simulador de mesa (`tools/simulador/`) com a biblioteca de exemplo; os labels são gerados, nenhuma arte oficial é distribuída.
+| | |
+|---|---|
+| ![Conectar celular: o QR code da rede do console](docs/ui/telas/conectar.png) | ![Um celular quer entrar: A permite, B recusa](docs/ui/telas/conectar-aprovar.png) |
 
-## Estrutura
+| Biblioteca | Jogo | Capturas |
+|---|---|---|
+| ![Página do celular: a estante de jogos com as capas](docs/ui/telas/celular-biblioteca.png) | ![Página do celular: um jogo com capa, save e nota](docs/ui/telas/celular-jogo.png) | ![Página do celular: as capturas de tela do console](docs/ui/telas/celular-capturas.png) |
+
+**Capas sem esforço.** Com o Wi-Fi ligado e uma chave do [SteamGridDB](https://www.steamgriddb.com), o próprio console busca as capas, de um jogo ou de todos. Ou envie a sua pela página do celular.
+
+**Feito para durar a bateria.** O Wi-Fi fica desligado por padrão e desliga sozinho depois de 5 minutos sem uso. O motor de emulação é próprio e leve: o RetroArch não entra no sistema.
+
+| | |
+|---|---|
+| ![Opções do jogo: capa, capturas, nota, ocultar e apagar](docs/ui/telas/opcoes.png) | ![Ajustes do console](docs/ui/telas/ajustes.png) |
+
+As telas saem do simulador de mesa, com capas criadas para os exemplos. O insertOS não distribui jogos, capas nem BIOS.
+
+## Instalar
+
+O insertOS está em **beta**, a caminho da versão 1.0. O passo a passo, do cartão formatado ao primeiro jogo, está em [**Instalar o insertOS**](docs/instalacao.md). Em resumo:
+
+1. Baixe o zip da versão mais nova em [Versões](https://github.com/rHiiT/insertOS/releases).
+2. Formate um cartão microSD em FAT32 e extraia o zip na raiz dele.
+3. Coloque os jogos em `Roms/GB`, `Roms/GBC` e `Roms/GBA`, ou envie pelo celular depois.
+4. Ligue o console.
+
+O PICO-8 saiu do plano até a 1.0 e volta depois dela.
+
+## Para quem desenvolve
+
+O insertOS é um derivado do [Onion OS](https://github.com/OnionUI/Onion). Do Onion vêm o runtime, o keymon (botões, suspensão, capturas) e a instalação; o launcher, o motor de emulação e a página do celular são novos.
 
 | Caminho | O que é |
 |---|---|
-| `src/insertLauncher/` | Launcher novo (C + SDL 1.2), que substitui o `MainUI` |
-| `src/insertServidor/` | Servidor da tela "Conectar celular": página para o celular enviar jogos, trocar capas e gerenciar saves |
-| `tools/simulador/` | Simulador de mesa: o launcher no PC, para testes de UX e UI |
-| `docs/ux/` | Planejamento de UX e decisões: [atalhos](docs/ux/atalhos.md), [conectar celular](docs/ux/conectar-celular.md), [Wi-Fi](docs/ux/wifi.md), [imagem do jogo](docs/ux/imagem-do-jogo.md) |
-| `docs/ui/` | Sistema visual: [tokens](docs/ui/tokens.md), [marca](docs/ui/marca.md), mockups e telas |
-| `static/build/.tmp_update/res/fonts/` | Fonte Departure Mono (SIL OFL) |
+| [`src/insertLauncher/`](src/insertLauncher) | Launcher (C + SDL 1.2): a estante de cartuchos, Ajustes, Opções do jogo e Conectar celular. Substitui o `MainUI` da Miyoo |
+| [`src/insertMotor/`](src/insertMotor) | Motor de emulação: roda os cores libretro (Gambatte, gpSP, mGBA) sem o RetroArch, com saída pelo blitter 2D do console |
+| [`src/insertServidor/`](src/insertServidor) | Servidor da página do celular (CivetWeb): portal cativo, aprovação do celular no console, jogos, capas, saves e capturas |
+| [`tools/simulador/`](tools/simulador) | Simulador de mesa: o launcher no PC, com a página do celular funcionando de verdade |
+| [`docs/`](docs) | Decisões de UX ([`docs/ux/`](docs/ux)), sistema visual ([`docs/ui/`](docs/ui)), motor ([`docs/motor/`](docs/motor)), registro de uso e versões |
 
-Boot, instalação e carregamento usam a marca do insertOS (`tools/marca/`). O restante (runtime, integração com o RetroArch, emuladores, salvar e retomar) vem do Onion.
-
-## Simulador no PC
-
-O launcher roda no PC numa janela 2× para testes de UX e UI, com a tela Conectar celular funcionando de verdade (o celular na mesma rede abre a página). Detalhes e controles em [`tools/simulador/README.md`](tools/simulador/README.md).
+**Simulador no PC.** O launcher roda numa janela 2×, para testar UX e UI sem o console. Detalhes em [`tools/simulador/README.md`](tools/simulador/README.md).
 
 ```sh
 tools/simulador/roms-exemplo.sh ~/insertos-roms   # biblioteca de exemplo (arquivos vazios)
 tools/simulador/simular.sh ~/insertos-roms
 ```
 
-Compila na imagem Docker `insertos-dev` (`make dev-image`, ver [`docker/README.md`](docker/README.md)) ou com o SDL 1.2 do sistema. Teclas: setas, Espaço = A, Ctrl = B, Shift = X, Alt = Y, `E`/`T` = L1/R1, Tab/Backspace = L2/R2, Esc = MENU.
+Teclas: setas, Espaço = A, Ctrl = B, Shift = X, Alt = Y, `E`/`T` = L1/R1, Tab/Backspace = L2/R2, Esc = MENU.
+
+**Build.** O simulador compila na imagem Docker `insertos-dev` (`make dev-image`, ver [`docker/README.md`](docker/README.md)) ou com o SDL 1.2 do sistema. A imagem para o cartão sai da toolchain do Miyoo:
+
+```sh
+make with-toolchain CMD="release SEM_RA=1"   # zip em release/
+```
 
 ## Créditos e licença
 
