@@ -131,7 +131,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `wifi/conectar` | `rede`, `nova` (rede nova ou senha nova) | `ok`, `senha_errada`, `sem_resposta` ou `erro`; ms |
 | `wifi/esquecer` | `rede` | |
 | `conectar/hotspot_no_ar` | `wifi_de_casa` (estava ligado), `motivo` | `ok` ou `erro`; ms desde que a tela abriu |
-| `conectar/celular_na_rede` | | ms desde que a tela abriu até o primeiro celular aparecer na rede (a tela passa ao QR da página) |
+| `conectar/celular_na_rede` | `origem`: `dhcp` (o dnsmasq entregou o IP) ou `arp` (o celular falou com o console) | ms desde que a tela abriu até o primeiro celular aparecer na rede (a tela passa ao QR da página) |
 | `conectar/conectar_fechado` | | ms com a tela aberta |
 | `conectar/servidor_caiu` | | `falha` |
 
