@@ -195,7 +195,7 @@ mkdir -p $sysdir/logs
 $sysdir/bin/insertServidor --roms /mnt/SDCARD/Roms --web $sysdir/res/conectar \
     --fonte $sysdir/res/fonts/DepartureMono-Regular.otf --estado "$estado" --recentes "$recentes" \
     --chave $config/steamgriddb.key --status "$status_servidor" --porta 80 --res $sysdir/res \
-    --fotos /mnt/SDCARD/Screenshots --logs $sysdir/logs \
+    --logs $sysdir/logs \
     --log $sysdir/logs/insertServidor.log --fuso $config/.tz --relogio --raiz /mnt/SDCARD \
     --portal --celulares $config/insert_celulares --resposta /tmp/insert_conectar_resposta \
     --leases $config/dhcp.leases &

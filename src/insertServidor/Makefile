@@ -40,7 +40,7 @@ run: $(BUILD_DIR)/$(TARGET)
 		--fonte $(FONTE) --estado /tmp/insert_estado.txt \
 		--recentes /tmp/insert_recentes.json --chave /tmp/insert_sgdb.key \
 		--status /tmp/insert_servidor --porta 8080 \
-		--fotos /tmp/insert_fotos --logs /tmp/insert_logs --fuso /tmp/insert_tz \
+		--logs /tmp/insert_logs --fuso /tmp/insert_tz \
 		--raiz /tmp/insert_cartao
 
 clean:

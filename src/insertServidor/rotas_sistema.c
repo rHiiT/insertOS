@@ -96,23 +96,6 @@ static int erro(struct mg_connection *conn, int status, const char *msg)
     return status;
 }
 
-static bool ler_corpo(struct mg_connection *conn, char *buf, size_t n)
-{
-    size_t k = 0;
-    int r;
-    while (k + 1 < n && (r = mg_read(conn, buf + k, n - 1 - k)) > 0)
-        k += r;
-    buf[k] = '\0';
-    return k + 1 < n;
-}
-
-// Campo do corpo (form-urlencoded). Ausente: false e `saida` vazio.
-static bool campo(const char *dados, const char *nome, char *saida, size_t n)
-{
-    *saida = '\0';
-    return dados && mg_get_var(dados, strlen(dados), nome, saida, n) >= 0;
-}
-
 static void evento(const char *msg)
 {
     pthread_mutex_lock(&trava);
@@ -223,93 +206,21 @@ static void espaco(long long *livre, long long *total)
 
 // ------------------------------------------------------------------ ajustes
 //
-// Os mesmos arquivos do console, no mesmo formato:
-// - estado do launcher (--estado): linhas "tema\t<escuro|claro>" e
-//   "imagem\t<pixel|cheia>" entre as outras (carregar_estado). O launcher
-//   grava o que tem na memoria ao abrir o Conectar e rele ao fechar.
-
-static void ler_aparencia(char *tema, size_t nt, char *imagem, size_t nb)
-{
-    snprintf(tema, nt, "escuro");
-    snprintf(imagem, nb, "pixel");
-    FILE *f = fopen(sis.estado, "r");
-    char linha[MAX_CAMINHO + 16];
-    while (f && fgets(linha, sizeof(linha), f)) {
-        linha[strcspn(linha, "\n")] = '\0';
-        if (strncmp(linha, "tema\t", 5) == 0) // como o launcher: o que nao e "claro" e escuro
-            snprintf(tema, nt, "%s", strcmp(linha + 5, "claro") == 0 ? "claro" : "escuro");
-        else if (strncmp(linha, "imagem\t", 7) == 0)
-            snprintf(imagem, nb, "%s", strcmp(linha + 7, "cheia") == 0 ? "cheia" : "pixel");
-    }
-    if (f)
-        fclose(f);
-}
-
-// Troca (ou acrescenta) a linha "<chave>\t..." do estado, sem mexer nas outras.
-static bool gravar_aparencia(const char *chave, const char *valor)
-{
-    char tmp[MAX_CAMINHO + 16], linha[MAX_CAMINHO + 16];
-    size_t n = strlen(chave);
-    snprintf(tmp, sizeof(tmp), "%s.celular", sis.estado);
-    FILE *ent = fopen(sis.estado, "r"), *sai = fopen(tmp, "w");
-    if (!sai) {
-        if (ent)
-            fclose(ent);
-        return false;
-    }
-    bool gravou = false;
-    while (ent && fgets(linha, sizeof(linha), ent)) {
-        if (strncmp(linha, chave, n) == 0 && linha[n] == '\t') {
-            if (gravou)
-                continue;
-            snprintf(linha, sizeof(linha), "%s\t%s\n", chave, valor);
-            gravou = true;
-        }
-        fputs(linha, sai);
-    }
-    if (ent)
-        fclose(ent);
-    if (!gravou)
-        fprintf(sai, "%s\t%s\n", chave, valor);
-    if (fclose(sai) != 0 || rename(tmp, sis.estado) != 0) {
-        remove(tmp);
-        return false;
-    }
-    return true;
-}
+// So leitura: a pagina segue o tema do console (escuro ou claro). Tema e
+// imagem do jogo se mudam no proprio console. O estado do launcher (--estado)
+// tem a linha "tema\t<escuro|claro>" entre as outras (carregar_estado).
 
 static void ajustes_json(texto_t *b)
 {
-    char tema[16], imagem[16];
-    ler_aparencia(tema, sizeof(tema), imagem, sizeof(imagem));
-    tput(b, "\"ajustes\":{\"tema\":\"%s\",\"imagem\":\"%s\"}", tema, imagem);
-}
-
-static int api_ajustes(struct mg_connection *conn)
-{
-    char corpo[256], tema[16], imagem[16];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)))
-        return erro(conn, 400, "Pedido inválido.");
-    bool t = campo(corpo, "tema", tema, sizeof(tema)), b = campo(corpo, "imagem", imagem, sizeof(imagem));
-    if (!t && !b)
-        return erro(conn, 400, "Pedido inválido.");
-    if ((t && strcmp(tema, "escuro") != 0 && strcmp(tema, "claro") != 0) ||
-        (b && strcmp(imagem, "pixel") != 0 && strcmp(imagem, "cheia") != 0))
-        return erro(conn, 400, "Ajuste inválido.");
-    pthread_mutex_lock(&trava);
-    bool feito = (!t || gravar_aparencia("tema", tema)) && (!b || gravar_aparencia("imagem", imagem));
-    if (feito && t)
-        registrar_evento(false, "Tema: %s", tema);
-    if (feito && b)
-        registrar_evento(false, "Imagem do jogo: %s", imagem);
-    pthread_mutex_unlock(&trava);
-    if (!feito)
-        return erro(conn, 500, "Não deu para gravar o ajuste no cartão.");
-    texto_t r = {0};
-    tput(&r, "{");
-    ajustes_json(&r);
-    tput(&r, "}");
-    return json(conn, &r);
+    const char *tema = "escuro";
+    FILE *f = fopen(sis.estado, "r");
+    char linha[MAX_CAMINHO + 16];
+    while (f && fgets(linha, sizeof(linha), f))
+        if (strncmp(linha, "tema\t", 5) == 0) // como o launcher: o que nao e "claro" e escuro
+            tema = strncmp(linha + 5, "claro", 5) == 0 ? "claro" : "escuro";
+    if (f)
+        fclose(f);
+    tput(b, "\"ajustes\":{\"tema\":\"%s\"}", tema);
 }
 
 // ------------------------------------------------------------------ md5
@@ -670,8 +581,6 @@ int rotas_sistema(struct mg_connection *conn, bool autenticado)
         return erro(conn, 401, "Digite o PIN que aparece no console.");
     if (get && strcmp(uri, "/api/sistema") == 0)
         return api_sistema(conn);
-    if (post && strcmp(uri, "/api/sistema/ajustes") == 0)
-        return api_ajustes(conn);
     if (!sis.raiz)
         return erro(conn, 404, "Indisponível neste console.");
     if (post && strcmp(uri, "/api/sistema/bios") == 0)

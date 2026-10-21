@@ -43,11 +43,11 @@ O nome `insertOS-XXXX` usa o fim do MAC: dois consoles na mesma sala não se con
 
 | Aba | O que faz |
 |---|---|
-| **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (Automática, Gerada, Do cartão se houver imagem), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), saves e estados com **Baixar**, **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar também os saves, a nota e o manual") e **Fechar** no fim (devolve o foco ao nome do jogo). Cada jogo mostra também as horas jogadas ("12 h · jogado há 3 dias") e "oculto"; o painel tem nome no console, versões anteriores do save, manual e nota e **Ocultar no console**. Ver [Biblioteca e saves](#biblioteca-e-saves) |
+| **Jogos** | Lista por sistema, com **Buscar jogo** no topo: a busca filtra pelo nome em todos os sistemas (ignora maiúsculas e acentos) e mostra o sistema de cada resultado; com a busca ativa, os botões de sistema somem. Tocar num jogo abre: capa (**Do cartão**, se houver imagem, ou **Sem capa**; um jogo em "Automática" no console aparece como o que mostra), **Enviar imagem** (a página reduz para até 384 px e converte para PNG antes de mandar), o save com **Baixar** (o estado não sai pela página: serve só para o console voltar ao ponto exato), **Enviar save** (GB, GBC e GBA), **Apagar jogo** (com "apagar também os saves e a nota") e **Fechar** no fim (devolve o foco ao nome do jogo). Cada jogo mostra também as horas jogadas ("12 h · jogado há 3 dias") e "oculto"; o painel tem nome no console, versões anteriores do save, nota e **Ocultar no console**. Ver [Biblioteca e saves](#biblioteca-e-saves) |
 | **Enviar** | Vários jogos de uma vez, um por pedido, numa fila. O quadro do topo mostra o total ("2 de 5 · 18 MB"), a barra do lote inteiro e **Cancelar**, que aborta o envio atual e os que faltam (o servidor apaga o `.parcial`); cada arquivo tem a própria barra e o resultado. Escolher mais jogos no meio entra na mesma fila. Cada arquivo vai para a pasta do sistema pela extensão (`Roms/GB`, `GBC`, `GBA`; o PICO-8 saiu até a versão 1.0 e volta depois dela). Recusa o que não é jogo, arquivo vazio e jogo que já está no cartão |
-| **Fotos** | Capturas de tela do console (MENU + R1), em grade de duas colunas, da mais nova para a mais antiga, com o nome (do jogo ou "Biblioteca") e a data. Tocar abre a foto grande, com **Baixar** e **Apagar** (pede confirmação) e **Fechar**. Sem fotos: "Nenhuma foto ainda. No console, segure MENU e aperte R1 para guardar o que está na tela." Ver [Fotos](#fotos) |
-| **Ajustes** | **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)), chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
-| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre), **Aparência** (tema e imagem do jogo) e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-e-bios)). Depois, chave do SteamGridDB e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+| **Ajustes** | No topo, o estado do console (versão, bateria, espaço livre) e **BIOS do GBA** (ver [Sistema](#sistema-estado-ajustes-e-bios)). Depois, chave do SteamGridDB, **Saves** (**Baixar todos os saves** e **Restaurar backup**, ver [Backup dos saves](#backup-dos-saves)) e **Baixar diagnóstico** (ver [Diagnóstico](#diagnóstico)). Chave da API do SteamGridDB: **Salvar chave** (vira **Trocar chave** com uma salva) e **Remover** (pede confirmação); mostra só o final da chave salva. Um texto explica que as capas são buscadas pelo console quando o Wi-Fi dele está ligado (Ajustes › Wi-Fi, no console), em Ajustes › Buscar capas ou Opções do jogo › Buscar capa: pela rede do console não há internet |
+
+> **Saíram da página em 2026-10-21** (decisão do usuário): a aba **Fotos** (as capturas seguem no console, em Capturas), o **manual** do jogo (fotos e PDF), **Aparência** (tema e imagem do jogo: mudam só no console; a página segue o tema dele), a capa **Automática** e o download do **estado**. As rotas `/api/fotos`, `/api/foto`, `/api/foto/apagar`, `/api/jogo/manual*` e `POST /api/sistema/ajustes` saíram do servidor; `GET /api/save` só entrega `tipo=saves`. Manuais já enviados ficam no cartão em `Roms/.insertos/jogos/<id>/manual/` e saem ao apagar o jogo com os saves.
 
 Avisos e estados da página:
 
@@ -74,7 +74,7 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
 
 ## Biblioteca e saves
 
-> 2026-10-08. Nome de exibição, horas jogadas, manual e nota, ocultar, backup e versões dos saves. Rotas em `src/insertServidor/rotas_biblioteca.c`; regras comuns ao launcher em `src/insertLauncher/biblioteca.c` e `atividade.c`. No console, ver [biblioteca-console.md](biblioteca-console.md).
+> 2026-10-08. Nome de exibição, horas jogadas, nota, ocultar, backup e versões dos saves. Rotas em `src/insertServidor/rotas_biblioteca.c`; regras comuns ao launcher em `src/insertLauncher/biblioteca.c` e `atividade.c`. No console, ver [biblioteca-console.md](biblioteca-console.md).
 
 ### Onde cada coisa fica no cartão
 
@@ -83,7 +83,6 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
 | Nome de exibição | `Roms/.insertos/nomes`, `<id>\t<nome>` por linha | Junto dos jogos: sobrevive a atualizações (que mexem em `.tmp_update`) e vai junto se as ROMs mudarem de cartão. O ponto inicial deixa a pasta fora da biblioteca |
 | Jogos ocultos | `Roms/.insertos/ocultos`, um `<id>` por linha | Idem |
 | Nota | `Roms/.insertos/jogos/<id>/nota.txt` (UTF-8, até 16 KB) | Uma pasta por jogo, legível por quem abrir o cartão no PC |
-| Manual | `Roms/.insertos/jogos/<id>/manual/<arquivo>` | Idem; o nome do arquivo enviado é mantido ("Manual (2).pdf" se repetir) |
 | Versões do save | `Saves/CurrentProfile/saves/.historico/<core>/<save>.srm/<AAAAMMDD-HHMMSS>.srm` (data UTC) | Ao lado dos saves, fora das pastas de core que o RetroArch lê |
 | Horas jogadas | Só leitura: `Saves/CurrentProfile/play_activity/play_activity_db.sqlite` (playActivity do Onion) | — |
 
@@ -103,11 +102,10 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
 - Consulta: soma de `play_time` por `rom.file_path` e o maior `updated_at` (fim da partida). Partida em andamento (`play_time` nulo) não conta. Caminhos antigos absolutos (`/mnt/SDCARD/Roms/...`) também valem.
 - A `libsqlite3` é aberta com `dlopen` (`libsqlite3.so.0`, a de `.tmp_update/lib`): sem ela ou sem o banco, nada aparece e nada quebra.
 
-### Manual e nota
+### Nota
 
-- **Adicionar fotos ou PDF** (vários de uma vez, com progresso): `.pdf`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.heic`, `.heif`, até 64 MB cada. Cada arquivo tem **Ver** (foto num quadro por cima; PDF numa aba nova), **Baixar** e **Apagar** (pede confirmação).
-- **Nota**: texto livre ("Senhas, dicas, onde você parou…"), **Salvar nota**; vazia apaga. No console ela aparece em Opções do jogo › Nota. O PDF não abre no console (por enquanto).
-- Apagar o jogo com "apagar também os saves, a nota e o manual" leva a pasta inteira do jogo e o histórico de versões; sem marcar, a nota e o manual ficam (servem se o jogo voltar).
+- **Nota**: texto livre ("Senhas, dicas, onde você parou…"), **Salvar nota**; vazia apaga. No console ela aparece em Opções do jogo › Nota.
+- Apagar o jogo com "apagar também os saves e a nota" leva a pasta inteira do jogo e o histórico de versões; sem marcar, a nota fica (serve se o jogo voltar).
 
 ### Ocultar
 
@@ -137,21 +135,18 @@ Apagar, trocar capa e registrar recentes usam o mesmo código (`src/insertLaunch
 
 | Rota | Faz |
 |---|---|
-| `GET /api/biblioteca` | Cada jogo ganha `original` (nome do arquivo limpo), `nome_proprio`, `oculto`, `nota`, `manual` (quantos arquivos) e, se jogado, `segundos` e `ultima` |
-| `GET /api/jogo?jogo=` | `{"nota","manual":[{arquivo,tamanho,tipo}],"versoes":[{core,save,versao,tamanho,data,atual}]}` |
+| `GET /api/biblioteca` | Cada jogo ganha `original` (nome do arquivo limpo), `nome_proprio`, `oculto`, `nota` e, se jogado, `segundos` e `ultima` |
+| `GET /api/jogo?jogo=` | `{"nota","versoes":[{core,save,versao,tamanho,data,atual}]}` |
 | `POST /api/jogo/nome` | `jogo`, `nome` → `{"nome","nome_proprio"}` |
 | `POST /api/jogo/ocultar` | `jogo`, `oculto=1\|0` |
 | `POST /api/jogo/nota` | `jogo`, `nota` (vazia apaga) |
-| `POST /api/jogo/manual?jogo=` | multipart, vários arquivos → `{"recebidos","arquivos":[{nome,erro}]}` |
-| `GET /api/jogo/manual?jogo=&arquivo=[&baixar=1]` | o arquivo, `inline` ou anexo |
-| `POST /api/jogo/manual/apagar` | `jogo`, `arquivo` |
 | `GET /api/saves/versao?jogo=&core=&versao=` | a versão como anexo ("Tetris 20261008-173200.srm") |
 | `POST /api/saves/versao/restaurar` | `jogo`, `core`, `versao` |
 | `GET /api/saves/backup` | o zip |
 | `POST /api/saves/backup/analisar` | multipart (o zip) → `{"arquivos","jogos","substitui","total_ignorados","ignorados":[{nome,motivo}],"token"}` |
 | `POST /api/saves/backup/restaurar` | `token` → `{"restaurados","jogos","ignorados",...}`; 404 se o token não vale mais |
 
-Sem sessão, 401. Nomes de arquivo passam por `nome_seguro` (sem `/`, `\`, ponto inicial ou controle); manual só da pasta do jogo e sem links. Mudanças de nome, oculto, versões e backup contam como mudança na biblioteca (`seq`): o launcher relê ao fechar a tela. Envios do manual e do backup aparecem em `enviando` no status.
+Sem sessão, 401. Nomes de arquivo passam por `nome_seguro` (sem `/`, `\`, ponto inicial ou controle). Mudanças de nome, oculto, versões e backup contam como mudança na biblioteca (`seq`): o launcher relê ao fechar a tela. O envio do backup aparece em `enviando` no status.
 
 ## Relógio pelo celular
 
@@ -177,13 +172,9 @@ O servidor responde `{"ajustado":true|false}`:
 
 > Saiu da página na alpha.7 (decidido em 2026-10-09): as redes se escolhem no console, em Ajustes › Wi-Fi (teclado na tela; ver [wifi.md](wifi.md)). O servidor não tem mais `--wifi` nem as rotas `/api/redes`. O arquivo (`/appconfigs/wpa_supplicant.conf`) segue sendo lido e gravado só pelo `insert_wifi.sh`.
 
-## Fotos
+## Fotos (removido)
 
-- Pasta: `/mnt/SDCARD/Screenshots`, onde o keymon grava as capturas do MENU + R1 (`<jogo>_000.png`, `insertLauncher_000.png` na biblioteca).
-- `GET /api/fotos` → `{"fotos":[{"nome","tamanho","data"}]}`, da mais nova para a mais antiga (data de modificação).
-- `GET /api/foto?nome=<arquivo>` serve o PNG; com `baixar=1`, como anexo. A miniatura é o próprio arquivo, reduzido pelo navegador (`loading="lazy"`, recorte 4:3).
-- `POST /api/foto/apagar` com `nome`.
-- Só arquivos `.png` comuns da própria pasta: nada de `/`, `..`, ocultos, subpastas ou links (400 para nome inválido, 404 para o que não existe).
+> Saiu da página em 2026-10-21. As capturas (MENU + R1) seguem no console, em Capturas.
 
 ## Diagnóstico
 
@@ -218,18 +209,9 @@ Cartão "Console" no topo de Ajustes: **Versão** (`.tmp_update/onionVersion/ver
 
 **Enviar confere o espaço antes de começar.** Ao escolher jogos, a página pede o estado e soma os jogos escolhidos com o que ainda falta da fila; se não couber (deixando 32 MB para saves e capturas), nada entra na fila e o erro fica: "Não cabe no cartão. Estes 3 jogos somam 48,0 MB e há 20,0 MB livres. Apague jogos que não usa ou escolha menos." Sem resposta do console, segue (o servidor recusa o que não couber).
 
-### Ajustes espelhados
+### Tema da página
 
-O celular grava **nos mesmos arquivos e no mesmo formato** que o console usa:
-
-| Ajuste | Onde | Formato |
-|---|---|---|
-| Tema (Escuro, Claro) | estado do launcher (`.tmp_update/config/insertLauncher.state`) | linha `tema<TAB>escuro\|claro`; as outras linhas ficam como estão |
-| Imagem do jogo (Pixel perfect, Tela cheia) | o mesmo estado | linha `imagem<TAB>pixel\|cheia` (como o `gravar_imagem` do menu rápido) |
-
-- Rotas: `POST /api/sistema/ajustes` com `tema` e/ou `imagem`. Valor fora da lista: 400. Devolve `{"ajustes":{…}}`. (Os perfis de desempenho saíram na alpha.7: o processador fica na economia fixa.)
-- Na página: botões lado a lado (o escolhido preenchido) com uma linha que explica o valor; tema e imagem mostram "Vale no console ao fechar Conectar celular." e acendem o aviso fixo de mudanças.
-- **Quando vale no console**: o launcher grava o estado dele ao abrir o Conectar (o celular parte do que está na tela) e, ao fechar, relê só as linhas `tema` e `imagem` (`reler_aparencia`), sem mexer no foco das pilhas; o tema novo é aplicado na hora. Também relê se o console desligar com a tela aberta, antes de gravar o estado. 
+A página segue o tema do console (`GET /api/sistema` → `"ajustes":{"tema":"escuro|claro"}`, lido da linha `tema` do estado do launcher). Tema e imagem do jogo mudam só no console: a seção Aparência e `POST /api/sistema/ajustes` saíram em 2026-10-21.
 
 ### BIOS do GBA
 
@@ -293,7 +275,7 @@ Status do servidor (`/tmp/insert_servidor`, `chave=valor` por linha, gravado num
 - O launcher só desenha o que lê nos dois arquivos. Se o script morrer, a tela mostra erro; se travar, o launcher encerra o grupo de processos após 5 s.
 - `seq` no status do servidor conta mudanças na biblioteca: com `seq > 0`, o launcher reescaneia ao fechar a tela, mantendo o foco de cada sistema no mesmo jogo.
 - A chave do SteamGridDB vai para `.tmp_update/config/steamgriddb.key` (600). O hotspot guarda nome e senha em `.tmp_update/config/insert_hotspot`. A rota antiga `/api/wifi` (uma rede só, que apagava as outras) saiu em 2026-10-07; desde 2026-10-08 as redes voltam pela seção "Redes Wi-Fi do console", que guarda várias no formato do `insert_wifi.sh`.
-- Argumentos do servidor para os recursos de 2026-10-08: `--fotos <pasta>`, `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
+- Argumentos do servidor para os recursos de 2026-10-08: `--logs <pasta>` (zip), `--log <arquivo>` (registro do que mudou no sistema), `--fuso <.tz>` e `--relogio`. O simulador (`tools/simulador/conectar.sh`) usa a pasta de dados dele para tudo e `INSERT_RELOGIO_ARQ=<dados>/relogio.txt`.
 
 ## Fora do escopo desta etapa
 

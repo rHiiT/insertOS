@@ -99,7 +99,7 @@ void remover_recente(const char *arquivo, const char *rom);
 
 // Apaga a ROM, a imagem da Imgs, a entrada nos recentes, o nome escolhido, a
 // marca de oculto e, se pedido, os saves (com o historico de versoes), a nota
-// e o manual. A escolha de capa sai junto quando quem chama regrava as capas
+// e a pasta do jogo (com o manual de versoes antigas). A escolha de capa sai junto quando quem chama regrava as capas
 // sem o jogo.
 void apagar_arquivos_do_jogo(const char *rom, bool com_saves, const char *arq_recentes);
 
@@ -109,7 +109,7 @@ void apagar_arquivos_do_jogo(const char *rom, bool com_saves, const char *arq_re
 //   nomes                    "<id>\t<nome>" por linha: nome de exibicao escolhido
 //   ocultos                  "<id>" por linha: jogos fora do carrossel
 //   jogos/<id>/nota.txt      anotacao de texto (senhas, dicas)
-//   jogos/<id>/manual/       fotos e PDF do manual
+//   jogos/<id>/manual/       fotos e PDF do manual (versoes antigas; so sai ao apagar)
 // <id> e o caminho relativo a pasta de ROMs ("GB/Tetris (World).gb"). Fica
 // na pasta Roms, e nao em .tmp_update, para sobreviver a atualizacoes do
 // sistema e ir junto quando os jogos mudam de cartao; o ponto inicial a deixa
@@ -132,10 +132,9 @@ void carregar_metadados(jogo_t *jogos, int n);
 bool gravar_nome(const char *rom, const char *nome);
 bool gravar_oculto(const char *rom, bool oculto);
 
-// <roms>/.insertos/jogos/<id> e, dentro dela, nota.txt e manual/.
+// <roms>/.insertos/jogos/<id> e, dentro dela, nota.txt.
 void pasta_do_jogo(const char *rom, char *saida, size_t n);
 void caminho_nota(const char *rom, char *saida, size_t n);
-void pasta_manual(const char *rom, char *saida, size_t n);
 // Nota inteira em `saida` (ate n - 1 bytes); false se nao ha nota.
 bool ler_nota(const char *rom, char *saida, size_t n);
 // Texto vazio apaga a nota.

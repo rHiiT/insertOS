@@ -5,9 +5,9 @@
 // fechar a tela. Serve uma pagina para o navegador do celular: enviar e
 // apagar jogos, trocar capa, baixar e repor saves, guardar a chave do
 // SteamGridDB (as capas de la o proprio console busca, com Wi-Fi ligado; na
-// rede do console nao ha internet), ver e apagar as capturas de tela, baixar os registros num zip e
-// acertar o relogio pela hora do celular. Nome de exibicao, ocultar, nota e
-// manual, versoes do save e backup de todos os saves: rotas_biblioteca.c.
+// rede do console nao ha internet), baixar os registros num zip e acertar o
+// relogio pela hora do celular. Nome de exibicao, ocultar, nota, versoes do
+// save e backup de todos os saves: rotas_biblioteca.c.
 //
 // Acesso: na rede do console, o celular e reconhecido pelo MAC e o console
 // aprova cada celular novo uma vez (celulares.c). Fora dela (simulador), ou
@@ -27,7 +27,7 @@
 //
 // Uso: insertServidor --roms <pasta> --web <pasta> --fonte <otf> --estado <arq>
 //        [--porta 80] [--recentes <arq>] [--chave <arq>] [--status <arq>]
-//        [--res <res do launcher>] [--fotos <pasta>]
+//        [--res <res do launcher>]
 //        [--logs <pasta>] [--log <arq>] [--fuso <arq .tz>] [--relogio] [--raiz <cartao>]
 //        [--portal] [--endereco insertos.lan] [--celulares <arq>] [--resposta <arq>]
 //        [--leases <arq>]
@@ -71,7 +71,6 @@
 #define TENTATIVAS_PIN 5  // erros antes de trocar o PIN
 #define MAX_ENVIO_ARQS 64 // arquivos por envio
 #define MAX_ENVIOS 8      // envios ao mesmo tempo (o CivetWeb roda 8 threads)
-#define MAX_FOTOS 1000    // o keymon numera ate _999 por nome
 #define MAX_ZIP_ARQS 256
 #define MAX_ZIP_TOTAL (20 << 20)    // diagnostico: 20 MB no maximo
 #define MAX_ZIP_ARQ (4 << 20)       // por arquivo; maior que isso, so o final
@@ -962,8 +961,9 @@ static int api_save_get(struct mg_connection *conn, const char *query)
     if (i >= 0)
         prefixo_saves(jogos[i].caminho, prefixo, sizeof(prefixo));
     pthread_mutex_unlock(&trava);
-    // So arquivos do proprio jogo, numa pasta de core, em saves ou states
-    if (i < 0 || (strcmp(tipo, "saves") != 0 && strcmp(tipo, "states") != 0) || !nome_seguro(core) ||
+    // So saves do proprio jogo, numa pasta de core. O estado (states/) so serve
+    // para o console voltar ao ponto exato e nao sai pela pagina.
+    if (i < 0 || strcmp(tipo, "saves") != 0 || !nome_seguro(core) ||
         !nome_seguro(arquivo) || strncmp(arquivo, prefixo, strlen(prefixo)) != 0)
         return erro(conn, 404, "Save não encontrado.");
     char caminho[MAX_CAMINHO * 3], cabecalho[MAX_CAMINHO + 64];
@@ -1321,100 +1321,6 @@ static int api_relogio(struct mg_connection *conn)
     reg_pedido_texto("iana", iana);
     pthread_mutex_unlock(&trava);
     return json_ajustado(conn, hora || fuso);
-}
-
-// -------------------------------------------------------------------- fotos
-//
-// Capturas de tela do keymon (MENU + R1): PNG em --fotos, "<jogo>_000.png".
-// So arquivos .png da propria pasta, sem subpastas nem ocultos.
-
-typedef struct {
-    char nome[MAX_NOME];
-    long long tamanho, data;
-} foto_t;
-
-static bool caminho_da_foto(const char *nome, char *caminho, size_t n)
-{
-    size_t k = strlen(nome);
-    if (!cfg.fotos || !nome_seguro(nome) || k < 5 || strcasecmp(nome + k - 4, ".png") != 0)
-        return false;
-    snprintf(caminho, n, "%s/%s", cfg.fotos, nome);
-    struct stat st;
-    return lstat(caminho, &st) == 0 && S_ISREG(st.st_mode);
-}
-
-static int mais_nova(const void *a, const void *b)
-{
-    const foto_t *x = a, *y = b;
-    if (x->data != y->data)
-        return x->data < y->data ? 1 : -1;
-    return strcmp(y->nome, x->nome);
-}
-
-static int api_fotos(struct mg_connection *conn)
-{
-    foto_t *fotos = calloc(MAX_FOTOS, sizeof(foto_t));
-    int n = 0;
-    DIR *d = cfg.fotos ? opendir(cfg.fotos) : NULL;
-    struct dirent *e;
-    while (d && n < MAX_FOTOS && (e = readdir(d))) {
-        char caminho[MAX_CAMINHO * 2];
-        struct stat st;
-        if (!caminho_da_foto(e->d_name, caminho, sizeof(caminho)) || stat(caminho, &st) != 0)
-            continue;
-        snprintf(fotos[n].nome, sizeof(fotos[n].nome), "%.*s", MAX_NOME - 1, e->d_name); // nome_seguro: cabe
-        fotos[n].tamanho = st.st_size;
-        fotos[n].data = st.st_mtime;
-        n++;
-    }
-    if (d)
-        closedir(d);
-    qsort(fotos, n, sizeof(foto_t), mais_nova);
-    buf_t b = {0};
-    bput(&b, "{\"fotos\":[");
-    for (int i = 0; i < n; i++) {
-        bput(&b, "%s{\"nome\":", i ? "," : "");
-        bstr(&b, fotos[i].nome);
-        bput(&b, ",\"tamanho\":%lld,\"data\":%lld}", fotos[i].tamanho, fotos[i].data);
-    }
-    bput(&b, "]}");
-    free(fotos);
-    return json(conn, &b);
-}
-
-// ?nome=<arquivo>; com baixar=1 vai como anexo (Content-Disposition).
-static int api_foto_get(struct mg_connection *conn, const char *query)
-{
-    char nome[MAX_NOME], baixar[4] = "", caminho[MAX_CAMINHO * 2], cabecalho[MAX_NOME + 64] = "";
-    if (!campo(query, "nome", nome, sizeof(nome)) || !nome_seguro(nome))
-        return erro(conn, 400, "Pedido inválido.");
-    if (!caminho_da_foto(nome, caminho, sizeof(caminho)))
-        return erro(conn, 404, "Foto não encontrada.");
-    campo(query, "baixar", baixar, sizeof(baixar));
-    if (strcmp(baixar, "1") == 0) {
-        for (char *c = nome; *c; c++)
-            if (*c == '"')
-                *c = '_';
-        snprintf(cabecalho, sizeof(cabecalho), "Content-Disposition: attachment; filename=\"%s\"\r\n", nome);
-    }
-    mg_send_mime_file2(conn, caminho, "image/png", cabecalho);
-    return 200;
-}
-
-static int api_foto_apagar(struct mg_connection *conn)
-{
-    char corpo[MAX_NOME * 3 + 16], nome[MAX_NOME], caminho[MAX_CAMINHO * 2];
-    if (!ler_corpo(conn, corpo, sizeof(corpo)) || !campo(corpo, "nome", nome, sizeof(nome)) || !nome_seguro(nome))
-        return erro(conn, 400, "Pedido inválido.");
-    if (!caminho_da_foto(nome, caminho, sizeof(caminho)))
-        return erro(conn, 404, "Foto não encontrada.");
-    if (remove(caminho) != 0)
-        return erro(conn, 500, "Não deu para apagar a foto.");
-    sync();
-    pthread_mutex_lock(&trava);
-    registrar_evento(false, "Foto apagada");
-    pthread_mutex_unlock(&trava);
-    return ok(conn);
 }
 
 // -------------------------------------------------------------- diagnostico
@@ -1776,12 +1682,6 @@ static int rotear(struct mg_connection *conn, void *dados)
         return api_sgdb(conn);
     if (post && strcmp(uri, "/api/relogio") == 0)
         return api_relogio(conn);
-    if (get && strcmp(uri, "/api/fotos") == 0)
-        return api_fotos(conn);
-    if (get && strcmp(uri, "/api/foto") == 0)
-        return api_foto_get(conn, query);
-    if (post && strcmp(uri, "/api/foto/apagar") == 0)
-        return api_foto_apagar(conn);
     if (get && strcmp(uri, "/api/diagnostico") == 0)
         return api_diagnostico(conn);
     return erro(conn, 404, "Página não encontrada.");
@@ -1861,8 +1761,6 @@ int main(int argc, char **argv)
             cfg.porta = v;
         else if (strcmp(k, "--res") == 0)
             cfg.res = v;
-        else if (strcmp(k, "--fotos") == 0)
-            cfg.fotos = v;
         else if (strcmp(k, "--logs") == 0)
             cfg.logs = v;
         else if (strcmp(k, "--log") == 0)
@@ -1881,7 +1779,7 @@ int main(int argc, char **argv)
     if (!cfg.roms || !cfg.web || !cfg.fonte || !cfg.estado) {
         fprintf(stderr, "uso: %s --roms <pasta> --web <pasta> --fonte <otf> --estado <arq> [--porta 80] "
                         "[--recentes <arq>] [--chave <arq>] [--status <arq>] [--res <pasta>] "
-                        "[--fotos <pasta>] [--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>] "
+                        "[--logs <pasta>] [--log <arq>] [--fuso <arq>] [--relogio] [--raiz <pasta>] "
                         "[--portal] [--endereco <nome>] [--celulares <arq>] [--resposta <arq>] [--leases <arq>]\n",
                 argv[0]);
         return 2;
