@@ -123,9 +123,118 @@ bool som_ligado(void)
     return ligado;
 }
 
+// ---------------------------------------------------------------- mixer (comum)
+
+typedef struct {
+    const amostra_t *a;
+    size_t pos;
+} voz_t;
+
+static voz_t vozes[VOZES];
+
+// Soma `n` quadros (no maximo BLOCO) de cada voz ativa em `saida` e avanca; devolve se havia algo.
+// Quem chama segura a trava das vozes.
+static bool misturar(int16_t *saida, size_t n)
+{
+    int32_t acc[BLOCO * 2];
+    memset(acc, 0, sizeof(acc));
+    bool algo = false;
+    for (int i = 0; i < VOZES; i++) {
+        voz_t *v = &vozes[i];
+        if (!v->a)
+            continue;
+        algo = true;
+        size_t resta = v->a->n - v->pos, q = resta < n ? resta : n;
+        const int16_t *src = v->a->quadros + v->pos * 2;
+        for (size_t k = 0; k < q * 2; k++)
+            acc[k] += src[k];
+        v->pos += q;
+        if (v->pos >= v->a->n)
+            v->a = NULL;
+    }
+    for (size_t k = 0; k < n * 2; k++)
+        saida[k] = (int16_t)(acc[k] > 32767 ? 32767 : acc[k] < -32768 ? -32768
+                                                                      : acc[k]);
+    return algo;
+}
+
+// Lugar de uma voz nova: a livre, ou a que ja vai mais adiantada
+static voz_t *voz_para_nova(void)
+{
+    int mais_velha = 0;
+    for (int i = 0; i < VOZES; i++) {
+        if (!vozes[i].a)
+            return &vozes[i];
+        if (vozes[i].pos > vozes[mais_velha].pos)
+            mais_velha = i;
+    }
+    return &vozes[mais_velha];
+}
+
+// Qual amostra toca para `som` (o mover gira entre tres afinacoes e respeita o intervalo); -1: nenhuma
+static int escolher_amostra(som_t som)
+{
+    if (!ligado || som >= SOM_NUM)
+        return -1;
+    int idx = (int)som;
+    if (som == SOM_MOVER) {
+        static Uint32 ultimo;
+        static int rodizio;
+        Uint32 agora = SDL_GetTicks();
+        if (ultimo && agora - ultimo < INTERVALO_MOVER_MS)
+            return -1;
+        ultimo = agora;
+        rodizio = (rodizio + 1) % 3;
+        if (rodizio > 0)
+            idx = SOM_NUM + rodizio - 1; // mover2 e mover3
+    }
+    return amostras[idx].quadros ? idx : -1;
+}
+
 #ifndef PLATFORM_MIYOOMINI
 
-// PC: sem dispositivo; o simulador navega em silencio
+// ------------------------------------------------------------------ PC (simulador)
+//
+// O mesmo mixer, tocado pelo audio do SDL (callback). Abre no primeiro som; se o PC nao tiver
+// audio, fica mudo.
+
+static bool pc_tentou, pc_aberto;
+
+static void pc_callback(void *dados, Uint8 *fluxo, int bytes)
+{
+    (void)dados;
+    int16_t *saida = (int16_t *)fluxo;
+    size_t quadros = (size_t)bytes / 4;
+    while (quadros > 0) {
+        size_t n = quadros < BLOCO ? quadros : BLOCO;
+        misturar(saida, n); // sem voz sai silencio
+        saida += n * 2;
+        quadros -= n;
+    }
+}
+
+static void pc_abrir(void)
+{
+    pc_tentou = true;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+        registro_evento(REG_LAUNCHER, "som_falhou", "erro=%d motivo=%s", 1, SDL_GetError());
+        return;
+    }
+    SDL_AudioSpec quero;
+    memset(&quero, 0, sizeof(quero));
+    quero.freq = TAXA;
+    quero.format = AUDIO_S16SYS;
+    quero.channels = 2;
+    quero.samples = 1024; // ~21 ms
+    quero.callback = pc_callback;
+    if (SDL_OpenAudio(&quero, NULL) != 0) {
+        registro_evento(REG_LAUNCHER, "som_falhou", "erro=%d motivo=%s", 1, SDL_GetError());
+        return;
+    }
+    pc_aberto = true;
+    SDL_PauseAudio(0);
+}
+
 void som_ligar(bool liga)
 {
     ligado = liga;
@@ -133,26 +242,44 @@ void som_ligar(bool liga)
 
 void som_tocar(som_t som)
 {
-    (void)som;
+    int idx = escolher_amostra(som);
+    if (idx < 0)
+        return;
+    if (!pc_tentou)
+        pc_abrir();
+    if (!pc_aberto)
+        return;
+    SDL_LockAudio();
+    voz_t *v = voz_para_nova();
+    v->a = &amostras[idx];
+    v->pos = 0;
+    SDL_UnlockAudio();
 }
 
 void som_fechar(void)
 {
+    if (pc_aberto)
+        SDL_CloseAudio();
+    pc_aberto = false;
 }
 
 #else
 
-typedef struct {
-    const amostra_t *a;
-    size_t pos;
-} voz_t;
+// ------------------------------------------------------------------ aparelho
 
 static pthread_t thread;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t acorda = PTHREAD_COND_INITIALIZER;
-static voz_t vozes[VOZES];
 static bool thread_viva, sair;
 static int fd = -1;
+
+static bool ha_voz(void)
+{
+    for (int i = 0; i < VOZES; i++)
+        if (vozes[i].a)
+            return true;
+    return false;
+}
 
 // Resultado da abertura, passado da thread para o laco (o registro roda so no laco)
 static volatile int abertura_ms = -1;  // >= 0: abriu (ms)
@@ -220,39 +347,6 @@ static bool escrever(const int16_t *dados, size_t bytes)
     return true;
 }
 
-static bool ha_voz(void)
-{
-    for (int i = 0; i < VOZES; i++)
-        if (vozes[i].a)
-            return true;
-    return false;
-}
-
-// Soma um bloco de cada voz ativa (com a trava) e avanca; devolve se havia algo.
-static bool misturar(int16_t *saida)
-{
-    int32_t acc[BLOCO * 2];
-    memset(acc, 0, sizeof(acc));
-    bool algo = false;
-    for (int i = 0; i < VOZES; i++) {
-        voz_t *v = &vozes[i];
-        if (!v->a)
-            continue;
-        algo = true;
-        size_t resta = v->a->n - v->pos, n = resta < BLOCO ? resta : BLOCO;
-        const int16_t *src = v->a->quadros + v->pos * 2;
-        for (size_t k = 0; k < n * 2; k++)
-            acc[k] += src[k];
-        v->pos += n;
-        if (v->pos >= v->a->n)
-            v->a = NULL;
-    }
-    for (int k = 0; k < BLOCO * 2; k++)
-        saida[k] = (int16_t)(acc[k] > 32767 ? 32767 : acc[k] < -32768 ? -32768
-                                                                      : acc[k]);
-    return algo;
-}
-
 static void *saida(void *arg)
 {
     (void)arg;
@@ -289,7 +383,7 @@ static void *saida(void *arg)
             }
             falhou = false;
         }
-        bool algo = misturar(bloco);
+        bool algo = misturar(bloco, BLOCO);
         ultimo_som = agora_ms();
         pthread_mutex_unlock(&trava);
         bool ok = algo && escrever(bloco, sizeof(bloco));
@@ -350,37 +444,15 @@ static void registrar_abertura(void)
 
 void som_tocar(som_t som)
 {
-    if (!ligado || som >= SOM_NUM)
+    int idx = escolher_amostra(som);
+    if (idx < 0)
         return;
     registrar_abertura();
-    int idx = (int)som;
-    if (som == SOM_MOVER) {
-        static Uint32 ultimo;
-        static int rodizio;
-        Uint32 agora = SDL_GetTicks();
-        if (ultimo && agora - ultimo < INTERVALO_MOVER_MS)
-            return;
-        ultimo = agora;
-        rodizio = (rodizio + 1) % 3;
-        if (rodizio > 0)
-            idx = SOM_NUM + rodizio - 1; // mover2 e mover3
-    }
-    if (!amostras[idx].quadros)
-        return;
     iniciar_thread();
     if (!thread_viva)
         return;
     pthread_mutex_lock(&trava);
-    int livre = -1, mais_velha = 0;
-    for (int i = 0; i < VOZES; i++) {
-        if (!vozes[i].a) {
-            livre = i;
-            break;
-        }
-        if (vozes[i].pos > vozes[mais_velha].pos)
-            mais_velha = i;
-    }
-    voz_t *v = &vozes[livre >= 0 ? livre : mais_velha]; // sem vaga, troca a que ja vai mais adiantada
+    voz_t *v = voz_para_nova();
     v->a = &amostras[idx];
     v->pos = 0;
     pthread_cond_signal(&acorda);

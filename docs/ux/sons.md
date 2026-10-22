@@ -32,7 +32,7 @@ Os botões tocam em **qualquer tela do launcher** (um gancho só, em `som_da_tec
 - `src/insertLauncher/som.c`: carrega os WAVs (48 kHz, estéreo, 16 bits) depois do primeiro quadro e toca por uma **thread** com um mixer de 4 vozes; o laço da interface só empilha o pedido e nunca espera o dispositivo.
 - O dispositivo é o `/dev/dsp` do `audioserver`, o mesmo caminho do motor. O `runtime.sh` sobe o `audioserver` em segundo plano e abre o launcher com o `libpadsp` no `LD_PRELOAD`; o launcher tira essa variável do próprio ambiente ao abrir, para os processos que ele inicia (Wi-Fi, curl) não herdarem a biblioteca.
 - O dispositivo abre no primeiro som e fecha depois de 5 s sem som. Se não abrir (ou parar de consumir), o launcher fica mudo, tenta de novo no máximo a cada 2 s e grava um evento; a navegação segue igual.
-- No PC (simulador) o som é desligado.
+- No PC (simulador) o mesmo mixer toca pelo áudio do SDL (callback, aberto no primeiro som); sem placa de som, fica mudo. Para testar sem alto-falante: `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=/tmp/saida.raw` grava o que tocaria (PCM 16 bits, estéreo, 48 kHz).
 
 ## Registro (docs/registro.md)
 
