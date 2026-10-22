@@ -93,6 +93,8 @@ bool menu_rapido_jogo(void)
     print_debug("Menu rapido: aberto");
 
     int t_pausado = getMilliseconds();
+    // O painel grava menu_rapido_pronto ao aparecer: a diferenca dos dois mono e a espera de quem apertou
+    registro_evento("keymon", "menu_rapido_abrindo", "motor=%d pausar_ms=%d", motor, t_pausado - t_abrir);
     fflush(NULL);
     pid_t painel = fork();
     if (painel == 0) {

@@ -810,9 +810,11 @@ launch_game_postprocess() {
     launch_path="$2"
     rompath="$3"
 
+    t_pp0=$(registro_ms)
     # De volta a economia (apps mexem no governor); sem o script, o ondemand
     # de sempre do Onion
     $sysdir/script/desempenho.sh aplicar || echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    t_pp1=$(registro_ms)
 
     # Reset flags
     rm /tmp/stay_awake 2> /dev/null
@@ -821,8 +823,10 @@ launch_game_postprocess() {
     if [ $is_game -eq 1 ]; then
         cd $sysdir
         playActivity stop "$rompath"
+        t_pp2=$(registro_ms)
         # O jogo gravou: a versao nova do save entra no historico
         [ -x "$insert_launcher" ] && "$insert_launcher" --historico "$rompath"
+        t_pp3=$(registro_ms)
 
         # Remove appended configs
         cleanup_appendconfig "$launch_path"
@@ -843,6 +847,9 @@ launch_game_postprocess() {
             done
         fi
 
+        # Onde vao os ms entre jogo_fechado e o launcher (volta para a biblioteca)
+        registro runtime volta_fases "economia_ms=$((t_pp1 - t_pp0))" "atividade_ms=$((t_pp2 - t_pp1))" \
+            "historico_ms=$((t_pp3 - t_pp2))" "resto_ms=$(($(registro_ms) - t_pp3))"
         set_prev_state "game"
         check_off_order "End_Save"
     else

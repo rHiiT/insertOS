@@ -1,11 +1,29 @@
 // Registro de uso no launcher (registro_launcher.h).
 #include "registro_launcher.h"
 
+#include <SDL/SDL.h>
 #include <stdio.h>
 #include <string.h>
 
 static const char *tela_atual; // sempre um texto fixo de quem chama
 static long long tela_desde;
+static unsigned laco_t;                        // origem do laco atual (reg_laco)
+static const char *pronta_tela, *pronta_antes; // tela que mudou e ainda nao foi apresentada
+static unsigned pronta_t;
+
+void reg_laco(unsigned t)
+{
+    laco_t = t;
+}
+
+void reg_apresentada(void)
+{
+    if (!pronta_tela)
+        return;
+    registro_resultado(REG_LAUNCHER, "tela_pronta", NULL, (long long)SDL_GetTicks() - pronta_t, "tela=%s anterior=%s",
+                       pronta_tela, pronta_antes);
+    pronta_tela = NULL;
+}
 
 void reg_tela(const char *tela)
 {
@@ -13,9 +31,13 @@ void reg_tela(const char *tela)
     if (tela == tela_atual || (tela_atual && strcmp(tela, tela_atual) == 0))
         return;
     long long agora = registro_inicio();
-    if (tela_atual) // a primeira (biblioteca ao abrir) ja esta no launcher_aberto
+    if (tela_atual) { // a primeira (biblioteca ao abrir) ja esta no launcher_aberto
+        pronta_tela = tela;
+        pronta_antes = tela_atual;
+        pronta_t = laco_t;
         registro_resultado(REG_LAUNCHER, "tela_aberta", NULL, agora - tela_desde, "tela=%s anterior=%s", tela,
                            tela_atual);
+    }
     tela_atual = tela;
     tela_desde = agora;
 }

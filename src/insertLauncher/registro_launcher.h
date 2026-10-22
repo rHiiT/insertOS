@@ -12,6 +12,13 @@
 // quanto tempo ela ficou aberta); chamar de novo com a mesma nao custa nada.
 void reg_tela(const char *tela);
 
+// Tempo de resposta de cada tela ("tela_pronta"): da tecla (ou do inicio do laco, se a
+// tela mudou sem tecla, como as que fecham sozinhas) ate o primeiro quadro da tela nova
+// na tela. reg_laco(t) marca essa origem (SDL_GetTicks): chamar no topo do laco e de novo
+// quando um evento chegar. reg_apresentada() vai logo depois de apresentar() o quadro.
+void reg_laco(unsigned t);
+void reg_apresentada(void);
+
 // Imagem que nao abriu (PNG estragado, formato que o SDL_image do aparelho
 // nao le). Grava uma vez por arquivo seguido: o cache do carrossel pede a
 // mesma capa de novo a cada volta.

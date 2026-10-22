@@ -2645,6 +2645,7 @@ static bool esperar_evento(SDL_Event *ev, Uint32 ms)
 
 static int modo_menu_rapido(int argc, char **argv)
 {
+    long long t_painel = registro_inicio();
     if (argc < 5) {
         fprintf(stderr, "uso: %s --menu-rapido <pasta-res> <fonte.otf> <arquivo-estado> [--fb <dispositivo>] "
                         "[--fundo <imagem>] [--jogo <rom>]\n",
@@ -2719,6 +2720,7 @@ static int modo_menu_rapido(int argc, char **argv)
     const char *captura = getenv("INSERT_CAPTURA");
     char pendente[256];
     size_t n_pendente = 0;
+    bool primeiro_painel = true;
     while (menu_rapido_aberto()) {
         SDL_BlitSurface(fundo, NULL, screen, NULL);
         menu_rapido_desenhar();
@@ -2726,6 +2728,10 @@ static int modo_menu_rapido(int argc, char **argv)
             fb_escrever(screen);
         else
             apresentar();
+        if (primeiro_painel) { // do inicio deste processo (o keymon acabou de dar o fork) ao painel na tela
+            primeiro_painel = false;
+            registro_resultado(REG_LAUNCHER, "menu_rapido_pronto", NULL, registro_fim(t_painel), "no_jogo=%d", dispositivo != NULL);
+        }
 
         if (dispositivo) {
             struct pollfd p = {STDIN_FILENO, POLLIN, 0};
@@ -2920,6 +2926,7 @@ int main(int argc, char **argv)
     Uint32 espera_ms = 0; // SDL_Delay dado ao fim do quadro anterior (registro de navegacao)
     while (!sair) {
         Uint32 t_topo = SDL_GetTicks();
+        reg_laco(t_topo);
         SDL_Event ev;
         bool ocioso = anim == ANIM_NENHUMA && !letra_na_tela && !primeiro_quadro && !sim_repetir() &&
                       !controles_jogo_contando() && !girando;
@@ -2941,6 +2948,7 @@ int main(int argc, char **argv)
         }
         // Parado, o launcher dorme ate o proximo botao: CPU livre e menos bateria.
         if (ocioso ? SDL_WaitEvent(&ev) : SDL_PollEvent(&ev)) {
+            reg_laco(SDL_GetTicks()); // parado, t_topo foi antes da espera: a origem e a tecla
             do {
                 if (ev.type == SDL_QUIT)
                     sair = true;
@@ -3524,6 +3532,7 @@ int main(int argc, char **argv)
         if (primeiro_quadro)
             parar_boot_animado(); // o cartucho do boot gira ate aqui
         apresentar();
+        reg_apresentada();
 
         if (primeiro_quadro) {
             fprintf(stderr, "[perf] primeiro quadro: %u ms desde o inicio, %d jogos\n", (unsigned)registro_fim(t_inicio),
