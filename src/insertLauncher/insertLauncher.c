@@ -48,6 +48,7 @@
 #include "remapear.h"
 #include "sgdb.h"
 #include "simulador.h"
+#include "som.h"
 #include "tokens.h"
 #include "wifi.h"
 
@@ -98,6 +99,7 @@ static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito
 // Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
 // tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
 bool imagem_cheia = false;
+static bool sons_ligados = true; // Ajustes > Sons; guardado no estado (linha "sons")
 // Opcoes > Jogar do inicio: so este jogo abre sem carregar o ponto salvo. Vale
 // ate o cartucho entrar (gerar_fundo_jogo cria /tmp/insert_sem_retomar).
 static bool jogar_do_inicio = false;
@@ -258,6 +260,10 @@ static int carregar_estado(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
+        if (tab && strncmp(linha, "sons\t", 5) == 0) {
+            sons_ligados = strcmp(tab + 1, "desligados") != 0;
+            continue;
+        }
         if (tab && strncmp(linha, "imagem\t", 7) == 0) {
             imagem_cheia = strcmp(tab + 1, "cheia") == 0 || strcmp(tab + 1, "borrada") == 0; // "borrada": estado da build de teste
             continue;
@@ -286,6 +292,34 @@ static int carregar_estado(const char *arquivo)
     return sistema;
 }
 
+// Som de cada botao, em qualquer tela: direcional e L2/R2 movem, A confirma, B volta,
+// L1/R1 trocam de pilha. Quem tem som proprio (inserir, ejetar) toca por cima, na animacao.
+static void som_da_tecla(SDLKey k)
+{
+    switch (k) {
+    case BTN_UP:
+    case BTN_DOWN:
+    case BTN_LEFT:
+    case BTN_RIGHT:
+    case BTN_L2:
+    case BTN_R2:
+        som_tocar(SOM_MOVER);
+        break;
+    case BTN_A:
+        som_tocar(SOM_CONFIRMAR);
+        break;
+    case BTN_B:
+        som_tocar(SOM_VOLTAR);
+        break;
+    case BTN_L1:
+    case BTN_R1:
+        som_tocar(SOM_SISTEMA);
+        break;
+    default:
+        break;
+    }
+}
+
 static void salvar_estado(const char *arquivo, int sistema)
 {
     FILE *f = arquivo ? fopen(arquivo, "w") : NULL;
@@ -294,6 +328,7 @@ static void salvar_estado(const char *arquivo, int sistema)
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
     fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
+    fprintf(f, "sons\t%s\n", sons_ligados ? "ligados" : "desligados");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -1214,6 +1249,7 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e imagem trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_IMAGEM,
+               AJ_SONS,
                AJ_WIFI,
                AJ_CONECTAR,
                AJ_CAPAS,
@@ -1221,9 +1257,9 @@ typedef enum { AJ_TEMA,
                AJ_ARMAZENAMENTO,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Wi-Fi", "Conectar celular",
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Sons", "Wi-Fi", "Conectar celular",
                                                   "Buscar capas", "Controles", "Armazenamento", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR,
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_VOLUME, IC_WIFI, IC_CELULAR,
                                                    IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
@@ -1238,6 +1274,8 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_IMAGEM:
         return imagem_cheia ? "Amplia ao máximo, sem distorcer."
                             : "Escala inteira: pixels nítidos.";
+    case AJ_SONS:
+        return "Sons ao navegar e inserir cartuchos.";
     case AJ_WIFI:
         return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
@@ -1272,6 +1310,8 @@ static void desenhar_ajustes(int selecionado)
             snprintf(valor, sizeof(valor), "< %s >", imagem_cheia ? "Tela cheia" : "Pixel perfect");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else if (i == AJ_SONS)
+            snprintf(valor, sizeof(valor), "< %s >", sons_ligados ? "Ligados" : "Desligados");
         else if (i == AJ_WIFI) {
             char resumo[48];
             wifi_resumo(resumo, sizeof(resumo));
@@ -1293,7 +1333,7 @@ static void desenhar_ajustes(int selecionado)
             y += n * AJUDA_LINHA + ESPACO_2;
         }
     }
-    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM;
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM && selecionado != AJ_SONS;
     desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
 }
 
@@ -2774,6 +2814,9 @@ static int modo_menu_rapido(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    // O runtime.sh abre o launcher com o libpadsp no LD_PRELOAD (sons: som.c). Ele ja esta
+    // carregado; sem a variavel, os processos que o launcher inicia nao herdam a biblioteca.
+    unsetenv("LD_PRELOAD");
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--fundo-jogo") == 0)
@@ -2958,7 +3001,8 @@ int main(int argc, char **argv)
                 if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
-                giro_botao_apertado();         // o cartucho 3D do centro volta a girar
+                giro_botao_apertado(); // o cartucho 3D do centro volta a girar
+                som_da_tecla(k);
                 if (controles_jogo_aberto()) { // mapa dos controles antes do jogo
                     cj_resposta_t cj = controles_jogo_tecla(k);
                     if (cj == CJ_JOGAR)
@@ -3076,6 +3120,13 @@ int main(int argc, char **argv)
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
                         imagem_cheia = !imagem_cheia;
                         registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d", imagem_cheia);
+                    }
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_SONS) {
+                        sons_ligados = !sons_ligados;
+                        som_ligar(sons_ligados);
+                        registro_evento(REG_LAUNCHER, "sons_trocados", "ligados=%d", sons_ligados);
+                        salvar_estado(arq_estado, sistema);
+                        som_tocar(SOM_CONFIRMAR); // ao ligar, o som mostra como fica (desligado, nao toca)
                     }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
@@ -3534,6 +3585,10 @@ int main(int argc, char **argv)
             registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", registro_fim(t_inicio),
                                "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
                                tema == &TEMA_CLARO ? "claro" : "escuro");
+            // Depois do primeiro quadro: ler os WAVs nao atrasa a abertura
+            som_iniciar(argv[2], sons_ligados);
+            if (anim == ANIM_EJETAR) // voltando de um jogo: o cartucho sobe
+                som_tocar(SOM_EJETAR);
         }
 
         if (anim == ANIM_ALINHAR && prog >= 1) { // de frente: agora desce
@@ -3551,6 +3606,7 @@ int main(int argc, char **argv)
                 girando = true; // o proximo quadro recalcula (so a biblioteca gira)
             }
             if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
+                som_tocar(SOM_INSERIR);
                 controles_jogo_abrir(sistema, !captura);
                 controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
                 apresentar();
