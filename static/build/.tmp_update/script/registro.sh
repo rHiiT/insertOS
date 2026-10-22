@@ -163,7 +163,27 @@ registro_bateria() {
         read -r _rb_nivel 2> /dev/null < /tmp/percBat
         ;;
     esac
-    registro "$1" bateria "momento=$2" "nivel=${_rb_nivel:--1}" "tensao_mv=${_rb_tensao:--1}" "carregando=${_rb_carga:--1}"
+    registro "$1" bateria "momento=$2" "nivel=${_rb_nivel:--1}" "tensao_mv=${_rb_tensao:--1}" "carregando=${_rb_carga:--1}" \
+        $(registro_cpu)
+}
+
+# CPU em ticks (100/s), sempre acumulada: o custo vem da diferenca entre dois eventos. batmon_ticks soma o
+# proprio batmon e os filhos que ele esperou (cada axp_test que ele chama); cpu_total e cpu_ocioso sao
+# do sistema todo. Mede se o batmon pesa (ele chama o axp_test a cada 1 s para ver se carrega).
+registro_cpu() {
+    _rc_pid=""
+    for _rc_d in /proc/[0-9]*; do
+        read -r _rc_n 2> /dev/null < "$_rc_d/comm" && [ "$_rc_n" = batmon ] && _rc_pid=${_rc_d#/proc/} && break
+    done
+    if [ -n "$_rc_pid" ]; then
+        _rc_s=$(cat "/proc/$_rc_pid/stat" 2> /dev/null)
+        _rc_s=${_rc_s#*) }
+        _rc_b=$(set -- $_rc_s && echo $((${12:-0} + ${13:-0} + ${14:-0} + ${15:-0})))
+        echo "batmon_ticks=${_rc_b:--1}"
+    fi
+    read -r _rc_x _rc_u _rc_n _rc_s _rc_i _rc_w _rc_q _rc_r _rc_z 2> /dev/null < /proc/stat
+    echo "cpu_total=$((${_rc_u:-0} + ${_rc_n:-0} + ${_rc_s:-0} + ${_rc_i:-0} + ${_rc_w:-0} + ${_rc_q:-0} + ${_rc_r:-0}))"
+    echo "cpu_ocioso=$((${_rc_i:-0} + ${_rc_w:-0}))"
 }
 
 # Chamado como comando (nao com "."): grava um evento e sai

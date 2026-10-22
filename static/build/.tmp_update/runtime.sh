@@ -163,8 +163,12 @@ main() {
     registro_bateria runtime ligado &
     # Bateria a cada 5 min em qualquer estado (jogo, biblioteca, suspenso): o %/hora sai de uma sessao
     # longa, sem depender de abrir e fechar jogo. A analise separa os estados pela linha do tempo.
+    # Abaixo de 20% o intervalo cai para 1 min: o fim da descarga e onde o medidor e a tensao divergem.
     (
-        while sleep 300; do
+        while true; do
+            _bat=100
+            read -r _bat 2> /dev/null < /tmp/percBat
+            if [ "${_bat:-100}" -lt 20 ] 2> /dev/null; then sleep 60; else sleep 300; fi
             registro_bateria runtime periodico
             sync # descarregar ate apagar: sem isso o ultimo ponto da curva fica no cache e se perde
         done
