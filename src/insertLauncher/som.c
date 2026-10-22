@@ -43,9 +43,9 @@ typedef struct {
     size_t n;         // numero de quadros
 } amostra_t;
 
-static const char *ARQUIVOS[SOM_NUM + 2] = {"mover1", "confirmar", "voltar", "sistema", "inserir", "ejetar", "mover2", "mover3"};
-#define MOVER_EXTRA 2 // mover2 e mover3 ficam depois dos seis nomes de som_t
-static amostra_t amostras[SOM_NUM + MOVER_EXTRA];
+static const char *ARQUIVOS[SOM_NUM] = {"mover", "sistema", "confirmar", "voltar", "abrir", "ligar", "desligar",
+                                        "aviso", "apagar", "sucesso", "erro", "inserir", "ejetar"};
+static amostra_t amostras[SOM_NUM];
 static bool ligado = true;
 static bool carregado;
 
@@ -108,7 +108,7 @@ void som_iniciar(const char *res, bool liga)
         return;
     carregado = true;
     int faltou = 0;
-    for (int i = 0; i < SOM_NUM + MOVER_EXTRA; i++) {
+    for (int i = 0; i < SOM_NUM; i++) {
         char caminho[512];
         snprintf(caminho, sizeof(caminho), "%s/sons/%s.wav", res, ARQUIVOS[i]);
         if (!ler_wav(caminho, &amostras[i]))
@@ -171,24 +171,40 @@ static voz_t *voz_para_nova(void)
     return &vozes[mais_velha];
 }
 
-// Qual amostra toca para `som` (o mover gira entre tres afinacoes e respeita o intervalo); -1: nenhuma
+// Qual amostra toca para `som` (o mover respeita o intervalo do direcional segurado); -1: nenhuma
 static int escolher_amostra(som_t som)
 {
     if (!ligado || som >= SOM_NUM)
         return -1;
-    int idx = (int)som;
     if (som == SOM_MOVER) {
         static Uint32 ultimo;
-        static int rodizio;
         Uint32 agora = SDL_GetTicks();
         if (ultimo && agora - ultimo < INTERVALO_MOVER_MS)
             return -1;
         ultimo = agora;
-        rodizio = (rodizio + 1) % 3;
-        if (rodizio > 0)
-            idx = SOM_NUM + rodizio - 1; // mover2 e mover3
     }
-    return amostras[idx].quadros ? idx : -1;
+    return amostras[som].quadros ? (int)som : -1;
+}
+
+// Pedido do quadro (som_marcar): um so, o de maior prioridade
+static som_t pedido_som;
+static som_prio_t pedido_prio;
+
+void som_marcar(som_t som, som_prio_t prio)
+{
+    if (prio >= pedido_prio) {
+        pedido_som = som;
+        pedido_prio = prio;
+    }
+}
+
+void som_resolver(void)
+{
+    if (!pedido_prio)
+        return;
+    som_t som = pedido_som;
+    pedido_prio = 0;
+    som_tocar(som);
 }
 
 #ifndef PLATFORM_MIYOOMINI

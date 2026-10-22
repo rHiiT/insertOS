@@ -9,14 +9,33 @@
 #include <stdbool.h>
 
 typedef enum {
-    SOM_MOVER, // direcional: 3 variacoes de afinacao em rodizio, para o tique nao cansar
-    SOM_CONFIRMAR,
-    SOM_VOLTAR,
-    SOM_SISTEMA, // L1/R1: troca de pilha
-    SOM_INSERIR, // o cartucho entra no console
-    SOM_EJETAR,
+    SOM_MOVER,     // cursor: direcional, saltar de letra
+    SOM_SISTEMA,   // L1/R1: troca de pilha de sistema
+    SOM_CONFIRMAR, // A
+    SOM_VOLTAR,    // B, fechar painel ou tela
+    SOM_ABRIR,     // abrir painel ou tela (Ajustes, Opcoes, subtelas)
+    SOM_LIGAR,     // alternar para ligado/ativo (Sons, Wi-Fi, tema claro, tela cheia)
+    SOM_DESLIGAR,  // alternar para desligado
+    SOM_AVISO,     // pede confirmacao antes de algo que nao volta (apagar, ocultar, jogar do inicio)
+    SOM_APAGAR,    // o item foi apagado ou ocultado
+    SOM_SUCESSO,   // terminou bem (capa aplicada, rede conectada)
+    SOM_ERRO,      // nao deu ou nao pode (sem internet, senha errada, nada para abrir)
+    SOM_INSERIR,   // o cartucho entra no console
+    SOM_EJETAR,    // o cartucho sai (volta de um jogo)
     SOM_NUM
 } som_t;
+
+// Um som por quadro. Quem trata a tecla, a tela e o resultado pede o seu com a prioridade do que
+// o motivou; no fim do quadro toca o de maior prioridade (empate: o ultimo pedido). Assim apertar
+// A e abrir uma tela toca "abrir" uma vez so, e a capa aplicada toca "sucesso" e nao o "voltar"
+// da tela que fecha.
+typedef enum {
+    SOM_PRIO_TECLA = 1,     // o que o botao faz sozinho: mover, confirmar, voltar, trocar sistema
+    SOM_PRIO_TELA = 2,      // uma tela abriu ou fechou
+    SOM_PRIO_RESULTADO = 3, // o que a acao resultou: ligar/desligar, aviso, apagar, sucesso, erro
+} som_prio_t;
+void som_marcar(som_t som, som_prio_t prio);
+void som_resolver(void); // chamar uma vez por quadro, depois de desenhar
 
 // Carrega os WAVs de `res`/sons e liga o som (`ligado`). Nao abre o dispositivo: isso
 // acontece no primeiro som, numa thread, para nunca segurar o primeiro quadro nem a tecla.
@@ -26,7 +45,8 @@ void som_iniciar(const char *res, bool ligado);
 void som_ligar(bool ligado);
 bool som_ligado(void);
 
-// Nao bloqueia. Varios sons ao mesmo tempo se misturam (ate 4). No PC e sem efeito.
+// Toca na hora, sem passar pela prioridade (inserir/ejetar, que vem das animacoes). Nao bloqueia.
+// Varios sons ao mesmo tempo se misturam (ate 4).
 void som_tocar(som_t som);
 
 // Encerra a thread de saida (sem esperar o dispositivo).

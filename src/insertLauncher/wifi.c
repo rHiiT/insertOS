@@ -25,6 +25,7 @@
 
 #include "interface.h"
 #include "keymap.h"
+#include "som.h"
 #include "teclado.h"
 #include "wifi.h"
 
@@ -526,6 +527,8 @@ static void atualizar(void)
             valor("alvo", hex, sizeof(hex));
             de_hex(hex, falha_rede, sizeof(falha_rede));
         }
+        if (strcmp(op, "conectar") == 0 && (falha[0] || etapa_e("conectado")))
+            som_marcar(falha[0] ? SOM_ERRO : SOM_SUCESSO, SOM_PRIO_RESULTADO);
         if (strcmp(op, "conectar") == 0 && !falha[0] && etapa_e("conectado")) {
             char rede[WIFI_SSID];
             rede_do_status(rede, sizeof(rede));
@@ -651,8 +654,10 @@ bool wifi_tecla(SDLKey k)
     else if (k == BTN_DOWN && sel < max)
         sel++;
     else if (sel == 0 && (k == BTN_A || k == BTN_LEFT || k == BTN_RIGHT)) {
-        if (interrompivel())
+        if (interrompivel()) {
             ligar_wifi(!ligado);
+            som_marcar(ligado ? SOM_DESLIGAR : SOM_LIGAR, SOM_PRIO_RESULTADO);
+        }
     }
     else if (sel > 0 && k == BTN_A && interrompivel())
         escolher(&redes[sel - 1]);

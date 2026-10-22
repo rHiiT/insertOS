@@ -10,6 +10,7 @@
 #include "interface.h"
 #include "keymap.h"
 #include "registro_launcher.h"
+#include "som.h"
 
 #define CAPTURAS_MAX 999 // NNN tem tres digitos; mais que isso o resto fica de fora
 #define NOME_MAX 128
@@ -137,6 +138,7 @@ static void apagar_atual(void)
     if (remove(caminho) != 0) {
         confirmando = false;
         erro_apagar = true;
+        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
         liberar_imagem();
         return;
     }
@@ -145,6 +147,7 @@ static void apagar_atual(void)
     memmove(&lista[atual], &lista[atual + 1], (total - atual - 1) * sizeof(*lista));
     total--;
     confirmando = false;
+    som_marcar(SOM_APAGAR, SOM_PRIO_RESULTADO);
     if (total == 0) {
         capturas_fechar(); // era a ultima: volta as Opcoes
         return;
@@ -167,8 +170,10 @@ void capturas_tecla(SDLKey k)
         capturas_fechar();
     else if (k == BTN_A)
         hud = !hud;
-    else if (k == BTN_X)
+    else if (k == BTN_X) {
         confirmando = true;
+        som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO);
+    }
     else if ((k == BTN_LEFT || k == BTN_L1) && atual > 0) {
         atual--;
         carregar_atual();

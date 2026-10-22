@@ -72,7 +72,7 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | `sons_trocados` | `ligados` | Ajustes › Sons |
 | `som_aberto` | `ms` | ms que o launcher levou para abrir o `/dev/dsp` no primeiro som (e de novo depois de 5 s sem som) |
 | `som_falhou` | `erro`, `motivo` | O `/dev/dsp` não abriu ou parou de consumir; uma vez por falha, o launcher segue mudo e tenta de novo a cada 2 s |
-| `som_arquivos` | `faltando` | Quantos dos 8 WAVs de `res/sons` não foram lidos |
+| `som_arquivos` | `faltando` | Quantos dos 13 WAVs de `res/sons` não foram lidos |
 | `bordas_trocadas` | `desfoque`: 0 ou 1 | |
 | `cartucho_trocado` | `sistema`, `estilo` (chave do sistema cujo modelo passa a valer) | |
 | `capa_trocada` | `sistema`, `nome`, `capa` (Opções do jogo) | |
