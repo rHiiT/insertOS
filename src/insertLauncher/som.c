@@ -43,8 +43,8 @@ typedef struct {
     size_t n;         // numero de quadros
 } amostra_t;
 
-static const char *ARQUIVOS[SOM_NUM] = {"mover", "sistema", "confirmar", "voltar", "abrir", "ligar", "desligar",
-                                        "aviso", "apagar", "sucesso", "erro", "inserir", "ejetar"};
+static const char *ARQUIVOS[SOM_NUM] = {"mover", "sistema", "confirmar", "voltar", "abrir", "ligar", "desligar", "aviso", "apagar",
+                                        "sucesso", "erro", "inserir", "ejetar", "limite", "boot", "adeus", "suspender", "acordar"};
 static amostra_t amostras[SOM_NUM];
 static bool ligado = true;
 static bool carregado;
@@ -171,6 +171,21 @@ static voz_t *voz_para_nova(void)
     return &vozes[mais_velha];
 }
 
+bool som_nome(const char *nome, som_t *som)
+{
+    for (int i = 0; i < SOM_NUM; i++)
+        if (strcmp(nome, ARQUIVOS[i]) == 0) {
+            *som = (som_t)i;
+            return true;
+        }
+    return false;
+}
+
+unsigned som_duracao_ms(som_t som)
+{
+    return som < SOM_NUM ? (unsigned)(amostras[som].n * 1000 / TAXA) : 0;
+}
+
 // Qual amostra toca para `som` (o mover respeita o intervalo do direcional segurado); -1: nenhuma
 static int escolher_amostra(som_t som)
 {
@@ -251,6 +266,15 @@ static void pc_abrir(void)
     SDL_PauseAudio(0);
 }
 
+bool som_abriu(void)
+{
+    return pc_aberto;
+}
+
+void som_tentar_logo(void)
+{
+}
+
 void som_ligar(bool liga)
 {
     ligado = liga;
@@ -301,6 +325,8 @@ static bool ha_voz(void)
 static volatile int abertura_ms = -1;  // >= 0: abriu (ms)
 static volatile int abertura_erro;     // != 0: errno da falha
 static volatile bool abertura_avisada; // ja gravou o evento de erro uma vez
+static volatile bool abriu_uma_vez;    // o dispositivo ja abriu
+static volatile Uint32 retentar_ms = TENTAR_DE_NOVO_MS;
 
 static Uint32 agora_ms(void)
 {
@@ -336,6 +362,7 @@ static bool abrir_dispositivo(void)
     }
     abertura_ms = (int)(agora_ms() - t0);
     abertura_erro = 0;
+    abriu_uma_vez = true;
     return true;
 }
 
@@ -384,7 +411,7 @@ static void *saida(void *arg)
             continue;
         }
         if (fd < 0) {
-            if (falhou && agora_ms() - ultima_falha < TENTAR_DE_NOVO_MS) {
+            if (falhou && agora_ms() - ultima_falha < retentar_ms) {
                 memset(vozes, 0, sizeof(vozes)); // em silencio ate poder tentar de novo
                 continue;
             }
@@ -431,6 +458,16 @@ static void iniciar_thread(void)
         thread_viva = true;
         pthread_detach(thread); // nunca esperamos por ela: o dispositivo pode nao responder
     }
+}
+
+bool som_abriu(void)
+{
+    return abriu_uma_vez;
+}
+
+void som_tentar_logo(void)
+{
+    retentar_ms = 150;
 }
 
 void som_ligar(bool liga)

@@ -10,6 +10,7 @@
 
 #include "interface.h"
 #include "keymap.h"
+#include "som.h"
 #include "teclado.h"
 
 #define COLUNAS 10
@@ -140,9 +141,11 @@ teclado_resultado_t teclado_tecla(SDLKey k)
         t.camada = (t.camada + 1) % NUM_CAMADAS;
         break;
     case BTN_Y:
+        som_marcar(SOM_CONFIRMAR, SOM_PRIO_TECLA); // um espaco entra como qualquer letra
         inserir(' ');
         break;
     case BTN_START:
+        som_marcar(SOM_CONFIRMAR, SOM_PRIO_TECLA);
         return confirmar();
     case BTN_B: {
         // Com texto, apaga. Vazio, volta, mas so num toque novo: segurar B

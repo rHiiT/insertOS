@@ -43,6 +43,9 @@
 #define MENU_RAPIDO_ESTADO "/mnt/SDCARD/.tmp_update/config/insertLauncher.state"
 #endif
 #define MENU_RAPIDO_FONTE MENU_RAPIDO_RES "/fonts/DepartureMono-Regular.otf"
+// Sons do painel, em teste (docs/ux/sons.md): so com este arquivo o jogo pausado nao e calado e o painel toca
+#define MENU_RAPIDO_SOM_MARCA "/mnt/SDCARD/.tmp_update/config/.somMenuRapido"
+#define SOM_LIBPADSP "/mnt/SDCARD/miyoo/lib/libpadsp.so"
 #define MENU_RAPIDO_ESPERA_MS 100 // entre olhadas no painel enquanto nenhum botao chega
 #define MENU_RAPIDO_FIM_MS 2000   // o painel tem isso para sair sozinho; depois, SIGKILL
 
@@ -61,6 +64,21 @@ static void _menu_rapido_esperar(pid_t pid, int ms)
 // Abre o painel e so volta quando ele fecha. Devolve se o MENU ainda esta
 // apertado: o soltar dele chega depois, no laco do keymon, como fim de combo.
 // Sem RetroArch ou com um fb fora do comum, nada acontece (true: o MENU segue).
+// Sons do sistema que nao tem o launcher aberto (suspender e acordar aqui; boot e desligar no runtime.sh):
+// o launcher no modo --som, com o libpadsp no LD_PRELOAD. Com `esperar`, bloqueia no maximo `espera_ms`
+// ate o dispositivo abrir mais a duracao do som; sem, vai para segundo plano. Respeita Ajustes > Sons.
+static void tocar_som(const char *nome, bool esperar, int espera_ms)
+{
+    if (access(MENU_RAPIDO_BIN, X_OK) != 0)
+        return;
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd),
+             "LD_PRELOAD=" SOM_LIBPADSP " " MENU_RAPIDO_BIN " --som %s " MENU_RAPIDO_RES " " MENU_RAPIDO_ESTADO
+             " %d > /dev/null 2>&1%s",
+             nome, espera_ms, esperar ? "" : " &");
+    system(cmd);
+}
+
 bool menu_rapido_jogo(void)
 {
     pid_t ra = jogo_pid(); // RetroArch ou insertMotor (SIGSTOP/SIGCONT valem nos dois)
@@ -87,8 +105,11 @@ bool menu_rapido_jogo(void)
         retroarch_pause();
         msleep(ATALHOS_PAUSA_MS);
     }
+    // O jogo pausado fica mudo; com o arquivo de teste o painel toca os sons da interface por cima dele
+    bool som_painel = access(MENU_RAPIDO_SOM_MARCA, F_OK) == 0;
     kill(ra, SIGSTOP);
-    setVolume(0);
+    if (!som_painel)
+        setVolume(0);
     memcpy(salvo, g_display.fb_addr, tam);
     print_debug("Menu rapido: aberto");
 
@@ -100,6 +121,10 @@ bool menu_rapido_jogo(void)
         close(cano[0]);
         close(cano[1]);
         close(input_fd); // a trava do controle fica so com o keymon
+        if (som_painel) {
+            setenv("LD_PRELOAD", SOM_LIBPADSP, 1); // o launcher tira a variavel do ambiente ao abrir
+            setenv("INSERT_SOM_MR", "1", 1);
+        }
         execl(MENU_RAPIDO_BIN, "insertLauncher", "--menu-rapido", MENU_RAPIDO_RES, MENU_RAPIDO_FONTE,
               MENU_RAPIDO_ESTADO, "--fb", "/dev/fb0", (char *)NULL);
         _exit(127);

@@ -2009,6 +2009,13 @@ static void conectar_atualizar(void)
     if (strcmp(pedidos, conectar_pedidos) != 0 || enviando[0] || pedido[0])
         conectar_uso = SDL_GetTicks();
     snprintf(conectar_pedidos, sizeof(conectar_pedidos), "%s", pedidos);
+    static bool envio_visto;
+    if (enviando[0])
+        envio_visto = true;
+    else if (envio_visto) { // o envio que estava chegando terminou
+        envio_visto = false;
+        som_marcar(SOM_SUCESSO, SOM_PRIO_RESULTADO);
+    }
     static bool pedido_avisado;
     if (pedido[0] && !pedido_avisado)
         som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO); // celular novo esperando A (permitir) ou B (recusar)
@@ -2662,14 +2669,18 @@ static bool evento_hw(int codigo, int valor)
         break;
     case HW_VOL_MAIS:
     case HW_VOL_MENOS:
-        if (valor != 0)
+        if (valor != 0) {
+            som_marcar(SOM_MOVER, SOM_PRIO_TECLA);
             menu_rapido_volume(tipo == HW_VOL_MAIS ? 1 : -1);
+        }
         break;
     case HW_BOTAO:
         if (k == BTN_MENU)
             menu_rapido_menu(valor != 0);
-        else if (valor != 0)
+        else if (valor != 0) {
+            som_da_tecla(k); // so toca se o painel abriu o som (modo_menu_rapido)
             menu_rapido_tecla(k);
+        }
         break;
     default:
         break;
@@ -2785,6 +2796,10 @@ static int modo_menu_rapido(int argc, char **argv)
     menu_rapido_abrir(arq_estado, true, rom);
     if (!dispositivo)
         menu_rapido_menu(false); // no PC ninguem abriu com o MENU segurado
+    // Em teste (keymon: config/.somMenuRapido): o jogo pausado nao fica calado e o painel toca os sons
+    bool som_painel = dispositivo && getenv("INSERT_SOM_MR");
+    if (som_painel)
+        som_iniciar(res, sons_ligados);
 
     const char *roteiro = getenv("INSERT_ROTEIRO");
     const char *captura = getenv("INSERT_CAPTURA");
@@ -2799,6 +2814,8 @@ static int modo_menu_rapido(int argc, char **argv)
             apresentar();
 
         if (dispositivo) {
+            if (som_painel)
+                som_resolver(); // o que a ultima tecla pediu, ja com o painel redesenhado
             struct pollfd p = {STDIN_FILENO, POLLIN, 0};
             if (poll(&p, 1, MR_RELEITURA) > 0 && !ler_entrada(pendente, sizeof(pendente), &n_pendente))
                 break;
@@ -2833,6 +2850,10 @@ static int modo_menu_rapido(int argc, char **argv)
                 menu_rapido_tecla(ev.key.keysym.sym);
         } while (menu_rapido_aberto() && SDL_PollEvent(&ev));
     }
+    if (som_painel) { // a tecla que fechou o painel (B, MENU + A): deixa o som sair antes de devolver o jogo
+        som_resolver();
+        usleep(260000);
+    }
     menu_rapido_fechar();
     SDL_FreeSurface(fundo);
     if (dispositivo)
@@ -2843,11 +2864,44 @@ static int modo_menu_rapido(int argc, char **argv)
     return 0;
 }
 
+// insertLauncher --som <nome> <pasta-res> <arquivo-estado> [espera-max-ms]
+//
+// Toca um som e sai: o boot, o desligar e a suspensao (runtime.sh e keymon) acontecem sem o launcher
+// aberto. Respeita Ajustes > Sons (a linha "sons" do estado). Espera o audioserver subir ate
+// `espera-max-ms` (padrao 3000): sem ele, sai calado. O runtime.sh e o keymon abrem este modo com o
+// libpadsp no LD_PRELOAD (o main tira a variavel do ambiente logo no inicio).
+static int modo_som(int argc, char **argv)
+{
+    som_t som;
+    if (argc < 5 || !som_nome(argv[2], &som))
+        return 2;
+    int max = argc > 5 ? atoi(argv[5]) : 3000;
+    max = max < 200 ? 200 : max > 5000 ? 5000
+                                       : max;
+    carregar_estado(argv[4]);
+    if (!sons_ligados)
+        return 0;
+    SDL_Init(SDL_INIT_TIMER);
+    som_iniciar(argv[3], true);
+    unsigned dur = som_duracao_ms(som);
+    if (!dur)
+        return 1;
+    som_tentar_logo();
+    for (Uint32 t0 = SDL_GetTicks(); !som_abriu() && SDL_GetTicks() - t0 < (Uint32)max; SDL_Delay(150))
+        som_tocar(som); // enquanto o dispositivo nao abre, cada tentativa pede o som de novo
+    if (som_abriu())
+        SDL_Delay(dur + 150); // o som e o buffer do dispositivo acabam antes de o processo sair
+    som_fechar();
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     // O runtime.sh abre o launcher com o libpadsp no LD_PRELOAD (sons: som.c). Ele ja esta
     // carregado; sem a variavel, os processos que o launcher inicia nao herdam a biblioteca.
     unsetenv("LD_PRELOAD");
+    if (argc > 1 && strcmp(argv[1], "--som") == 0)
+        return modo_som(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--fundo-jogo") == 0)
@@ -3151,6 +3205,8 @@ int main(int argc, char **argv)
                         ajuste_sel--;
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
+                    else if (k == BTN_UP || k == BTN_DOWN)
+                        som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO);
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
                         imagem_cheia = !imagem_cheia;
                         som_marcar(imagem_cheia ? SOM_LIGAR : SOM_DESLIGAR, SOM_PRIO_RESULTADO);
@@ -3276,8 +3332,12 @@ int main(int argc, char **argv)
                     }
                     else if (k == BTN_B || k == BTN_Y)
                         fechar = true;
-                    else if (k == BTN_UP || k == BTN_DOWN)
-                        opcao_sel = opcao_vizinha(opcao_sel, k == BTN_UP ? -1 : 1);
+                    else if (k == BTN_UP || k == BTN_DOWN) {
+                        opcao_t nova = opcao_vizinha(opcao_sel, k == BTN_UP ? -1 : 1);
+                        if (nova == opcao_sel)
+                            som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO);
+                        opcao_sel = nova;
+                    }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPA) {
                         capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
                         if (nova != j->capa) {
@@ -3376,6 +3436,8 @@ int main(int argc, char **argv)
                     anim_t0 = SDL_GetTicks();
                     anim_dur = repetindo ? MOVIMENTO_FAST / 2 : MOVIMENTO_FAST;
                 }
+                else if (k == BTN_LEFT || k == BTN_RIGHT)
+                    som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO); // primeiro ou ultimo jogo da pilha
                 else if (k == BTN_L1 || k == BTN_R1) {
                     int novo = proximo_sistema(sistema, k == BTN_L1 ? -1 : 1);
                     if (novo != sistema) {

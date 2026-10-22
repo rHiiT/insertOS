@@ -17,8 +17,8 @@ Cada som e UMA acao (a tabela esta em docs/ux/sons.md). Refazer:
     python3 tools/sons/gerar_sons.py            # grava os WAVs
     python3 tools/sons/gerar_sons.py --previa   # grava tambem /tmp/previa-sons.wav (todos em sequencia)
 
-Hierarquia de volume (pico, fracao de 1.0): mover 0.22 < tecla/confirmacoes 0.30-0.34 < avisos 0.38 <
-momentos (inserir, ejetar, sucesso) 0.42-0.45. O volume do sistema manda no resto.
+Hierarquia de volume (pico, fracao de 1.0): mover 0.22 < limite 0.26 < tecla/confirmacoes 0.30-0.34 <
+avisos 0.36-0.38 < momentos (boot, inserir, ejetar, sucesso) 0.40-0.45. O volume do sistema manda no resto.
 """
 import sys
 import wave
@@ -216,6 +216,39 @@ def sons():
     x = na(x, pulse(1180, 150, duty=25, vol=12, passo_ms=31, f1=520), 8)
     x = na(x, noise(16, 12000, curto=True, vol=8, passo_ms=15.6), 0)
     s["ejetar"] = (x, 0.42)
+
+    # limite: o direcional bateu no fim da lista; um "tum" baixo e seco (nao e erro, so nao ha mais)
+    x = nota(np.zeros(1), 196.0, 0, 46, duty=50, vol=10, passo_ms=15.6)
+    x = na(x, noise(14, 7000, curto=True, vol=7, passo_ms=15.6), 0)
+    s["limite"] = (x, 0.26)
+
+    # boot: a subida do ligar do console (Do5 Mi5 Sol5 Do6) e o acorde final Mi6+Sol6 sobre um grave
+    x = nota(np.zeros(1), 523.25, 0, 66, duty=25, vol=11, passo_ms=31)
+    x = nota(x, 659.25, 64, 66, duty=25, vol=11, passo_ms=31)
+    x = nota(x, 784.0, 128, 66, duty=25, vol=11, passo_ms=31)
+    x = nota(x, 1046.5, 192, 80, duty=25, vol=12, passo_ms=31)
+    x = nota(x, 1318.5, 270, 420, duty=50, vol=12, passo_ms=62.5)
+    x = nota(x, 1568.0, 270, 420, duty=25, vol=9, passo_ms=62.5)
+    x = na(x, wave_ch(130.8, 520, TRIANGULO, vol=13, passo_ms=62.5), 0)
+    s["boot"] = (x, 0.40)
+
+    # adeus (desligar o aparelho): a descida Sol5 Mi5 Do5 Sol4 e o grave que some
+    x = nota(np.zeros(1), 784.0, 0, 78, duty=50, vol=12, passo_ms=31)
+    x = nota(x, 659.25, 76, 78, duty=50, vol=12, passo_ms=31)
+    x = nota(x, 523.25, 152, 78, duty=50, vol=12, passo_ms=31)
+    x = nota(x, 392.0, 228, 300, duty=50, vol=12, passo_ms=62.5)
+    x = na(x, wave_ch(130.8, 480, TRIANGULO, vol=12, passo_ms=62.5, f1=98), 152)
+    s["adeus"] = (x, 0.38)
+
+    # suspender: duas notas descendo, discretas (a tela vai apagar)
+    x = nota(np.zeros(1), 880.0, 0, 70, duty=75, vol=10, passo_ms=31)
+    x = nota(x, 659.25, 68, 170, duty=75, vol=10, passo_ms=46.9)
+    s["suspender"] = (x, 0.30)
+
+    # acordar: o inverso, duas notas subindo
+    x = nota(np.zeros(1), 659.25, 0, 70, duty=25, vol=10, passo_ms=31)
+    x = nota(x, 880.0, 68, 170, duty=25, vol=11, passo_ms=46.9)
+    s["acordar"] = (x, 0.30)
     return s
 
 

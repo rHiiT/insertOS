@@ -333,6 +333,9 @@ void suspend_exec(int timeout)
         timeout = -1; // no timeout
     }
     else {
+        // Suspender pelo botao avisa com um som antes de congelar tudo (pela inatividade, em silencio)
+        if (strcmp(reg_suspensao, "botao") == 0)
+            tocar_som("suspender", true, 500);
         // suspend processes
         suspend(0);
         setVolume(0);
@@ -383,7 +386,9 @@ void suspend_exec(int timeout)
             resume();
             usleep(150000);
             reg_desligar = "inatividade";
+            temp_flag_set("off_sem_som", true); // desligando sozinho, sem o som (a tela esta apagada)
             deepsleep();
+            temp_flag_set("off_sem_som", false); // so chega aqui se nao desligou (jogo sem autosave)
             reg_desligar = "botao";
         }
     }
@@ -404,6 +409,7 @@ void suspend_exec(int timeout)
         resume();
         // resume playActivity
         system("playActivity resume");
+        tocar_som("acordar", false, 3000);
     }
     registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s",
                        reg_suspensao, reg_acordou, reg_estado());
