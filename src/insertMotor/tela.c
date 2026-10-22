@@ -61,6 +61,7 @@ static void ler_fundo(const char *arquivo)
 
 static int fd_fb;
 static void *fb_addr;
+static bool conservar_tela, fundo_adiado;
 static uint32_t res_x, res_y;
 static struct fb_fix_screeninfo finfo;
 static struct fb_var_screeninfo vinfo;
@@ -180,7 +181,8 @@ bool tela_iniciar(int escala_janela)
     ioctl(fd_fb, FBIOPUT_VSCREENINFO, &vinfo);
     ioctl(fd_fb, FBIOGET_FSCREENINFO, &finfo);
     fb_addr = mmap(0, finfo.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd_fb, 0);
-    memset(fb_addr, 0, finfo.smem_len);
+    if (!conservar_tela) // o cartucho do boot ainda gira nas paginas do framebuffer
+        memset(fb_addr, 0, finfo.smem_len);
     freemma();
 
     stDst.phyAddr = finfo.smem_start;
@@ -196,9 +198,13 @@ bool tela_iniciar(int escala_janela)
     return true;
 }
 
-void tela_fundo(const char *arquivo)
+void tela_conservar_tela(bool conservar)
 {
-    ler_fundo(arquivo);
+    conservar_tela = conservar;
+}
+
+static void pintar_fundo(void)
+{
     // O framebuffer e o quadro girado 180 graus: o pixel (x, y) vai para
     // (largura-1-x, altura-1-y). Pinta as tres paginas de uma vez.
     for (uint32_t pag = 0; pag < 3; pag++) {
@@ -206,6 +212,23 @@ void tela_fundo(const char *arquivo)
         for (uint32_t i = 0; i < res_x * res_y; i++)
             dst[res_x * res_y - 1 - i] = fundo[i];
     }
+}
+
+void tela_fundo(const char *arquivo)
+{
+    ler_fundo(arquivo);
+    if (conservar_tela)
+        fundo_adiado = true;
+    else
+        pintar_fundo();
+}
+
+void tela_pintar_fundo(void)
+{
+    if (!fundo_adiado)
+        return;
+    fundo_adiado = false;
+    pintar_fundo();
 }
 
 void tela_fundo_borrado(bool ligado)
@@ -346,6 +369,15 @@ bool tela_iniciar(int escala_janela)
         return false;
     composto = SDL_CreateRGBSurface(SDL_SWSURFACE, TELA_L, TELA_A, 32, MASCARAS);
     return composto != NULL;
+}
+
+void tela_conservar_tela(bool conservar)
+{
+    (void)conservar; // no PC nao ha cartucho do boot
+}
+
+void tela_pintar_fundo(void)
+{
 }
 
 void tela_fundo(const char *arquivo)
