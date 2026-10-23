@@ -119,7 +119,7 @@ Cada pedido da página que muda algo, ou baixa algo do console, vira um evento a
 | `jogo_fechado` | `sistema`, `core`, `arquivo`, `codigo` (saída do RetroArch) | `ok`, `fechou_sozinho` ou `nao_encontrado`; ms da partida (inclui o tempo suspenso) |
 | `economia_aplicada` | `anterior_khz`, `governor`, `max_khz` — só quando o teto muda de fato | |
 | `sistema_desligado` | `tela` | ms desde o boot |
-| `bateria` | `momento`: `ligado`, `jogo_aberto`, `jogo_fechado` ou `periodico` (a cada 5 min, em qualquer estado, até suspenso se o runtime seguir rodando); `nivel`, `tensao_mv`, `carregando` (como no keymon) | |
+| `bateria` | `momento`: `ligado`, `jogo_aberto`, `jogo_fechado` ou `periodico` (a cada 5 min, a cada 1 min abaixo de 20%, em qualquer estado, até suspenso se o runtime seguir rodando); `nivel`, `tensao_mv`, `carregando` (como no keymon); nos eventos do runtime também `batmon_ticks` (CPU do batmon e dos filhos, em ticks de 1/100 s, acumulada), `cpu_total` e `cpu_ocioso` (sistema todo, acumulados): o custo é a diferença entre dois eventos | |
 | `jogo_falhou` | `sistema`, `core`, `arquivo`, `codigo`, `sinal` (11 = SEGV, 7 = BUS, 6 = ABRT), `log` (arquivo `falha_<mono>.txt` em `.tmp_update/logs` com a cauda do `motor.log`; guarda os 5 últimos) | Só quando o jogo caiu sozinho (`fechou_sozinho` no `jogo_fechado`) |
 
 ### wifi e conectar (scripts de rede)
