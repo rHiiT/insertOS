@@ -322,7 +322,10 @@ void suspend_exec(int timeout)
 {
     keyinput_disable();
     long long reg_t0 = registro_inicio();
+    long long reg_apagou_ms = 0;
     const char *reg_acordou = "botao";
+    // A tela escurece ja: o resto (registro e congelar) corre com ela apagada e nao pesa no toque do botao
+    display_setBrightnessRaw(0);
     reg_bateria("suspender");
 
     // pause playActivity
@@ -333,9 +336,6 @@ void suspend_exec(int timeout)
         timeout = -1; // no timeout
     }
     else {
-        // Suspender pelo botao avisa com um som antes de congelar tudo (pela inatividade, em silencio)
-        if (strcmp(reg_suspensao, "botao") == 0)
-            tocar_som("suspender", true, 500);
         // suspend processes
         suspend(0);
         setVolume(0);
@@ -344,6 +344,7 @@ void suspend_exec(int timeout)
     display_setBrightnessRaw(0);
     display_off();
     system_powersave_on();
+    reg_apagou_ms = registro_fim(reg_t0);
 
     uint32_t repeat_power = 0;
     uint32_t killexit = 0;
@@ -386,9 +387,7 @@ void suspend_exec(int timeout)
             resume();
             usleep(150000);
             reg_desligar = "inatividade";
-            temp_flag_set("off_sem_som", true); // desligando sozinho, sem o som (a tela esta apagada)
             deepsleep();
-            temp_flag_set("off_sem_som", false); // so chega aqui se nao desligou (jogo sem autosave)
             reg_desligar = "botao";
         }
     }
@@ -409,10 +408,9 @@ void suspend_exec(int timeout)
         resume();
         // resume playActivity
         system("playActivity resume");
-        tocar_som("acordar", false, 3000);
     }
-    registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s",
-                       reg_suspensao, reg_acordou, reg_estado());
+    registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s apagou_ms=%lld",
+                       reg_suspensao, reg_acordou, reg_estado(), reg_apagou_ms);
     reg_bateria("acordar");
 
     keyinput_enable();

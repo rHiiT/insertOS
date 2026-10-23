@@ -222,33 +222,6 @@ def sons():
     x = na(x, noise(14, 7000, curto=True, vol=7, passo_ms=15.6), 0)
     s["limite"] = (x, 0.26)
 
-    # boot: a subida do ligar do console (Do5 Mi5 Sol5 Do6) e o acorde final Mi6+Sol6 sobre um grave
-    x = nota(np.zeros(1), 523.25, 0, 66, duty=25, vol=11, passo_ms=31)
-    x = nota(x, 659.25, 64, 66, duty=25, vol=11, passo_ms=31)
-    x = nota(x, 784.0, 128, 66, duty=25, vol=11, passo_ms=31)
-    x = nota(x, 1046.5, 192, 80, duty=25, vol=12, passo_ms=31)
-    x = nota(x, 1318.5, 270, 420, duty=50, vol=12, passo_ms=62.5)
-    x = nota(x, 1568.0, 270, 420, duty=25, vol=9, passo_ms=62.5)
-    x = na(x, wave_ch(130.8, 520, TRIANGULO, vol=13, passo_ms=62.5), 0)
-    s["boot"] = (x, 0.40)
-
-    # adeus (desligar o aparelho): a descida Sol5 Mi5 Do5 Sol4 e o grave que some
-    x = nota(np.zeros(1), 784.0, 0, 78, duty=50, vol=12, passo_ms=31)
-    x = nota(x, 659.25, 76, 78, duty=50, vol=12, passo_ms=31)
-    x = nota(x, 523.25, 152, 78, duty=50, vol=12, passo_ms=31)
-    x = nota(x, 392.0, 228, 300, duty=50, vol=12, passo_ms=62.5)
-    x = na(x, wave_ch(130.8, 480, TRIANGULO, vol=12, passo_ms=62.5, f1=98), 152)
-    s["adeus"] = (x, 0.38)
-
-    # suspender: duas notas descendo, discretas (a tela vai apagar)
-    x = nota(np.zeros(1), 880.0, 0, 70, duty=75, vol=10, passo_ms=31)
-    x = nota(x, 659.25, 68, 170, duty=75, vol=10, passo_ms=46.9)
-    s["suspender"] = (x, 0.30)
-
-    # acordar: o inverso, duas notas subindo
-    x = nota(np.zeros(1), 659.25, 0, 70, duty=25, vol=10, passo_ms=31)
-    x = nota(x, 880.0, 68, 170, duty=25, vol=11, passo_ms=46.9)
-    s["acordar"] = (x, 0.30)
     return s
 
 

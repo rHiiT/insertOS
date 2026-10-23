@@ -23,10 +23,6 @@ typedef enum {
     SOM_INSERIR,   // o cartucho entra no console
     SOM_EJETAR,    // o cartucho sai (volta de um jogo)
     SOM_LIMITE,    // o direcional bateu no fim da lista
-    SOM_BOOT,      // o aparelho ligou
-    SOM_ADEUS,     // o aparelho vai desligar
-    SOM_SUSPENDER, // a tela vai apagar (suspensao)
-    SOM_ACORDAR,   // voltou da suspensao
     SOM_NUM
 } som_t;
 
@@ -56,11 +52,5 @@ void som_tocar(som_t som);
 
 // Encerra a thread de saida (sem esperar o dispositivo).
 void som_fechar(void);
-
-// Para o modo `insertLauncher --som <nome>` (boot, desligar e suspender, que nao tem o launcher aberto):
-bool som_nome(const char *nome, som_t *som); // "boot" -> SOM_BOOT
-unsigned som_duracao_ms(som_t som);          // 0 se o arquivo nao foi lido
-bool som_abriu(void);                        // o dispositivo ja abriu (o som esta tocando)
-void som_tentar_logo(void);                  // se o dispositivo nao abrir, tenta de novo a cada 150 ms, nao a cada 2 s
 
 #endif // INSERT_SOM_H

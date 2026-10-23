@@ -2864,44 +2864,11 @@ static int modo_menu_rapido(int argc, char **argv)
     return 0;
 }
 
-// insertLauncher --som <nome> <pasta-res> <arquivo-estado> [espera-max-ms]
-//
-// Toca um som e sai: o boot, o desligar e a suspensao (runtime.sh e keymon) acontecem sem o launcher
-// aberto. Respeita Ajustes > Sons (a linha "sons" do estado). Espera o audioserver subir ate
-// `espera-max-ms` (padrao 3000): sem ele, sai calado. O runtime.sh e o keymon abrem este modo com o
-// libpadsp no LD_PRELOAD (o main tira a variavel do ambiente logo no inicio).
-static int modo_som(int argc, char **argv)
-{
-    som_t som;
-    if (argc < 5 || !som_nome(argv[2], &som))
-        return 2;
-    int max = argc > 5 ? atoi(argv[5]) : 3000;
-    max = max < 200 ? 200 : max > 5000 ? 5000
-                                       : max;
-    carregar_estado(argv[4]);
-    if (!sons_ligados)
-        return 0;
-    SDL_Init(SDL_INIT_TIMER);
-    som_iniciar(argv[3], true);
-    unsigned dur = som_duracao_ms(som);
-    if (!dur)
-        return 1;
-    som_tentar_logo();
-    for (Uint32 t0 = SDL_GetTicks(); !som_abriu() && SDL_GetTicks() - t0 < (Uint32)max; SDL_Delay(150))
-        som_tocar(som); // enquanto o dispositivo nao abre, cada tentativa pede o som de novo
-    if (som_abriu())
-        SDL_Delay(dur + 150); // o som e o buffer do dispositivo acabam antes de o processo sair
-    som_fechar();
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
     // O runtime.sh abre o launcher com o libpadsp no LD_PRELOAD (sons: som.c). Ele ja esta
     // carregado; sem a variavel, os processos que o launcher inicia nao herdam a biblioteca.
     unsetenv("LD_PRELOAD");
-    if (argc > 1 && strcmp(argv[1], "--som") == 0)
-        return modo_som(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--fundo-jogo") == 0)

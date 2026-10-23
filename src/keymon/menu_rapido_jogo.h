@@ -64,21 +64,6 @@ static void _menu_rapido_esperar(pid_t pid, int ms)
 // Abre o painel e so volta quando ele fecha. Devolve se o MENU ainda esta
 // apertado: o soltar dele chega depois, no laco do keymon, como fim de combo.
 // Sem RetroArch ou com um fb fora do comum, nada acontece (true: o MENU segue).
-// Sons do sistema que nao tem o launcher aberto (suspender e acordar aqui; boot e desligar no runtime.sh):
-// o launcher no modo --som, com o libpadsp no LD_PRELOAD. Com `esperar`, bloqueia no maximo `espera_ms`
-// ate o dispositivo abrir mais a duracao do som; sem, vai para segundo plano. Respeita Ajustes > Sons.
-static void tocar_som(const char *nome, bool esperar, int espera_ms)
-{
-    if (access(MENU_RAPIDO_BIN, X_OK) != 0)
-        return;
-    char cmd[640];
-    snprintf(cmd, sizeof(cmd),
-             "LD_PRELOAD=" SOM_LIBPADSP " " MENU_RAPIDO_BIN " --som %s " MENU_RAPIDO_RES " " MENU_RAPIDO_ESTADO
-             " %d > /dev/null 2>&1%s",
-             nome, espera_ms, esperar ? "" : " &");
-    system(cmd);
-}
-
 bool menu_rapido_jogo(void)
 {
     pid_t ra = jogo_pid(); // RetroArch ou insertMotor (SIGSTOP/SIGCONT valem nos dois)

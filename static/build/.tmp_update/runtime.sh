@@ -82,12 +82,6 @@ main() {
     # Em segundo plano: o cartucho 3D gira enquanto o boot segue, ate o
     # launcher (ou parar_boot_animado) cobrir a tela
     bootScreen "Boot" &
-    # Som de ligar (docs/ux/sons.md): o audioserver sobe em segundo plano e o launcher toca o "boot" assim
-    # que o dispositivo abrir. Nada disso segura o boot; sem audioserver ou com Sons desligado, e silencio.
-    (
-        start_audioserver
-        tocar_som boot 4000
-    ) &
 
     # Set filebrowser branding to "insertOS" and apply custom theme
     if [ -f "$sysdir/config/filebrowser/first.run" ]; then
@@ -232,14 +226,6 @@ insert_launcher=$sysdir/bin/insertLauncher
 # /tmp/boot_animado.pid) ate alguem cobrir a tela. O launcher o para sozinho
 # antes do primeiro quadro; os outros caminhos (jogo retomado ao ligar,
 # MainUI de reserva, desligar) chamam esta funcao antes de desenhar.
-# tocar_som <nome> [espera-max-ms]: o launcher no modo --som (toca e sai), com o libpadsp no LD_PRELOAD.
-# Respeita Ajustes > Sons; sem audioserver, sai calado depois de esperar.
-tocar_som() {
-    [ -x "$insert_launcher" ] || return 0
-    LD_PRELOAD="$miyoodir/lib/libpadsp.so" "$insert_launcher" --som "$1" "$sysdir/res" \
-        "$sysdir/config/insertLauncher.state" "${2:-3000}" > /dev/null 2>&1
-}
-
 parar_boot_animado() {
     [ -f /tmp/boot_animado.pid ] || return 0
     _pid=$(cat /tmp/boot_animado.pid)
@@ -937,9 +923,6 @@ check_off_order() {
         sync
         parar_boot_animado
         bootScreen "$1" &
-        # Desligar: o som sai dentro do segundo de espera abaixo. Desligando sozinho por inatividade (a tela
-        # estava apagada), o keymon deixa a marca off_sem_som e o aparelho desliga em silencio.
-        [ -f /tmp/off_sem_som ] || tocar_som adeus 800 &
         sleep 1 # Allow the bootScreen to be displayed
         shutdown
     fi
