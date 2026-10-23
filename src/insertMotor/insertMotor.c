@@ -42,6 +42,7 @@
 
 #include "ambiente.h"
 #include "audio.h"
+#include "boot_animado.h"
 #include "core.h"
 #include "entrada.h"
 #include "registro/registro.h"
@@ -269,6 +270,10 @@ int main(int argc, char **argv)
     int falhas[] = {SIGSEGV, SIGBUS, SIGABRT, SIGFPE, SIGILL};
     for (size_t i = 0; i < sizeof(falhas) / sizeof(falhas[0]); i++)
         signal(falhas[i], ao_falhar);
+    // Resumo ao ligar: o runtime.sh deixou o cartucho do boot girando. Ele cobre o init de
+    // video e a leitura da ROM; a tela fica intacta ate o primeiro quadro do jogo.
+    bool cartucho_boot = boot_animado_ativo();
+    tela_conservar_tela(cartucho_boot);
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER);
     sim_iniciar();
     SDL_ShowCursor(SDL_DISABLE);
@@ -430,13 +435,16 @@ int main(int argc, char **argv)
         if (video_quadro_novo()) {
             if (!primeiro_quadro) {
                 primeiro_quadro = true;
+                // O cartucho sai e o fundo entra so agora, a um quadro do jogo
+                int boot_parou_ms = cartucho_boot ? boot_animado_parar() : 0;
+                tela_pintar_fundo();
                 marca("primeiro quadro");
                 const char *nome_rom = strrchr(rom, '/');
                 registro_evento("motor", "abertura",
                                 "arquivo=%s sdl_ms=%lld tela_ms=%lld video_ms=%lld core_ms=%lld jogo_ms=%lld "
-                                "primeiro_quadro_ms=%lld desde_boot_ms=%lld",
+                                "primeiro_quadro_ms=%lld desde_boot_ms=%lld cartucho_boot=%d boot_parou_ms=%d",
                                 nome_rom ? nome_rom + 1 : rom, f_sdl, f_tela, f_video, f_core, f_jogo,
-                                ms_desde_inicio(), registro_inicio());
+                                ms_desde_inicio(), registro_inicio(), cartucho_boot, boot_parou_ms);
             }
             video_apresentar();
         }

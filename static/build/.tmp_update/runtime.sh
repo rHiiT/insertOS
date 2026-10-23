@@ -364,7 +364,7 @@ launch_game_menu() {
 check_game() {
     # Game launch
     if [ -f $sysdir/cmd_to_run.sh ]; then
-        parar_boot_animado
+        # O cartucho do boot segue girando se o insertMotor assume a tela (launch_game decide)
         launch_game
     fi
 }
@@ -499,6 +499,7 @@ launch_game() {
 
     if [ $is_game -eq 0 ] || [ -f "$rompath" ]; then
         if [ "$romext" == "miyoocmd" ]; then
+            parar_boot_animado
             /mnt/SDCARD/.tmp_update/script/remove_last_recent_entry.sh
             emupath=$(dirname $(echo "$cmd" | awk '{ gsub(/"/, "", $2); st = index($2,".."); if (st) { print substr($2,0,st) } else { print $2 } }'))
             cd "$emupath"
@@ -506,6 +507,16 @@ launch_game() {
             "$rompath" "$rompath" "$emupath"
             retval=$?
         else
+            # Resumo ao ligar: o cartucho do boot gira ate o primeiro quadro do jogo, quando o
+            # insertMotor o para (cobre os ~2,3 s do init de video e a leitura da ROM). Com o
+            # RetroArch, ou fora de jogo, o cartucho sai antes de qualquer desenho na tela.
+            if [ $is_game -eq 1 ]; then
+                registro_jogo
+            fi
+            if ! { [ $is_game -eq 1 ] && motor_ativo "$reg_core"; }; then
+                parar_boot_animado
+            fi
+
             # Change resolution if needed
             if [ -f /tmp/new_res_available ] && [ -f "$full_resolution_path" ]; then
                 log "Found full_resolution file, changing resolution to 560p"
@@ -576,6 +587,7 @@ launch_game() {
             fi
             retval=$?
             sem_estado_agora=""
+            parar_boot_animado # o motor o para no primeiro quadro; aqui so se ele caiu antes
 
             if [ -f /tmp/new_res_available ]; then
                 # Restore resolution

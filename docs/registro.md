@@ -49,7 +49,7 @@ Origem `motor` (o `insertMotor`, quando o core é dele).
 
 | Evento | Dados | Resultado e ms |
 |---|---|---|
-| `abertura` | `arquivo`, e os ms desde o início do motor até cada etapa: `sdl_ms`, `tela_ms`, `video_ms` (vídeo e fundo prontos), `core_ms`, `jogo_ms` (ROM lida e carregada), `primeiro_quadro_ms`; `desde_boot_ms` (o `mono` no primeiro quadro: valor baixo = jogo aberto logo depois de ligar) | |
+| `abertura` | `arquivo`, e os ms desde o início do motor até cada etapa: `sdl_ms`, `tela_ms`, `video_ms` (vídeo e fundo prontos), `core_ms`, `jogo_ms` (ROM lida e carregada), `primeiro_quadro_ms`; `desde_boot_ms` (o `mono` no primeiro quadro: valor baixo = jogo aberto logo depois de ligar); `cartucho_boot` (1 = o cartucho do boot girou até o primeiro quadro, como no resumo ao ligar) e `boot_parou_ms` (quanto o motor esperou o `bootScreen` sair; deve ser perto de 0) | |
 
 Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime registra `jogo_falhou`.
 

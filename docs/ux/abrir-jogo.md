@@ -23,3 +23,9 @@ O save do próprio jogo (SRAM, `.srm`) nunca é ignorado: "do início" vale para
 ## Voltar à biblioteca (2026-10-10)
 
 O painel "Salvando o jogo..." saiu com o RetroArch: o insertMotor grava o estado em 140 a 300 ms e fecha. A espera que restava (o launcher abrir, cerca de 1 s) é coberta por uma animação, o inverso da entrada do cartucho: a imagem do jogo fica na tela até o launcher abrir e o cartucho sobe de baixo para o lugar dele (600 ms), com o nome voltando no fim. O launcher sabe que veio de um jogo pelo `insert_fundo.raw`, que ele mesmo grava ao inserir o cartucho e apaga ao começar; sem esse arquivo (ligar o aparelho, voltar dos Ajustes), não anima.
+
+## Resumo ao ligar: o cartucho gira até o jogo
+
+> Decidido em 2026-10-22. Antes, o `runtime.sh` parava o cartucho do boot e o último quadro ficava congelado enquanto o motor abria o vídeo (~2,3 s, só no primeiro uso depois do boot) e lia a ROM: ~4,2 s até o primeiro quadro do jogo.
+
+Agora o cartucho continua girando até o primeiro quadro do jogo, como já faz no boot até o primeiro quadro do launcher. O `runtime.sh` só o para antes de abrir um jogo no RetroArch ou um app. Com o insertMotor, o motor guarda a tela intacta (não apaga o framebuffer nem pinta o fundo) e, no primeiro quadro, para o `bootScreen`, pinta o fundo e apresenta o jogo. Se o motor cair antes, o `runtime.sh` o para ao voltar do comando.

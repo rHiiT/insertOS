@@ -20,6 +20,15 @@
 // ampliada); no aparelho a tela e sempre a do painel. Falso: nao abriu o video.
 bool tela_iniciar(int escala_janela);
 
+// Resumo ao ligar: o cartucho do boot ainda gira no framebuffer (boot_animado.h).
+// Com `conservar` verdadeiro, tela_iniciar nao apaga a tela e tela_fundo so le o
+// arquivo; o fundo sai em tela_pintar_fundo. Chamar antes de tela_iniciar.
+void tela_conservar_tela(bool conservar);
+
+// Pinta o fundo que tela_fundo deixou para depois (nada, se ja foi pintado).
+// Chamar com o cartucho do boot parado e antes do primeiro tela_apresentar.
+void tela_pintar_fundo(void);
+
 // Pinta o fundo (arquivo insert_fundo.raw: 640x480, R G B por pixel) em toda a
 // tela; sem arquivo, preto.
 void tela_fundo(const char *arquivo);
