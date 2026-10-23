@@ -74,6 +74,10 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | `capa_trocada` | `sistema`, `nome`, `capa` (Opções do jogo) | |
 | `jogo_apagado` | `sistema`, `nome`, `saves` (apagou os saves junto) | |
 | `menu_rapido` | `no_jogo`, `brilho`, `volume`, `imagem_cheia` (como ficou ao fechar) | ms aberto |
+| `menu_rapido_abrindo` (keymon) | `motor`, `pausar_ms` (da tecla ao jogo parado e a tela guardada) | Grava logo antes do `fork` do painel |
+| `menu_rapido_pronto` | `no_jogo` | ms do início do processo do painel até o primeiro quadro na tela. A espera de quem apertou = `mono` deste evento menos o `mono` de `menu_rapido_abrindo`, mais o `pausar_ms` |
+| `tela_pronta` | `tela`, `anterior` | ms da tecla (ou do início do laço, se a tela mudou sem tecla) até o primeiro quadro da tela nova na tela: a resposta de abrir ou fechar cada tela. Diferente de `tela_aberta`, que mede quanto a anterior ficou aberta |
+| `volta_fases` (runtime) | `economia_ms`, `atividade_ms`, `historico_ms`, `resto_ms` | Depois que o jogo fecha, onde vão os ms entre `jogo_fechado` e `launcher_lancado` (resolução de 10 ms) |
 | `capa_aplicada` | `sistema`, `nome`, `fonte`: `steamgriddb` | |
 | `capa_busca` | `pedido` (`busca`, `grades`, `previa`, `imagem`, `lote`, `aplicar`), `curl`, `http`, `termo` ou `nome` | só falhas: `sem_chave`, `sem_internet`, `chave_recusada`, `sem_curl`, `falha`, `resposta`, `nada_encontrado`, `sem_formato`, `gravar` |
 | `capa_achados` | `modo` (`busca` ou `lote`), `termo`, `achados` (jogos que o SteamGridDB devolveu), `nome_exato` (0/1: o escolhido tem o nome do jogo; 0 = foi o primeiro da lista), `escolhido` | |
