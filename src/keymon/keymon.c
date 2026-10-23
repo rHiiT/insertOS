@@ -322,7 +322,10 @@ void suspend_exec(int timeout)
 {
     keyinput_disable();
     long long reg_t0 = registro_inicio();
+    long long reg_apagou_ms = 0;
     const char *reg_acordou = "botao";
+    // A tela escurece ja: o resto (registro e congelar) corre com ela apagada e nao pesa no toque do botao
+    display_setBrightnessRaw(0);
     reg_bateria("suspender");
 
     // pause playActivity
@@ -341,6 +344,7 @@ void suspend_exec(int timeout)
     display_setBrightnessRaw(0);
     display_off();
     system_powersave_on();
+    reg_apagou_ms = registro_fim(reg_t0);
 
     uint32_t repeat_power = 0;
     uint32_t killexit = 0;
@@ -405,8 +409,8 @@ void suspend_exec(int timeout)
         // resume playActivity
         system("playActivity resume");
     }
-    registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s",
-                       reg_suspensao, reg_acordou, reg_estado());
+    registro_resultado("keymon", "suspenso", NULL, registro_fim(reg_t0), "motivo=%s acordou=%s estado=%s apagou_ms=%lld",
+                       reg_suspensao, reg_acordou, reg_estado(), reg_apagou_ms);
     reg_bateria("acordar");
 
     keyinput_enable();

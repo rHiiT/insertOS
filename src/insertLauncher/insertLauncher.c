@@ -48,6 +48,7 @@
 #include "remapear.h"
 #include "sgdb.h"
 #include "simulador.h"
+#include "som.h"
 #include "tokens.h"
 #include "wifi.h"
 
@@ -98,6 +99,7 @@ static SDL_Surface *fundo_grade;   // fundo do tema com a grade de pontos, feito
 // Imagem do jogo: pixel perfect (escala inteira, padrao) ou tela cheia (maior
 // tamanho que cabe sem distorcer). Ver gerar_fundo_jogo.
 bool imagem_cheia = false;
+static bool sons_ligados = true; // Ajustes > Sons; guardado no estado (linha "sons")
 // Opcoes > Jogar do inicio: so este jogo abre sem carregar o ponto salvo. Vale
 // ate o cartucho entrar (gerar_fundo_jogo cria /tmp/insert_sem_retomar).
 static bool jogar_do_inicio = false;
@@ -258,6 +260,10 @@ static int carregar_estado(const char *arquivo)
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\n")] = '\0';
         char *tab = strchr(linha, '\t');
+        if (tab && strncmp(linha, "sons\t", 5) == 0) {
+            sons_ligados = strcmp(tab + 1, "desligados") != 0;
+            continue;
+        }
         if (tab && strncmp(linha, "imagem\t", 7) == 0) {
             imagem_cheia = strcmp(tab + 1, "cheia") == 0 || strcmp(tab + 1, "borrada") == 0; // "borrada": estado da build de teste
             continue;
@@ -286,6 +292,61 @@ static int carregar_estado(const char *arquivo)
     return sistema;
 }
 
+// Som de cada botao, em qualquer tela: direcional e L2/R2 movem, A confirma, B volta, L1/R1 trocam
+// de pilha. X e Y nao tem som proprio: quem abre ou fecha tela toca "abrir" ou "voltar" (som_da_tela).
+// Tudo e so um pedido de prioridade baixa: o resultado da acao (tela, aviso, erro...) toma o lugar.
+static void som_da_tecla(SDLKey k)
+{
+    switch (k) {
+    case BTN_UP:
+    case BTN_DOWN:
+    case BTN_LEFT:
+    case BTN_RIGHT:
+    case BTN_L2:
+    case BTN_R2:
+        som_marcar(SOM_MOVER, SOM_PRIO_TECLA);
+        break;
+    case BTN_A:
+        som_marcar(SOM_CONFIRMAR, SOM_PRIO_TECLA);
+        break;
+    case BTN_B:
+        som_marcar(SOM_VOLTAR, SOM_PRIO_TECLA);
+        break;
+    case BTN_L1:
+    case BTN_R1:
+        som_marcar(SOM_SISTEMA, SOM_PRIO_TECLA);
+        break;
+    default:
+        break;
+    }
+}
+
+// Profundidade da tela: a biblioteca e 0, os paineis (Ajustes, Opcoes, atalhos) 1, o resto 2
+static int tela_profundidade(const char *tela)
+{
+    if (strcmp(tela, "biblioteca") == 0 || strcmp(tela, "vazio") == 0)
+        return 0;
+    if (strcmp(tela, "ajustes") == 0 || strcmp(tela, "opcoes") == 0 || strcmp(tela, "atalhos") == 0)
+        return 1;
+    return 2;
+}
+
+// A tela desenhada neste quadro (todo reg_tela do laco passa por aqui). Quando ela muda, toca o som
+// da mudanca: telas que pedem confirmacao tocam o aviso, as outras "abrir" ao aprofundar e "voltar"
+// ao subir. A primeira tela (a biblioteca ao abrir) nao toca.
+static void tela_agora(const char *tela)
+{
+    static const char *anterior;
+    if (anterior && anterior != tela && strcmp(anterior, tela) != 0) {
+        if (strstr(tela, "apagar") || strcmp(tela, "jogar_do_inicio") == 0)
+            som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO);
+        else
+            som_marcar(tela_profundidade(tela) > tela_profundidade(anterior) ? SOM_ABRIR : SOM_VOLTAR, SOM_PRIO_TELA);
+    }
+    anterior = tela;
+    reg_tela(tela);
+}
+
 static void salvar_estado(const char *arquivo, int sistema)
 {
     FILE *f = arquivo ? fopen(arquivo, "w") : NULL;
@@ -294,6 +355,7 @@ static void salvar_estado(const char *arquivo, int sistema)
     fprintf(f, "%s\n", SISTEMAS[sistema].chave);
     fprintf(f, "tema\t%s\n", tema->chave);
     fprintf(f, "imagem\t%s\n", imagem_cheia ? "cheia" : "pixel");
+    fprintf(f, "sons\t%s\n", sons_ligados ? "ligados" : "desligados");
     for (int s = 0; s < NUM_SISTEMAS; s++)
         if (tam_pilha[s] > 0)
             fprintf(f, "%s\t%s\n", SISTEMAS[s].chave, jogos[pilha[s][foco_pilha[s]]].caminho);
@@ -1214,6 +1276,7 @@ static void desenhar_vazio(void)
 // Ajustes: lista de itens. Tema e imagem trocam na hora; os demais abrem uma tela.
 typedef enum { AJ_TEMA,
                AJ_IMAGEM,
+               AJ_SONS,
                AJ_WIFI,
                AJ_CONECTAR,
                AJ_CAPAS,
@@ -1221,9 +1284,9 @@ typedef enum { AJ_TEMA,
                AJ_ARMAZENAMENTO,
                AJ_SOBRE,
                NUM_AJUSTES } ajuste_t;
-static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Wi-Fi", "Conectar celular",
+static const char *AJUSTES_ROTULO[NUM_AJUSTES] = {"Tema", "Imagem do jogo", "Sons", "Wi-Fi", "Conectar celular",
                                                   "Buscar capas", "Controles", "Armazenamento", "Sobre"};
-static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_WIFI, IC_CELULAR,
+static const icone_t AJUSTES_ICONE[NUM_AJUSTES] = {IC_LUA, IC_BORDAS, IC_VOLUME, IC_WIFI, IC_CELULAR,
                                                    IC_CAPAS, IC_CONTROLE, IC_DESEMPENHO, IC_SOBRE};
 
 // O que o item faz, numa linha de ajuda sob o item selecionado. "Imagem do
@@ -1238,6 +1301,8 @@ static const char *ajuste_ajuda(ajuste_t i)
     case AJ_IMAGEM:
         return imagem_cheia ? "Amplia ao máximo, sem distorcer."
                             : "Escala inteira: pixels nítidos.";
+    case AJ_SONS:
+        return "Sons ao navegar e inserir cartuchos.";
     case AJ_WIFI:
         return "Internet para buscar capas no console.";
     case AJ_CONECTAR:
@@ -1272,6 +1337,8 @@ static void desenhar_ajustes(int selecionado)
             snprintf(valor, sizeof(valor), "< %s >", imagem_cheia ? "Tela cheia" : "Pixel perfect");
         else if (i == AJ_TEMA)
             snprintf(valor, sizeof(valor), "< %s >", tema->rotulo);
+        else if (i == AJ_SONS)
+            snprintf(valor, sizeof(valor), "< %s >", sons_ligados ? "Ligados" : "Desligados");
         else if (i == AJ_WIFI) {
             char resumo[48];
             wifi_resumo(resumo, sizeof(resumo));
@@ -1293,7 +1360,7 @@ static void desenhar_ajustes(int selecionado)
             y += n * AJUDA_LINHA + ESPACO_2;
         }
     }
-    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM;
+    bool abre = selecionado != AJ_TEMA && selecionado != AJ_IMAGEM && selecionado != AJ_SONS;
     desenhar_acoes("A", abre ? "Abrir" : "Alterar", COR_ACAO, "B", "Voltar");
 }
 
@@ -1942,6 +2009,17 @@ static void conectar_atualizar(void)
     if (strcmp(pedidos, conectar_pedidos) != 0 || enviando[0] || pedido[0])
         conectar_uso = SDL_GetTicks();
     snprintf(conectar_pedidos, sizeof(conectar_pedidos), "%s", pedidos);
+    static bool envio_visto;
+    if (enviando[0])
+        envio_visto = true;
+    else if (envio_visto) { // o envio que estava chegando terminou
+        envio_visto = false;
+        som_marcar(SOM_SUCESSO, SOM_PRIO_RESULTADO);
+    }
+    static bool pedido_avisado;
+    if (pedido[0] && !pedido_avisado)
+        som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO); // celular novo esperando A (permitir) ou B (recusar)
+    pedido_avisado = pedido[0] != '\0';
 }
 
 // Tempo sem uso esgotado: a tela fecha sozinha. Com um envio em andamento,
@@ -2591,14 +2669,18 @@ static bool evento_hw(int codigo, int valor)
         break;
     case HW_VOL_MAIS:
     case HW_VOL_MENOS:
-        if (valor != 0)
+        if (valor != 0) {
+            som_marcar(SOM_MOVER, SOM_PRIO_TECLA);
             menu_rapido_volume(tipo == HW_VOL_MAIS ? 1 : -1);
+        }
         break;
     case HW_BOTAO:
         if (k == BTN_MENU)
             menu_rapido_menu(valor != 0);
-        else if (valor != 0)
+        else if (valor != 0) {
+            som_da_tecla(k); // so toca se o painel abriu o som (modo_menu_rapido)
             menu_rapido_tecla(k);
+        }
         break;
     default:
         break;
@@ -2715,6 +2797,10 @@ static int modo_menu_rapido(int argc, char **argv)
     menu_rapido_abrir(arq_estado, true, rom);
     if (!dispositivo)
         menu_rapido_menu(false); // no PC ninguem abriu com o MENU segurado
+    // Em teste (keymon: config/.somMenuRapido): o jogo pausado nao fica calado e o painel toca os sons
+    bool som_painel = dispositivo && getenv("INSERT_SOM_MR");
+    if (som_painel)
+        som_iniciar(res, sons_ligados);
 
     const char *roteiro = getenv("INSERT_ROTEIRO");
     const char *captura = getenv("INSERT_CAPTURA");
@@ -2734,6 +2820,8 @@ static int modo_menu_rapido(int argc, char **argv)
         }
 
         if (dispositivo) {
+            if (som_painel)
+                som_resolver(); // o que a ultima tecla pediu, ja com o painel redesenhado
             struct pollfd p = {STDIN_FILENO, POLLIN, 0};
             if (poll(&p, 1, MR_RELEITURA) > 0 && !ler_entrada(pendente, sizeof(pendente), &n_pendente))
                 break;
@@ -2768,6 +2856,10 @@ static int modo_menu_rapido(int argc, char **argv)
                 menu_rapido_tecla(ev.key.keysym.sym);
         } while (menu_rapido_aberto() && SDL_PollEvent(&ev));
     }
+    if (som_painel) { // a tecla que fechou o painel (B, MENU + A): deixa o som sair antes de devolver o jogo
+        som_resolver();
+        usleep(260000);
+    }
     menu_rapido_fechar();
     SDL_FreeSurface(fundo);
     if (dispositivo)
@@ -2780,6 +2872,9 @@ static int modo_menu_rapido(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    // O runtime.sh abre o launcher com o libpadsp no LD_PRELOAD (sons: som.c). Ele ja esta
+    // carregado; sem a variavel, os processos que o launcher inicia nao herdam a biblioteca.
+    unsetenv("LD_PRELOAD");
     if (argc > 1 && strcmp(argv[1], "--menu-rapido") == 0)
         return modo_menu_rapido(argc, argv);
     if (argc > 1 && strcmp(argv[1], "--fundo-jogo") == 0)
@@ -2966,7 +3061,8 @@ int main(int argc, char **argv)
                 if (ev.type != SDL_KEYDOWN)
                     continue;
                 SDLKey k = ev.key.keysym.sym;
-                giro_botao_apertado();         // o cartucho 3D do centro volta a girar
+                giro_botao_apertado(); // o cartucho 3D do centro volta a girar
+                som_da_tecla(k);
                 if (controles_jogo_aberto()) { // mapa dos controles antes do jogo
                     cj_resposta_t cj = controles_jogo_tecla(k);
                     if (cj == CJ_JOGAR)
@@ -2985,8 +3081,10 @@ int main(int argc, char **argv)
                 if (menu_apertado) {
                     atalhos_combo();
                     // Menu rapido: nao no Conectar celular (o Wi-Fi esta no hotspot)
-                    if (k == BTN_A && anim == ANIM_NENHUMA && !em_conectar)
+                    if (k == BTN_A && anim == ANIM_NENHUMA && !em_conectar) {
                         menu_rapido_abrir(arq_estado, false, NULL);
+                        som_marcar(SOM_ABRIR, SOM_PRIO_RESULTADO);
+                    }
                     continue;
                 }
                 if (sgdb_aberto()) { // SteamGridDB por cima das Opcoes ou dos Ajustes
@@ -3038,7 +3136,8 @@ int main(int argc, char **argv)
                         else if (k == BTN_B)
                             arm_apagando = false;
                         else if (k == BTN_A) {
-                            apagar_jogo(idx, apagar_modo, arq_recentes, arq_capas);
+                            som_marcar(apagar_jogo(idx, apagar_modo, arq_recentes, arq_capas) ? SOM_APAGAR : SOM_ERRO,
+                                       SOM_PRIO_RESULTADO);
                             arm_apagando = false;
                             armazenamento_recarregar();
                             // Jogo apagado: o proximo assume o lugar na biblioteca
@@ -3081,12 +3180,25 @@ int main(int argc, char **argv)
                         ajuste_sel--;
                     else if (k == BTN_DOWN && ajuste_sel < NUM_AJUSTES - 1)
                         ajuste_sel++;
+                    else if (k == BTN_UP || k == BTN_DOWN)
+                        som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO);
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_IMAGEM) {
                         imagem_cheia = !imagem_cheia;
+                        som_marcar(imagem_cheia ? SOM_LIGAR : SOM_DESLIGAR, SOM_PRIO_RESULTADO);
                         registro_evento(REG_LAUNCHER, "imagem_trocada", "cheia=%d", imagem_cheia);
+                    }
+                    else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_SONS) {
+                        if (sons_ligados)
+                            som_tocar(SOM_DESLIGAR); // ainda ligado: o ultimo som antes de calar
+                        sons_ligados = !sons_ligados;
+                        som_ligar(sons_ligados);
+                        registro_evento(REG_LAUNCHER, "sons_trocados", "ligados=%d", sons_ligados);
+                        salvar_estado(arq_estado, sistema);
+                        som_marcar(SOM_LIGAR, SOM_PRIO_RESULTADO); // ao ligar, o som mostra como fica (desligado, nao toca)
                     }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && ajuste_sel == AJ_TEMA) {
                         aplicar_tema(tema == &TEMA_ESCURO ? &TEMA_CLARO : &TEMA_ESCURO);
+                        som_marcar(tema == &TEMA_CLARO ? SOM_LIGAR : SOM_DESLIGAR, SOM_PRIO_RESULTADO);
                         registro_evento(REG_LAUNCHER, "tema_trocado", "tema=%s", tema == &TEMA_CLARO ? "claro" : "escuro");
                         salvar_estado(arq_estado, sistema); // o bootScreen (desligar, abrir, salvar) le o tema daqui
                     }
@@ -3133,6 +3245,7 @@ int main(int argc, char **argv)
                         else if (k == BTN_A) {
                             fechar = apagar_jogo(idx, apagar_modo, arq_recentes, arq_capas);
                             confirmando = false;
+                            som_marcar(fechar ? SOM_APAGAR : SOM_ERRO, SOM_PRIO_RESULTADO);
                         }
                     }
                     else if (confirmando_inicio) {
@@ -3159,6 +3272,7 @@ int main(int argc, char **argv)
                             ocultar_jogo(idx);
                             confirmando_ocultar = false;
                             fechar = true;
+                            som_marcar(SOM_APAGAR, SOM_PRIO_RESULTADO);
                         }
                     }
                     else if (posicionando) {
@@ -3193,8 +3307,12 @@ int main(int argc, char **argv)
                     }
                     else if (k == BTN_B || k == BTN_Y)
                         fechar = true;
-                    else if (k == BTN_UP || k == BTN_DOWN)
-                        opcao_sel = opcao_vizinha(opcao_sel, k == BTN_UP ? -1 : 1);
+                    else if (k == BTN_UP || k == BTN_DOWN) {
+                        opcao_t nova = opcao_vizinha(opcao_sel, k == BTN_UP ? -1 : 1);
+                        if (nova == opcao_sel)
+                            som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO);
+                        opcao_sel = nova;
+                    }
                     else if ((k == BTN_LEFT || k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPA) {
                         capa_t nova = proxima_capa(j, j->capa, k == BTN_LEFT ? -1 : 1);
                         if (nova != j->capa) {
@@ -3207,24 +3325,35 @@ int main(int argc, char **argv)
                             previa = montar_previa(sistema, j);
                         }
                     }
-                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_INICIO)
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_INICIO) {
                         confirmando_inicio = true;
+                        som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO);
+                    }
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_SGDB)
                         sgdb_abrir_jogo(idx, arq_capas);
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_POSICIONAR && pode_posicionar()) {
                         posicionando = true;
                         pos_x0 = j->capa_x;
                         pos_y0 = j->capa_y;
+                        som_marcar(SOM_ABRIR, SOM_PRIO_RESULTADO);
                     }
-                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPTURAS)
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_POSICIONAR)
+                        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO); // sem arte para posicionar
+                    else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_CAPTURAS) {
                         capturas_abrir(); // sem capturas, nao abre
+                        if (!capturas_aberta())
+                            som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
+                    }
                     else if ((k == BTN_RIGHT || k == BTN_A) && opcao_sel == OP_NOTA)
                         nota_abrir();
-                    else if (k == BTN_A && opcao_sel == OP_OCULTAR)
+                    else if (k == BTN_A && opcao_sel == OP_OCULTAR) {
                         confirmando_ocultar = true;
+                        som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO);
+                    }
                     else if (k == BTN_A && opcao_sel == OP_APAGAR) {
                         confirmando = true;
                         apagar_modo = APAGA_JOGO;
+                        som_marcar(SOM_AVISO, SOM_PRIO_RESULTADO);
                     }
                     if (fechar) {
                         em_opcoes = false;
@@ -3282,6 +3411,8 @@ int main(int argc, char **argv)
                     anim_t0 = SDL_GetTicks();
                     anim_dur = repetindo ? MOVIMENTO_FAST / 2 : MOVIMENTO_FAST;
                 }
+                else if (k == BTN_LEFT || k == BTN_RIGHT)
+                    som_marcar(SOM_LIMITE, SOM_PRIO_RESULTADO); // primeiro ou ultimo jogo da pilha
                 else if (k == BTN_L1 || k == BTN_R1) {
                     int novo = proximo_sistema(sistema, k == BTN_L1 ? -1 : 1);
                     if (novo != sistema) {
@@ -3388,18 +3519,18 @@ int main(int argc, char **argv)
         if (sair)
             continue;
         if (atalhos_abertos()) {
-            reg_tela("atalhos");
+            tela_agora("atalhos");
             atalhos_desenhar(); // por cima de qualquer tela, enquanto o MENU estiver segurado
         }
         else if (controles_jogo_aberto()) {
             controles_jogo_desenhar();
         }
         else if (sgdb_aberto()) {
-            reg_tela("buscar_capas");
+            tela_agora("buscar_capas");
             sgdb_desenhar();
         }
         else if (em_conectar) {
-            reg_tela("conectar");
+            tela_agora("conectar");
             conectar_atualizar();
             char enviando[256];
             conectar_enviando(enviando, sizeof(enviando));
@@ -3415,39 +3546,39 @@ int main(int argc, char **argv)
                 desenhar_conectar();
         }
         else if (em_ajustes && ajuste_tela == AJ_WIFI) {
-            reg_tela("wifi");
+            tela_agora("wifi");
             wifi_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO && arm_apagando) {
-            reg_tela("armazenamento_apagar");
+            tela_agora("armazenamento_apagar");
             desenhar_confirmar(&jogos[armazenamento_jogo()], apagar_modo);
         }
         else if (em_ajustes && ajuste_tela == AJ_ARMAZENAMENTO) {
-            reg_tela("armazenamento");
+            tela_agora("armazenamento");
             armazenamento_desenhar();
         }
         else if (em_ajustes && ajuste_tela == AJ_CONTROLES) {
-            reg_tela("controles");
+            tela_agora("controles");
             desenhar_controles(controles_pagina);
         }
         else if (em_ajustes && ajuste_tela == AJ_SOBRE) {
-            reg_tela("sobre");
+            tela_agora("sobre");
             desenhar_sobre();
         }
         else if (em_ajustes) {
-            reg_tela("ajustes");
+            tela_agora("ajustes");
             desenhar_ajustes(ajuste_sel);
         }
         else if (em_opcoes && posicionando) {
-            reg_tela("posicionar_arte");
+            tela_agora("posicionar_arte");
             desenhar_posicionar(sistema, &jogos[pilha[sistema][foco_pilha[sistema]]], previa);
         }
         else if (em_opcoes && confirmando) {
-            reg_tela("apagar");
+            tela_agora("apagar");
             desenhar_confirmar(&jogos[pilha[sistema][foco_pilha[sistema]]], apagar_modo);
         }
         else if (em_opcoes && confirmando_inicio) {
-            reg_tela("jogar_do_inicio");
+            tela_agora("jogar_do_inicio");
             desenhar_confirmar_inicio(&jogos[pilha[sistema][foco_pilha[sistema]]]);
         }
         else if (em_opcoes && confirmando_ocultar) {
@@ -3457,11 +3588,11 @@ int main(int argc, char **argv)
             nota_desenhar();
         }
         else if (capturas_aberta()) {
-            reg_tela("capturas");
+            tela_agora("capturas");
             capturas_desenhar();
         }
         else if (em_opcoes) {
-            reg_tela("opcoes");
+            tela_agora("opcoes");
             if (sgdb_trocou_capa()) { // capa do SteamGridDB aplicada: previa nova
                 SDL_FreeSurface(previa);
                 previa = montar_previa(sistema, &jogos[pilha[sistema][foco_pilha[sistema]]]);
@@ -3469,11 +3600,11 @@ int main(int argc, char **argv)
             desenhar_opcoes(sistema, opcao_sel, previa);
         }
         else if (vazio) {
-            reg_tela("vazio");
+            tela_agora("vazio");
             desenhar_vazio();
         }
         else {
-            reg_tela("biblioteca");
+            tela_agora("biblioteca");
             desenhar_fundo();
             // Deslizando (carrossel ou troca de sistema), o cartucho do centro e o
             // de frente do cache: desenha-lo ao vivo dobrava o custo do quadro no
@@ -3543,6 +3674,10 @@ int main(int argc, char **argv)
             registro_resultado(REG_LAUNCHER, "launcher_aberto", "ok", registro_fim(t_inicio),
                                "jogos=%d sistema=%s tema=%s", num_jogos, vazio ? "nenhum" : SISTEMAS[sistema].chave,
                                tema == &TEMA_CLARO ? "claro" : "escuro");
+            // Depois do primeiro quadro: ler os WAVs nao atrasa a abertura
+            som_iniciar(argv[2], sons_ligados);
+            if (anim == ANIM_EJETAR) // voltando de um jogo: o cartucho sobe
+                som_tocar(SOM_EJETAR);
         }
 
         if (anim == ANIM_ALINHAR && prog >= 1) { // de frente: agora desce
@@ -3560,6 +3695,7 @@ int main(int argc, char **argv)
                 girando = true; // o proximo quadro recalcula (so a biblioteca gira)
             }
             if (anim == ANIM_INSERIR) { // o cartucho entrou: o mapa dos controles antes do jogo
+                som_tocar(SOM_INSERIR);
                 controles_jogo_abrir(sistema, !captura);
                 controles_jogo_desenhar(); // ja neste quadro: o launcher pode dormir em seguida
                 apresentar();
@@ -3582,6 +3718,7 @@ int main(int argc, char **argv)
         soma_ms += ms;
         if (ms > pior_ms)
             pior_ms = ms;
+        som_resolver(); // o som do quadro: o pedido de maior prioridade (tecla, tela, resultado)
         if (SDL_GetTicks() - t_relatorio >= 2000 && quadros > 1) {
             fprintf(stderr, "[perf] %u quadros, render medio %.1f ms, pior %u ms\n", quadros, (double)soma_ms / quadros,
                     pior_ms);

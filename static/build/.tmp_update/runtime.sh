@@ -313,7 +313,12 @@ launch_insert_launcher() {
     registro runtime launcher_lancado
     # o launcher cria o proprio fundo; o gerado pelo runtime (--fundo-jogo) deixa de valer
     rm -f /tmp/insert_fundo_gerado
-    "$insert_launcher" \
+    # Sons da interface (docs/ux/sons.md): o audioserver segura o /dev/dsp e o libpadsp leva o open do
+    # launcher a ele, o mesmo caminho do motor. O servidor sobe em segundo plano (o primeiro som vem
+    # bem depois do primeiro quadro) e o launcher tira o LD_PRELOAD do proprio ambiente ao abrir, para
+    # os processos que ele inicia (Wi-Fi, curl) nao herdarem o libpadsp.
+    start_audioserver &
+    LD_PRELOAD="$miyoodir/lib/libpadsp.so" "$insert_launcher" \
         /mnt/SDCARD/Roms \
         $sysdir/res \
         $sysdir/res/fonts/DepartureMono-Regular.otf \

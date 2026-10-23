@@ -43,6 +43,9 @@
 #define MENU_RAPIDO_ESTADO "/mnt/SDCARD/.tmp_update/config/insertLauncher.state"
 #endif
 #define MENU_RAPIDO_FONTE MENU_RAPIDO_RES "/fonts/DepartureMono-Regular.otf"
+// Sons do painel, em teste (docs/ux/sons.md): so com este arquivo o jogo pausado nao e calado e o painel toca
+#define MENU_RAPIDO_SOM_MARCA "/mnt/SDCARD/.tmp_update/config/.somMenuRapido"
+#define SOM_LIBPADSP "/mnt/SDCARD/miyoo/lib/libpadsp.so"
 #define MENU_RAPIDO_ESPERA_MS 100 // entre olhadas no painel enquanto nenhum botao chega
 #define MENU_RAPIDO_FIM_MS 2000   // o painel tem isso para sair sozinho; depois, SIGKILL
 
@@ -87,8 +90,11 @@ bool menu_rapido_jogo(void)
         retroarch_pause();
         msleep(ATALHOS_PAUSA_MS);
     }
+    // O jogo pausado fica mudo; com o arquivo de teste o painel toca os sons da interface por cima dele
+    bool som_painel = access(MENU_RAPIDO_SOM_MARCA, F_OK) == 0;
     kill(ra, SIGSTOP);
-    setVolume(0);
+    if (!som_painel)
+        setVolume(0);
     memcpy(salvo, g_display.fb_addr, tam);
     print_debug("Menu rapido: aberto");
 
@@ -102,6 +108,10 @@ bool menu_rapido_jogo(void)
         close(cano[0]);
         close(cano[1]);
         close(input_fd); // a trava do controle fica so com o keymon
+        if (som_painel) {
+            setenv("LD_PRELOAD", SOM_LIBPADSP, 1); // o launcher tira a variavel do ambiente ao abrir
+            setenv("INSERT_SOM_MR", "1", 1);
+        }
         execl(MENU_RAPIDO_BIN, "insertLauncher", "--menu-rapido", MENU_RAPIDO_RES, MENU_RAPIDO_FONTE,
               MENU_RAPIDO_ESTADO, "--fb", "/dev/fb0", (char *)NULL);
         _exit(127);

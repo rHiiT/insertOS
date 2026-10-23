@@ -14,7 +14,7 @@ REGISTRO = $(COMUM)/registro/registro.c
 # Cartucho 3D (o bootScreen usa o mesmo): src/common/cartucho3d
 CARTUCHO3D = $(COMUM)/cartucho3d/cartucho3d.c
 # -ldl: a libsqlite3 das horas jogadas abre so quando preciso (atividade.c)
-LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl
+LDLIBS = -lSDL -lSDL_ttf -lSDL_image -lm -ldl -lpthread
 
 # Na toolchain do aparelho (CROSS_COMPILE definido) as rotinas do sistema
 # mexem no hardware; no PC ficam so na memoria (sistema.h).

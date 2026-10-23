@@ -45,6 +45,7 @@
 #include "keymap.h"
 #include "registro_launcher.h"
 #include "sgdb.h"
+#include "som.h"
 #include "teclado.h"
 #include "wifi.h"
 
@@ -311,6 +312,8 @@ static resultado_t resultado(void)
     static const char *PEDIDO[] = {"nada", "busca", "grades", "previa", "imagem"};
     static const char *MOTIVO[] = {"ok", "vazio", "sem_internet", "chave_recusada", "sem_curl", "falha", "resposta"};
     resultado_t r = resultado_do_curl();
+    if (r != RES_OK && r != RES_VAZIO)
+        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
     if (r != RES_OK && r != RES_VAZIO)
         registro_resultado(REG_LAUNCHER, "capa_busca", MOTIVO[r], REGISTRO_SEM_MS, "pedido=%s curl=%d http=%d",
                            PEDIDO[ped.tipo], ped.codigo, ped.http);
@@ -764,6 +767,7 @@ static void aplicar(grade_t *g)
     jogo_t *j = &jogos[jogo_idx];
     if (!gravar_capa(j, g->label)) {
         g->erro = "Não deu para gravar no cartão.";
+        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
         registro_resultado(REG_LAUNCHER, "capa_busca", "gravar", REGISTRO_SEM_MS, "pedido=%s", "aplicar");
         aplicar_pendente = false;
         return;
@@ -774,6 +778,7 @@ static void aplicar(grade_t *g)
     salvar_capas(arq_capas, jogos, num_jogos);
     esvaziar_cache(); // o carrossel recompoe o cartucho com a capa nova
     trocou = true;
+    som_marcar(SOM_SUCESSO, SOM_PRIO_RESULTADO);
     registro_evento(REG_LAUNCHER, "capa_aplicada", "sistema=%s nome=%s fonte=steamgriddb", SISTEMAS[j->sistema].chave,
                     j->nome);
     sgdb_fechar(); // volta as Opcoes, que mostram a capa aplicada
@@ -820,6 +825,7 @@ static void concluir_busca(void)
     if (n == 0) {
         char l1[160];
         snprintf(l1, sizeof(l1), "Nada encontrado para “%s”.", termo);
+        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
         registro_resultado(REG_LAUNCHER, "capa_busca", "nada_encontrado", REGISTRO_SEM_MS, "pedido=busca termo=%s",
                            termo);
         mostrar_aviso((aviso_t){{l1, "Tente digitar outro nome.", "Ou envie a imagem pelo celular."}, IC_CAPAS},
@@ -857,6 +863,7 @@ static void concluir_grades(void)
     num_grades += n;
     grade_sel = 0;
     if (num_grades == 0) {
+        som_marcar(SOM_ERRO, SOM_PRIO_RESULTADO);
         registro_resultado(REG_LAUNCHER, "capa_busca", "sem_formato", REGISTRO_SEM_MS, "pedido=grades nome=%s",
                            jogos[jogo_idx].nome);
         mostrar_aviso((aviso_t){{"Nenhuma capa quadrada para este jogo.",
@@ -914,6 +921,8 @@ static void lote_fim(void)
     cancelar_pedido();
     if (lote_aplicadas)
         sync();
+    if (lote_erro || lote_aplicadas)
+        som_marcar(lote_erro ? SOM_ERRO : SOM_SUCESSO, SOM_PRIO_RESULTADO);
     etapa = ET_LOTE_FIM;
 }
 

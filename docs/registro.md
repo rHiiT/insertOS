@@ -69,6 +69,10 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | `captura_apagada` | `sistema`, `nome`, `arquivo`, `restantes` | |
 | `insercao_cancelada` | `sistema`, `nome`, `etapa`: `animacao` ou `controles` (B) | |
 | `tema_trocado` | `tema`: `claro` ou `escuro` | |
+| `sons_trocados` | `ligados` | Ajustes › Sons |
+| `som_aberto` | `ms` | ms que o launcher levou para abrir o `/dev/dsp` no primeiro som (e de novo depois de 5 s sem som) |
+| `som_falhou` | `erro`, `motivo` | O `/dev/dsp` não abriu ou parou de consumir; uma vez por falha, o launcher segue mudo e tenta de novo a cada 2 s |
+| `som_arquivos` | `faltando` | Quantos dos 14 WAVs de `res/sons` não foram lidos |
 | `bordas_trocadas` | `desfoque`: 0 ou 1 | |
 | `cartucho_trocado` | `sistema`, `estilo` (chave do sistema cujo modelo passa a valer) | |
 | `capa_trocada` | `sistema`, `nome`, `capa` (Opções do jogo) | |
@@ -91,7 +95,7 @@ Se o motor cair, o `motor.log` termina em `[motor] FALHA: sinal NN` e o runtime 
 | Evento | Dados | Resultado e ms |
 |---|---|---|
 | `atalho` | `atalho`: `screenshot`, `brilho` e `volume` (com `nivel` final), `tela_de_atalhos` (MENU segurado no jogo), `menu_voltar` (MENU no jogo: salva e volta); `estado` (`jogo`, `biblioteca`...) | `tela_de_atalhos`: ms na tela |
-| `suspenso` | `motivo`: `botao` ou `inatividade`; `acordou`: `botao`, `screenshot` ou `forcado`; `estado` | ms suspenso |
+| `suspenso` | `motivo`: `botao` ou `inatividade`; `acordou`: `botao`, `screenshot` ou `forcado`; `estado`; `apagou_ms` | ms suspenso |
 | `desligar` | `motivo`: `botao`, `inatividade` ou `forcado` (10 s no POWER, ou o desligar normal não terminou); `estado` | grava no cartão na hora (`fsync`) |
 | `bateria` | `momento`: `suspender`, `acordar` ou `desligar`; `nivel` (%), `tensao_mv`, `carregando` (0/1), `estado`; -1 = o `axp_test` não respondeu | Com o `bateria` do runtime, dá %/hora jogando, parado e suspenso |
 | `bateria_baixa` | `nivel`, `limite`, `estado` (o jogo é salvo e fecha) | |
